@@ -34,6 +34,7 @@ This repository implements a generic A* search and several uninformed search alg
   - Quick file pointers (examples):
     
       + `test/15puzzle.jl` — composite state type, custom `Base.hash`, `neighbours` via `availablemoves`/`nextstates`, non-trivial heuristic (`heuristicmanhattanandswaps`). Use as canonical example for new problems.
+      + `benchmark/packedboard.jl` — 15-puzzle board packed in a UInt64, with the linear conflict heuristic. It is used by the benchmarks and tested in `test/packedboard.jl`; the 15-puzzle page of the docs has a copy of its code.
       + `test/maze.jl` — simple CartesianIndex-based neighbours and Manhattan heuristic.
       + `src/a_star.jl` — core algorithm and `AStarResult` struct.
       + `src/ida_star.jl` — `idastar`, IDA* with a bounded table of visited states. It returns an `AStarResult` and reuses `WidenCost`.

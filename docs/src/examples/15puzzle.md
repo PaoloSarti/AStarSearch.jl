@@ -235,30 +235,98 @@ result = astar(neighbours, pack(start.table), goal; heuristic = heuristic)
 
 Both representations expand the same states in the same order, but in our benchmarks (`benchmark/15puzzle.jl`) this one is about 3 times faster.
 
+## A Stronger Heuristic
+
+The heuristic above only notices neighbour tiles that have to be swapped. More generally, when some tiles are already in their goal row or column but in the wrong order, some of them have to leave the line to let the others pass, and each one needs at least 2 more moves than its Manhattan distance. This is called linear conflict:
+
+  - `3 2 1 4` in the first row has a Manhattan distance of 4, but two tiles have to move away and come back, so it needs at least 8 moves. Counting the swaps gives only 4
+  - The tiles that can stay are the longest group already in the right order, all the others have to leave
+  - Rows and columns can be added together, because leaving a row takes vertical moves and leaving a column takes horizontal ones
+
+The 4 tiles of a line fit in 16 bits, so the cost of every possible line can be computed once and stored in a table. Then the heuristic only has to add 8 numbers, 4 for the rows and 4 for the columns:
+
+```julia
+# Moves needed along a row or a column with these 4 tiles: the distance of each tile from its
+# goal position in that direction, plus 2 for each tile that has to leave the line to let the
+# others pass. `goalof(tile)` returns the goal line of a tile and its goal position in that line.
+function linecost(goalof, line, tiles)
+  distance = 0
+  goals = Int[] # goal positions of the tiles that are already in their goal line
+  ordered = Int[] # for each one of them, how many can stay up to there, itself included
+  for (i, t) in enumerate(tiles)
+    t == 0 && continue
+    goalline, goal = goalof(t)
+    distance += abs(i - 1 - goal)
+    if goalline == line
+      stay = maximum(ordered[goals .< goal]; init = 0) + 1
+      push!(goals, goal)
+      push!(ordered, stay)
+    end
+  end
+  return distance + 2(length(goals) - maximum(ordered; init = 0))
+end
+
+# A line has only 2^16 possible values: compute all the costs once
+linecosts(goalof) = [
+  UInt8(linecost(goalof, line, [(tiles >> 4i) & 0xf for i = 0:3])) for
+  tiles = 0:0xffff, line = 0:3
+]
+
+const ROWCOSTS = linecosts(t -> divrem(t - 1, 4))
+const COLUMNCOSTS = linecosts(t -> reverse(divrem(t - 1, 4)))
+
+rowtiles(board::UInt64, row) = (board >> 16row) % Int & 0xffff
+
+function columntiles(board::UInt64, col)
+  tiles = (board >> 4col) & 0x000f000f000f000f
+  tiles |= tiles >> 12
+  return (tiles & 0xff | (tiles >> 24) & 0xff00) % Int
+end
+
+# Manhattan distance, plus 2 for each tile that has to leave its goal row or column to let
+# others pass (linear conflict)
+function linearconflict(board::UInt64, goal)
+  distance = 0
+  for line = 0:3
+    distance += ROWCOSTS[rowtiles(board, line) + 1, line + 1]
+    distance += COLUMNCOSTS[columntiles(board, line) + 1, line + 1]
+  end
+  return distance
+end
+```
+
+It never overestimates and it is consistent, so `astar` still finds the shortest solution:
+
+```julia
+result = astar(neighbours, pack(start.table), goal; heuristic = linearconflict)
+```
+
+On ten boards shuffled with 1000 random moves `astar` expands 5.5 times fewer states than with the heuristic above, and it is about 7 times faster in total. The table also makes each evaluation cheaper.
+
 ## Harder Puzzles
 
 The number of states to explore grows very quickly with the length of the solution. Boards shuffled with about 200 random moves are usually solved in less than a second, while after 1000 moves the best solution often has more than 50 moves, and finding it can take many seconds and gigabytes of memory. There are a few ways to deal with them:
 
 ```julia
 # stop after 10 seconds, `result.status` is `:timeout` if the solution wasn't found
-result = astar(neighbours, board, goal; heuristic = heuristic, timeout = 10)
+result = astar(neighbours, board, goal; heuristic = linearconflict, timeout = 10)
 
 # give up on the shortest solution: an inflated heuristic finds a longer one much faster
-inflated(board, goal) = 2heuristic(board, goal)
+inflated(board, goal) = 2linearconflict(board, goal)
 result = astar(neighbours, board, goal; heuristic = inflated)
 
 # still find the shortest solution, more slowly but with very little memory
-result = idastar(neighbours, board, goal; heuristic = heuristic)
+result = idastar(neighbours, board, goal; heuristic = linearconflict)
 ```
 
-[`idastar`](@ref) visits the same boards many times instead of keeping them in memory. These are the times and the peak memory of the whole Julia process (about 0.3 GB even for a small search) on boards shuffled with 1000 random moves:
+[`idastar`](@ref) visits the same boards many times instead of keeping them in memory. These are the times and the peak memory of the whole Julia process (about 0.3 GB even for a small search) on three boards shuffled with 1000 random moves, with both heuristics:
 
-| Moves of the solution | `astar`        | `idastar`      |
-|:--------------------- |:-------------- |:-------------- |
-| 56                    | 4.1 s, 1.3 GB  | 7.4 s, 0.3 GB  |
-| 54                    | 5.2 s, 1.4 GB  | 18 s, 0.3 GB   |
-| 56                    | 20 s, 4.0 GB   | 81 s, 0.3 GB   |
+| Moves of the solution | `astar`, `heuristic` | `astar`, `linearconflict` | `idastar`, `heuristic`  | `idastar`, `linearconflict` |
+|:--------------------- |:-------------------- |:------------------------- |:----------------------- |:--------------------------- |
+| 56                    | 5.5 s, 1.1 GB        | 1.1 s, 0.6 GB             | 10 s, 0.3 GB            | 1.2 s, 0.3 GB               |
+| 54                    | 7.1 s, 1.3 GB        | 1.0 s, 0.6 GB             | 27 s, 0.3 GB            | 2.2 s, 0.3 GB               |
+| 56                    | 27 s, 3.7 GB         | 1.0 s, 0.5 GB             | more than 100 s, 0.3 GB | 3.5 s, 0.3 GB               |
 
-So `astar` is the best choice as long as its states fit in memory: with a timeout of 10 seconds it solved 7 of 10 of these boards, `idastar` 3. With more time, a bigger table (e.g. `tablesize = 2^20`, about 25 MB) saves a good part of the repeated visits.
+With a timeout of 10 seconds and `linearconflict` both functions solved 10 of 10 of these shuffled boards, while with the simpler heuristic `astar` solved 5 and `idastar` 3 or 4, since one board takes about 10 seconds. A better heuristic often pays off more than a different algorithm. `astar` is usually the best choice as long as its states fit in memory. With more time, a bigger table (e.g. `tablesize = 2^20`, about 25 MB) saves a good part of the repeated visits of `idastar`.
 
 This example demonstrates how AStarSearch.jl can be used to solve complex puzzles while maintaining good performance through careful state representation and heuristic design.
