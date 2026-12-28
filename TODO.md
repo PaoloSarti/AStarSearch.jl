@@ -44,11 +44,12 @@
 
 Memory is now the limit on hard 15 puzzles (up to 2.4 GB in 10 s), so the first ones are those that use less of it.
 
-  - [ ] IDA\*: depth first search with an increasing limit on the estimated total cost
+  - [x] IDA\*: depth first search with an increasing limit on the estimated total cost
     
       + Memory only grows with the length of the path, and it can reuse most of the interface of `astar`
-      + Weak when many paths lead to the same state (grids) or when the costs are all different: consider an optional, bounded table of visited states
-      + Success: solve the 1000-move shuffles that time out today
+      + Weak when many paths lead to the same state (grids) or when the costs are all different: there is a bounded table of visited states, that helps but isn't enough on large grids
+      + Result: it solves the hardest of ten 1000-move shuffles with 0.3 GB instead of 4 GB, but in 81 s instead of 20 s. With a 10 s timeout `astar` still solves more boards (7 of 10 against 3)
+      + Next: a stronger heuristic (linear conflict or pattern databases, see below) would reduce the repeated visits the most
 
   - [ ] Suboptimal and anytime search
     
@@ -62,7 +63,7 @@ Memory is now the limit on hard 15 puzzles (up to 2.4 GB in 10 s), so the first 
       + Needs a known goal state, a function for the predecessors and, for NBS, a consistent heuristic in both directions, so the interface has to be extended
       + Pays off mostly with weak heuristics: with a strong one `astar` is hard to beat
 
-  - [ ] Memory bounded A\*: switch to a search that keeps only a few layers once a limit is reached, such as [A\*+BFHS](https://arxiv.org/abs/2103.12701). Decide after IDA\*
+  - [ ] Memory bounded A\*: switch to a search that keeps only a few layers once a limit is reached, such as [A\*+BFHS](https://arxiv.org/abs/2103.12701). IDA\* is 2 to 4 times slower than `astar` on hard 15 puzzles, so there is room for something in between
 
   - [ ] Better heuristics
     
@@ -90,7 +91,7 @@ Memory is now the limit on hard 15 puzzles (up to 2.4 GB in 10 s), so the first 
       + Main risks: cost of the messages, states expanded in excess, detecting the end of the search
       + The most promising one, because the same design also works on more machines
 
-  - [ ] Parallel IDA\*: split the first levels of the tree among threads. Little communication and memory, but it needs IDA\* first
+  - [ ] Parallel IDA\*: split the first levels of the tree among threads. Little communication and memory, on top of `idastar`
 
   - [ ] More processes or machines
     

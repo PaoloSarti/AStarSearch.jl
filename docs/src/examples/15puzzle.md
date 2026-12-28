@@ -237,7 +237,7 @@ Both representations expand the same states in the same order, but in our benchm
 
 ## Harder Puzzles
 
-The number of states to explore grows very quickly with the length of the solution. Boards shuffled with about 200 random moves are usually solved in less than a second, while after 1000 moves the best solution often has more than 50 moves, and finding it can take many seconds and gigabytes of memory. There are two ways to deal with them:
+The number of states to explore grows very quickly with the length of the solution. Boards shuffled with about 200 random moves are usually solved in less than a second, while after 1000 moves the best solution often has more than 50 moves, and finding it can take many seconds and gigabytes of memory. There are a few ways to deal with them:
 
 ```julia
 # stop after 10 seconds, `result.status` is `:timeout` if the solution wasn't found
@@ -246,6 +246,19 @@ result = astar(neighbours, board, goal; heuristic = heuristic, timeout = 10)
 # give up on the shortest solution: an inflated heuristic finds a longer one much faster
 inflated(board, goal) = 2heuristic(board, goal)
 result = astar(neighbours, board, goal; heuristic = inflated)
+
+# still find the shortest solution, more slowly but with very little memory
+result = idastar(neighbours, board, goal; heuristic = heuristic)
 ```
+
+[`idastar`](@ref) visits the same boards many times instead of keeping them in memory. These are the times and the peak memory of the whole Julia process (about 0.3 GB even for a small search) on boards shuffled with 1000 random moves:
+
+| Moves of the solution | `astar`        | `idastar`      |
+|:--------------------- |:-------------- |:-------------- |
+| 56                    | 4.1 s, 1.3 GB  | 7.4 s, 0.3 GB  |
+| 54                    | 5.2 s, 1.4 GB  | 18 s, 0.3 GB   |
+| 56                    | 20 s, 4.0 GB   | 81 s, 0.3 GB   |
+
+So `astar` is the best choice as long as its states fit in memory: with a timeout of 10 seconds it solved 7 of 10 of these boards, `idastar` 3. With more time, a bigger table (e.g. `tablesize = 2^20`, about 25 MB) saves a good part of the repeated visits.
 
 This example demonstrates how AStarSearch.jl can be used to solve complex puzzles while maintaining good performance through careful state representation and heuristic design.

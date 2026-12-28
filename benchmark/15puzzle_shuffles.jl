@@ -1,8 +1,9 @@
-# Counts how many shuffled 15-puzzles `astar` solves before a timeout.
+# Counts how many shuffled 15-puzzles `astar` and `idastar` solve before a timeout.
 # Usage: julia --project=<environment with AStarSearch and BenchmarkTools> \
-#   benchmark/15puzzle_shuffles.jl [timeout in seconds] [puzzles for each number of moves]
+#   benchmark/15puzzle_shuffles.jl [timeout in seconds] [puzzles for each number of moves] [astar|idastar]
 #
-# Searches can use a few GB of memory with a timeout of 10 seconds.
+# `astar` can use a few GB of memory with a timeout of 10 seconds. The peak memory printed at the
+# end is the one of the whole process: run one algorithm at a time to compare it.
 
 using AStarSearch
 using Random
@@ -18,7 +19,7 @@ function shuffled(rng, moves)
   return board
 end
 
-function solveshuffled(moves, puzzles, timeout)
+function solveshuffled(search, moves, puzzles, timeout)
   goal = PackedBoard.pack(GOALBOARD)
   solved = 0
   expanded = 0
@@ -26,7 +27,7 @@ function solveshuffled(moves, puzzles, timeout)
   for seed = 1:puzzles
     start = shuffled(MersenneTwister(seed), moves)
     GC.gc()
-    elapsed += @elapsed res = astar(
+    elapsed += @elapsed res = search(
       PackedBoard.neighbours,
       start,
       goal;
@@ -37,7 +38,7 @@ function solveshuffled(moves, puzzles, timeout)
     expanded += res.closedsetsize
   end
   println(
-    "$moves moves: solved $solved of $puzzles in $(round(elapsed, digits = 1)) s, ",
+    "$search, $moves moves: solved $solved of $puzzles in $(round(elapsed, digits = 1)) s, ",
     "$(round(Int, expanded / elapsed)) states/s",
   )
   return nothing
@@ -45,6 +46,10 @@ end
 
 timeout = parse(Float64, get(ARGS, 1, "10"))
 puzzles = parse(Int, get(ARGS, 2, "10"))
-for moves in (100, 200, 1000)
-  solveshuffled(moves, puzzles, timeout)
+searches =
+  length(ARGS) < 3 ? (astar, idastar) :
+  (Dict("astar" => astar, "idastar" => idastar)[ARGS[3]],)
+for moves in (100, 200, 1000), search in searches
+  solveshuffled(search, moves, puzzles, timeout)
 end
+println("Peak memory: $(round(Int, Sys.maxrss() / 2^20)) MB")

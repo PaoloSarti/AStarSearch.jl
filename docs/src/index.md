@@ -42,6 +42,7 @@ At each step, A* selects the most promising state (lowest f value) from the open
       + `heuristic` function for search guidance
       + `cost` function for transition costs
   - Memory efficient with optional closed set
+  - IDA\* (`idastar`), for the searches that don't fit in memory
   - Additional uninformed search algorithms:
     
       + Depth-first search
@@ -197,6 +198,16 @@ A* guarantees optimal paths when using admissible and consistent heuristics, but
       + `enable_closedset=true` (default): Prevents revisiting states
       + `enable_closedset=false`: Only remembers the states that are still open, so it uses less memory if states are rarely reached twice, but it may explore them multiple times
       + Consider disabling closed set for tree-like state spaces with no cycles
+      + If the search doesn't fit in memory, use [`idastar`](@ref)
+
+#### When to Use IDA*
+
+[`idastar`](@ref) finds paths with the same cost as `astar` with a nearly constant amount of memory, by repeating a depth first search with an increasing limit on the estimated total cost. The price is visiting the same states many times:
+
+  - **Good fit**: puzzles where every move costs the same and the heuristic is strong. See the [15-Puzzle example](examples/15puzzle.md)
+  - **Bad fit**: large grids and mazes, where many paths lead to the same states, and problems where the costs are almost all different, because every limit adds just a few states. On a 100x100 maze with random costs `astar` needs 2 ms, while `idastar` doesn't finish in 3 seconds
+
+It remembers a limited number of visited states (`tablesize`) to reduce the repeated work.
 
 ### Important Considerations
 
