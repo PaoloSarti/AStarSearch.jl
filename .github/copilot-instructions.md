@@ -3,7 +3,7 @@
 
 This repository implements a generic A* search and several uninformed search algorithms in Julia. Use these short, concrete rules so you can be productive without prior context.
 
-  - Primary entry points: `src/AStarSearch.jl` (module), `src/a_star.jl` (`astar`), and `src/uninformed_search.jl` (`depthfirst`, `breadthfirst`, `iterative_deepening`). Look at `src/common.jl` for default helpers (`defaultheuristic`, `defaultcost`, `reconstructpath`).
+  - Primary entry points: `src/AStarSearch.jl` (module), `src/a_star.jl` (`astar`), `src/ida_star.jl` (`idastar`), and `src/uninformed_search.jl` (`depthfirst`, `breadthfirst`, `iterative_deepening`). Look at `src/common.jl` for default helpers (`defaultheuristic`, `defaultcost`, `reconstructpath`).
 
   - Big picture: the package exports a single generic API: astar(neighbours, start, goal; ...). The algorithm is state-agnostic — callers pass in `neighbours` (state -> iterable), optional `heuristic(state, goal)`, `cost(state, neighbour)`, and `hashfn(state)`. Tests show composite-state examples (15-puzzle) where a custom `hash(::State)` is important for correctness and performance.
   - Data flow and types:
@@ -36,6 +36,7 @@ This repository implements a generic A* search and several uninformed search alg
       + `test/15puzzle.jl` — composite state type, custom `Base.hash`, `neighbours` via `availablemoves`/`nextstates`, non-trivial heuristic (`heuristicmanhattanandswaps`). Use as canonical example for new problems.
       + `test/maze.jl` — simple CartesianIndex-based neighbours and Manhattan heuristic.
       + `src/a_star.jl` — core algorithm and `AStarResult` struct.
+      + `src/ida_star.jl` — `idastar`, IDA* with a bounded table of visited states. It returns an `AStarResult` and reuses `WidenCost`.
   - Editing guidance for PRs produced by AI agents:
     
       + Run `Pkg.test()` locally and make sure `Aqua` checks still pass.

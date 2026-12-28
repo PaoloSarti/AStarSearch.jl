@@ -165,6 +165,21 @@
     @test all(b in nextstates(a) for (a, b) in zip(res.path, res.path[2:end]))
   end
 
+  @testset "Harder puzzle with idastar" begin
+    start = State([
+      1 8 2 14
+      5 3 12 7
+      0 4 6 15
+      10 9 11 13
+    ])
+
+    res = idastar(nextstates, start, GOALSTATE, heuristic = heuristic)
+    @test res.status == :success
+    @test res.cost == 40
+    @test length(res.path) == 41
+    @test all(b in nextstates(a) for (a, b) in zip(res.path, res.path[2:end]))
+  end
+
   @testset "Test randominitialstate" begin
     start = randominitialstate(3)
     res = astar(nextstates, start, GOALSTATE, heuristic = heuristic, maxcost = 5)

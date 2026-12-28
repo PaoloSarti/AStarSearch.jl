@@ -164,8 +164,8 @@ end
 
 end # module
 
-function solve(representation, start, goal, moves)
-  res = astar(representation.neighbours, start, goal; heuristic = representation.heuristic)
+function solve(search, representation, start, goal, moves)
+  res = search(representation.neighbours, start, goal; heuristic = representation.heuristic)
   @assert res.status == :success && res.cost == moves
   return res
 end
@@ -179,7 +179,18 @@ for (name, representation, makestate) in
   start = makestate(board)
   goal = makestate(GOALBOARD)
   suite[name]["$moves moves"] = @benchmarkable(
-    solve($representation, $start, $goal, $moves),
+    solve(astar, $representation, $start, $goal, $moves),
+    evals = 1,
+    samples = 20,
+    seconds = 5,
+  )
+end
+
+for (moves, board) in BOARDS
+  start = PackedBoard.pack(board)
+  goal = PackedBoard.pack(GOALBOARD)
+  suite["packed, idastar"]["$moves moves"] = @benchmarkable(
+    solve(idastar, PackedBoard, $start, $goal, $moves),
     evals = 1,
     samples = 20,
     seconds = 5,

@@ -48,6 +48,26 @@
     @test res.cost == 12.0
   end
 
+  @testset "idastar" begin
+    res = @inferred idastar(grid_neighbours, start, goal; heuristic = manhattan)
+    @test res isa AStarResult{State, Int64}
+    @test res.cost == 8
+
+    res = @inferred idastar(
+      grid_neighbours,
+      start,
+      goal;
+      heuristic = euclidean,
+      cost = floatcost,
+      hashfn = string,
+      timeout = 60,
+      maxcost = 100,
+      tablesize = 100,
+    )
+    @test res isa AStarResult{State, Float64}
+    @test res.cost == 12.0
+  end
+
   @testset "$search" for search in (depthfirst, breadthfirst, iterative_deepening)
     res = @inferred search(grid_neighbours, start, goal)
     @test res isa UninformedSearchResult{State}

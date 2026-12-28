@@ -10,6 +10,8 @@
 This package exports the `astar` function that provides a generic implementation of the algorithm.
 The type of the state is totally unrestricted, just provide the functions that give neighbour states and optionally an heuristic given a state and the goal and the algorithm will find the best path.
 
+If `astar` needs too much memory, `idastar` finds paths with the same cost using very little of it, but it's slower.
+
 Other implemented and exported functions to explore your state space are also exported: `depthfirst`, `breadthfirst`, `iterative_deepening`. These other functions are intended to be almost a transparent drop in replacement for the `astar` function, but they won't be able to use the heuristic.
 
 ### Why Julia?
@@ -59,6 +61,26 @@ The other fields are:
   - `maxcost`: a maximum bound of the accumulated cost of the path, this can result in a :nopath result even if a path to the goal (with a greater cost) exists. By default it is Inf
   - `enable_closedset`: keep track of already visited nodes to avoid visiting them again, you might want to disable this if you know there isn't any loop in the state space graph (by default true)
   - `reopen_closedset`: visit again an already visited node when a cheaper path to it is found (by default false). Enable it to be sure to get the best path when the heuristic is optimistic but not consistent. Avoid it with heuristics that overestimate (e.g. multiplied by a constant): the search could become much slower
+
+### IDA\*
+
+`idastar(neighbours, start, goal; heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, hashfn=hash, timeout=Inf, maxcost=Inf, tablesize=2^16)`
+
+[Iterative deepening A\*](https://en.wikipedia.org/wiki/Iterative_deepening_A*) finds paths with the same cost as `astar`, but it doesn't keep the visited states, so the memory it needs only grows with the length of the path. It is usually slower, because it visits the same states more than once: use it when `astar` runs out of memory. For example, on a hard 15 puzzle that needs 56 moves:
+
+|           | Time | Peak memory of the process |
+|:--------- |:---- |:-------------------------- |
+| `astar`   | 20 s | 4 GB                       |
+| `idastar` | 81 s | 0.3 GB                     |
+
+The arguments and the result are the same as `astar`, with these differences:
+
+  - `heuristic`: it only has to be optimistic to be sure to get the best path, even if it's not consistent
+  - `tablesize`: how many visited states to remember at most, to avoid visiting them again. By default 65536 (2^16), 0 disables it. The cost of the path doesn't depend on it
+  - `enable_closedset` and `reopen_closedset` don't exist
+  - `closedsetsize` in the result counts the same state each time it is expanded
+
+It works well when many states have the same estimated total cost, like in puzzles where every move costs 1. Avoid it on large grids and mazes, where many paths lead to the same states, and when the costs are almost all different: it can be thousands of times slower than `astar`.
 
 ### Uninformed Search Algorithms
 
