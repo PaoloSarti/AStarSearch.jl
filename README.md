@@ -18,7 +18,7 @@ In the Julia Pkg REPL, type: `add AStarSearch`
 
 ## Usage
 
-`astar(neighbours, start, goal; heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, hashfn=hash, timeout=Inf, maxcost=Inf)`
+`astar(neighbours, start, goal; heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, hashfn=hash, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false)`
 
 Execute the A* algorithm to get the best path from the start state to reach a goal condition.
 Only the first 3 arguments are mandatory, all the others are optional.
@@ -41,13 +41,14 @@ The other fields are:
   - `neighbours`: a function that takes a state and returns the neighbour states as an array (or iterable)
   - `start`: the starting state, the type of the state is completely unrestricted
   - `goal`: the goal state, the type is unrestricted, usually it's the same as the start
-  - `heuristic`: a function that given a state and the goal returns an estimate of the cost to reach goal. This estimate should be optimistic if you want to be sure to get the best path. Notice that the best path could be very expensive to find, so if you want a good but not guaranteed optimal path, you could multiply your heuristic by a constant, the algorithm will usually be much faster
-  - `cost`: a function that takes the current state and a neighbour and returns the cost to do that state transition. By default all transitions cost 1
+  - `heuristic`: a function that given a state and the goal returns an estimate of the cost to reach goal. This estimate should be optimistic (never more than the real cost) and consistent (it never decreases by more than the cost of a transition) if you want to be sure to get the best path. If it's optimistic but not consistent, see `reopen_closedset`. Notice that the best path could be very expensive to find, so if you want a good but not guaranteed optimal path, you could multiply your heuristic by a constant, the algorithm will usually be much faster
+  - `cost`: a function that takes the current state and a neighbour and returns the cost to do that state transition. By default all transitions cost 1. Costs can't be negative
   - `isgoal`: a function that takes a state and the goal and evaluates if the goal is reached (by default ==)
   - `hashfn`: a function that takes a state and returns a compact representation to use as dictionary key (usually one of UInt, Int, String), by default it is the base hash function. This is a very important field for composite states in order to avoid duplications. *WARNING* states with arrays as fields might return a different hash every time! If this is the case, please pass an hashfn that always returns the same value for the same state!
   - `timeout`: timeout in number of seconds after which the algorithm stops returning the best partial path to the state with the lowest heuristic, by default it is unrestricted. Please notice that the algorithm wil run _AT LEAST_ the specified time.
   - `maxcost`: a maximum bound of the accumulated cost of the path, this can result in a :nopath result even if a path to the goal (with a greater cost) exists. By default it is Inf
   - `enable_closedset`: keep track of already visited nodes to avoid visiting them again, you might want to disable this if you know there isn't any loop in the state space graph (by default true)
+  - `reopen_closedset`: visit again an already visited node when a cheaper path to it is found (by default false). Enable it to be sure to get the best path when the heuristic is optimistic but not consistent. Avoid it with heuristics that overestimate (e.g. multiplied by a constant): the search could become much slower
 
 ### Uninformed Search Algorithms
 
@@ -69,7 +70,7 @@ This algorithm searches first all the states at the same depth, ensuring that th
 
 #### Iterative Deepening
 
-This algorithm iteratively executes depth first search at different levels of `maxdepth` having the same properties as breadth first, with almost the speed of depth first search. The `enable_closedset` is enabled by default.
+This algorithm iteratively executes depth first search at different levels of `maxdepth` so like breadth first it finds a path with the minimum number of steps, but it visits the states near the start many times. The `enable_closedset` is enabled by default: without it, the search might never end if the goal is unreachable and the state space has loops.
 
 ### Examples
 

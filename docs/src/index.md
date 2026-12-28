@@ -28,7 +28,7 @@ At each step, A* selects the most promising state (lowest f value) from the open
 
 ### Algorithm Properties
 
-  - **Optimality**: If the heuristic is admissible (never overestimates), A* guarantees the optimal path
+  - **Optimality**: If the heuristic is admissible (never overestimates) and consistent (never decreases by more than the cost of a transition), A* guarantees the optimal path. If it is only admissible, set `reopen_closedset=true` to keep the guarantee
   - **Memory Usage**: Uses a closed set to avoid revisiting states (optional in this implementation)
   - **Performance**: Efficiency depends heavily on the quality of the heuristic function
 
@@ -169,7 +169,7 @@ end
 
 #### Performance vs Optimality Trade-offs
 
-A* guarantees optimal paths when using admissible heuristics, but you can trade optimality for speed:
+A* guarantees optimal paths when using admissible and consistent heuristics, but you can trade optimality for speed:
 
  1. **Inflated Heuristics**
     
@@ -197,6 +197,7 @@ A* guarantees optimal paths when using admissible heuristics, but you can trade 
  1. **Heuristic Design**
     
       + Must be admissible (never overestimate) for optimal paths
+      + Must also be consistent, unless `reopen_closedset=true`
       + More accurate heuristics generally mean faster search
       + Can be intentionally inflated to trade optimality for speed
 

@@ -2,6 +2,7 @@ using Test
 using AStarSearch
 import Aqua
 import JuliaFormatter
+using Random
 
 @testset "AStar" begin
   @test JuliaFormatter.format(
@@ -23,5 +24,6 @@ import JuliaFormatter
   include("15puzzle.jl")
   include("collatz.jl")
   include("no_path.jl")
+  include("correctness.jl")
   include("torus.jl")
 end
