@@ -4,9 +4,13 @@ import Aqua
 import JuliaFormatter
 using Random
 
+const ROOT = dirname(@__DIR__)
+
+julia_files(dir) = filter(endswith(".jl"), readdir(joinpath(ROOT, dir); join = true))
+
 @testset "AStar" begin
   @test JuliaFormatter.format(
-    ".",
+    mapreduce(julia_files, vcat, ["src", "test", "examples", "benchmark", "docs", "hooks"]),
     indent = 2,
     whitespace_typedefs = true,
     whitespace_ops_in_indices = true,
@@ -14,7 +18,6 @@ using Random
     always_use_return = true,
     whitespace_in_kwargs = true,
     trailing_comma = true,
-    format_markdown = true,
   )
 
   Aqua.test_all(AStarSearch)

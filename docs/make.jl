@@ -6,7 +6,6 @@ using AStarSearch
 
 makedocs(
   sitename = "AStarSearch.jl",
-  warnonly = true,
   format = Documenter.HTML(),
   modules = [AStarSearch],
   authors = "Paolo Sarti and contributors",

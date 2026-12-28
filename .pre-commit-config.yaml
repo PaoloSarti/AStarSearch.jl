@@ -2,8 +2,14 @@ repos:
   - repo: local
     hooks:
       - id: julia-tests
-        name: Julia tests
+        name: Julia tests, formatting and coverage
         language: system
-        entry: julia --project=. -e "import Pkg; Pkg.test()"
+        entry: julia --startup-file=no hooks/test.jl
         pass_filenames: false
         always_run: true
+      - id: julia-docs
+        name: Julia docs
+        language: system
+        entry: julia --startup-file=no hooks/docs.jl
+        pass_filenames: false
+        files: ^(src/|docs/|hooks/docs\.jl$|Project\.toml$)
