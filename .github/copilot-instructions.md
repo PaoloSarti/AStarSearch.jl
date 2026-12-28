@@ -9,7 +9,7 @@ This repository implements a generic A* search and several uninformed search alg
   - Data flow and types:
     
       + `neighbours(state)` yields adjacent states (arrays or iterables).
-      + `astar` uses `AStarNode{TState, TCost}` where `TCost<:Number`; heuristics and costs must have compatible numeric types (see README "Breaking Changes" and `a_star.jl` comments).
+      + `astar` uses `AStarNode{TState, TCost}` where `TCost<:Number`; `TCost` starts as the type of the start heuristic and the search restarts with a wider type (`WidenCost`) if `cost` or `heuristic` return values that don't fit in it.
       + `hashfn` must return a stable compact key (Int/UInt/String). If state contains arrays, the default `hash` may vary — tests use a custom `Base.hash(::State)` that compresses a 15-puzzle board into a UInt64.
   - Important implementation details to preserve when editing code:
     
@@ -24,10 +24,10 @@ This repository implements a generic A* search and several uninformed search alg
     
       + API-first, generic functions: prefer adding functionality by keeping the same astar signature and adding optional keyword args.
       + Avoid changing exported function signatures; if needed, add new optional keyword args and deprecation warnings.
-      + `enable_closedset` defaults to true in most functions; some searches intentionally disable it (e.g., iterative deepening uses depth-first internally and sets closedset differently).
+      + `enable_closedset` defaults to true in all functions. Depth limited searches also store the depth of the closed states, to expand them again when they are reached at a lower depth. `astar` reopens closed states only with `reopen_closedset = true` (needed with inconsistent heuristics, slow with inflated ones).
   - Common pitfalls and how to fix them:
     
-      + Mismatched numeric types: ensure `heuristic` and `cost` return the same numeric type (tests assume integer costs by default). If changing defaultcost/defaultheuristic, update tests accordingly.
+      + Mismatched numeric types: `heuristic` and `cost` can return different numeric types, but type stable functions returning the same type avoid restarting the search (tests assume integer costs by default). If changing defaultcost/defaultheuristic, update tests accordingly.
       + Unstable hashing for array-containing states: add or recommend a `Base.hash(::YourState)` that returns an integer/UInt stable across runs (see `test/15puzzle.jl`).
   - When editing tests/examples, follow existing style in `test/runtests.jl`: use `include("file.jl")` inside the testset, and preserve use of `Aqua` checks for project consistency.
   - Quick file pointers (examples):

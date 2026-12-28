@@ -108,11 +108,11 @@ printmaze(maze, result.path)
 This will produce output like:
 
 ```
-*....
-*█*.
+*.█**
+*█**.
 *█*.█
-**.██
-█*█..
+***██
+█.█..
 ```
 
 ## Visual Example

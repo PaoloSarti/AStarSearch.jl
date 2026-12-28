@@ -79,7 +79,7 @@ Two key functions guide the search:
 ```julia
 function heuristic(current, goal)
   # Estimate remaining cost to goal
-  # Must be admissible (never overestimate)
+  # Must be admissible (never overestimate) and consistent for optimal paths
   # Example: Manhattan distance for grid problems
   return estimated_cost
 end
@@ -110,8 +110,10 @@ result = astar(
   cost = c,          # Optional: transition cost (default: 1)
   hashfn = hash,     # Optional: state identification
   timeout = Inf,     # Optional: time limit
-  maxcost = Inf,
-)     # Optional: cost limit
+  maxcost = Inf,     # Optional: cost limit
+  enable_closedset = true,   # Optional: avoid visiting states again
+  reopen_closedset = false,  # Optional: needed with inconsistent heuristics
+)
 
 # Result contains:
 # - status: :success, :timeout, or :nopath
