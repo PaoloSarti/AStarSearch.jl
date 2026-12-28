@@ -18,6 +18,7 @@ makedocs(
       "15-Puzzle" => "examples/15puzzle.md",
       "Torus Puzzle" => "examples/torus.md",
     ],
+    "Comparison with Node and Python" => "comparison.md",
   ],
 )
 

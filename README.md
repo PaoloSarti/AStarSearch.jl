@@ -12,6 +12,16 @@ The type of the state is totally unrestricted, just provide the functions that g
 
 Other implemented and exported functions to explore your state space are also exported: `depthfirst`, `breadthfirst`, `iterative_deepening`. These other functions are intended to be almost a transparent drop in replacement for the `astar` function, but they won't be able to use the heuristic.
 
+### Why Julia?
+
+You write the problem as plain Julia functions on your own types, and they are compiled together with the search, so there is no need to move the hot parts to another language. For example, this is the time to find the best solution of a 15 puzzle that needs 46 moves:
+
+| AStarSearch.jl | ngraph.path (Node) | a-star (Node) | astar (Python) |
+|:-------------- |:------------------ |:------------- |:-------------- |
+| 0.24 s         | 5.4 s              | > 30 s        | > 30 s         |
+
+See the [full comparison](https://paolosarti.github.io/AStarSearch.jl/dev/comparison/), that includes how it was measured and where the others are faster, and [how to represent the states compactly](https://paolosarti.github.io/AStarSearch.jl/dev/examples/15puzzle/).
+
 ## Installation
 
 In the Julia Pkg REPL, type: `add AStarSearch`

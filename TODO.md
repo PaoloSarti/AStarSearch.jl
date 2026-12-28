@@ -18,23 +18,23 @@
 
 ## Performance comparisons
 
-  - [ ] Dense graph benchmark
+  - [x] Dense graph benchmark
     
       + Add a complete graph with random weights to the suite, for example with 300, 1000 and 3000 nodes: almost every expansion finds cheaper paths to open states, the opposite of the 15 puzzle
-      + Measure it before and after the lazy deletion change: the old version took about 20 s with 3000 nodes, the current time is unknown
+      + Measure it before and after the lazy deletion change: with 3000 nodes, from 0.23 s to 0.06 s with random weights and from 15.5 s to 0.34 s in the worst case
       + Check the size of the open heap, since outdated entries are now kept until they are popped
 
-  - [ ] Comparison with Node
+  - [x] Comparison with Node
     
       + Use [a-star](https://www.npmjs.com/package/a-star), whose options, statuses and partial path on timeout are nearly the same as ours, on Collatz and the 15 puzzle
       + It reorders the whole open set when it finds a cheaper path, like `astar` did up to 0.8.0, so also compare with a maintained package such as [ngraph.path](https://www.npmjs.com/package/ngraph.path) on explicit graphs
 
-  - [ ] Comparison with Python
+  - [x] Comparison with Python
     
       + Extend `benchmark/python`, that only runs Collatz with [astar](https://pypi.org/project/astar/), to the 15 puzzle and the dense graph
       + Add `networkx` on the dense graph, as a reference for explicit graphs
 
-  - [ ] Make the comparisons fair and repeatable
+  - [x] Make the comparisons fair and repeatable
     
       + Same boards, heuristic and state representation in every language, read from a shared file
       + Check that the costs are the same, and report expanded states per second and peak memory next to the time, because ties are broken differently
