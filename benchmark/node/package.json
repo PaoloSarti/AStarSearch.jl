@@ -1,0 +1,14 @@
+{
+  "name": "astar-benchmark",
+  "version": "0.1.0",
+  "description": "Node A* benchmark for comparison with AStarSearch.jl",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "a-star": "^0.2.0",
+    "ngraph.path": "^1.6.1"
+  }
+}

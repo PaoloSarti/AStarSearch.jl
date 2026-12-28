@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
   - 15-puzzle benchmarks, and a script to count how many shuffled puzzles are solved before a timeout
+  - Dense graph benchmarks, and a comparison with Node and Python libraries on Collatz, the 15 puzzle and dense graphs
 
 ## [0.8.0](https://github.com/PaoloSarti/AStarSearch.jl/compare/v0.7.0...v0.8.0) - 2026-12-28
 

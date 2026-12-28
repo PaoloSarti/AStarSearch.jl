@@ -1,0 +1,24 @@
+# Problems solved by compare.jl in every language. Each line has: kind, cost of the best path, data.
+# collatz: starting number
+collatz 13 34
+collatz 35 523
+collatz 26 1345
+collatz 65 8765
+# 15puzzle: tiles by row, 0 is the empty cell
+15puzzle 20 1 12 2 4 5 15 3 7 9 6 0 8 13 10 14 11
+15puzzle 30 1 4 11 15 2 3 9 7 6 5 8 12 13 10 14 0
+15puzzle 40 1 8 2 14 5 3 12 7 0 4 6 15 10 9 11 13
+15puzzle 42 7 2 13 8 5 4 3 10 9 1 6 12 11 0 14 15
+15puzzle 44 5 4 3 13 9 0 6 2 14 7 10 8 15 1 12 11
+15puzzle 46 6 9 4 3 7 0 1 10 14 13 2 11 12 5 8 15
+15puzzle 52 0 13 8 2 6 7 9 1 15 5 10 4 11 3 12 14
+# densegraph: complete graph with random weights, generated as in densegraph.jl.
+# Number of nodes and goal, the start is 1
+densegraph 36681 300 76
+densegraph 15058 1000 487
+densegraph 6823 3000 2844
+# squaresgraph: complete graph where going from i to j costs (i - j)^2.
+# Number of nodes, the start is the first and the goal is the last
+squaresgraph 299 300
+squaresgraph 999 1000
+squaresgraph 2999 3000
