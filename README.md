@@ -138,6 +138,22 @@ res = solvemaze(maze, start, goal)
 @test res.cost == 10
 ```
 
+### Development
+
+The repository has [pre-commit](https://pre-commit.com) hooks. They need `julia` on your `PATH`, and have to be enabled once per clone:
+
+```
+pip install pre-commit
+pre-commit install
+```
+
+Every commit then:
+
+  - runs the tests, which also format the Julia files, and checks that they cover 100% of `src`
+  - rebuilds the documentation in `docs/build`, if the commit touches `src`, `docs` or `Project.toml`. The build fails on broken references, failing doctests and docstrings missing from the manual
+
+If the formatter changes some files the commit stops: `git add` them and commit again. To run every hook by hand use `pre-commit run --all-files`.
+
 ### Changelog
 
 See [CHANGELOG.md](CHANGELOG.md) for a list of notable changes across versions.
