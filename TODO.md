@@ -16,6 +16,88 @@
       + Update README if needed
       + Consider version bump based on changes
 
+## Performance comparisons
+
+  - [ ] Dense graph benchmark
+    
+      + Add a complete graph with random weights to the suite, for example with 300, 1000 and 3000 nodes: almost every expansion finds cheaper paths to open states, the opposite of the 15 puzzle
+      + Measure it before and after the lazy deletion change: the old version took about 20 s with 3000 nodes, the current time is unknown
+      + Check the size of the open heap, since outdated entries are now kept until they are popped
+
+  - [ ] Comparison with Node
+    
+      + Use [a-star](https://www.npmjs.com/package/a-star), whose options, statuses and partial path on timeout are nearly the same as ours, on Collatz and the 15 puzzle
+      + It reorders the whole open set when it finds a cheaper path, like `astar` did up to 0.8.0, so also compare with a maintained package such as [ngraph.path](https://www.npmjs.com/package/ngraph.path) on explicit graphs
+
+  - [ ] Comparison with Python
+    
+      + Extend `benchmark/python`, that only runs Collatz with [astar](https://pypi.org/project/astar/), to the 15 puzzle and the dense graph
+      + Add `networkx` on the dense graph, as a reference for explicit graphs
+
+  - [ ] Make the comparisons fair and repeatable
+    
+      + Same boards, heuristic and state representation in every language, read from a shared file
+      + Check that the costs are the same, and report expanded states per second and peak memory next to the time, because ties are broken differently
+      + One script to run everything and write a table for the docs
+
+## More algorithms
+
+Memory is now the limit on hard 15 puzzles (up to 2.4 GB in 10 s), so the first ones are those that use less of it.
+
+  - [ ] IDA\*: depth first search with an increasing limit on the estimated total cost
+    
+      + Memory only grows with the length of the path, and it can reuse most of the interface of `astar`
+      + Weak when many paths lead to the same state (grids) or when the costs are all different: consider an optional, bounded table of visited states
+      + Success: solve the 1000-move shuffles that time out today
+
+  - [ ] Suboptimal and anytime search
+    
+      + Weighted A\*: a `weight` parameter instead of multiplying the heuristic by hand, documenting that the cost is at most `weight` times the best one (with an optimistic heuristic)
+      + Anytime A\*: return a first path quickly and improve it until `timeout`, so that a timeout gives a real solution instead of a partial path
+      + Beam search: keep only the best states at each depth, with bounded memory but no guarantees
+
+  - [ ] Bidirectional search
+    
+      + Start with breadth first from both sides, then a heuristic version such as [NBS](https://arxiv.org/abs/1703.03868)
+      + Needs a known goal state, a function for the predecessors and, for NBS, a consistent heuristic in both directions, so the interface has to be extended
+      + Pays off mostly with weak heuristics: with a strong one `astar` is hard to beat
+
+  - [ ] Memory bounded A\*: switch to a search that keeps only a few layers once a limit is reached, such as [A\*+BFHS](https://arxiv.org/abs/2103.12701). Decide after IDA\*
+
+  - [ ] Better heuristics
+    
+      + Linear conflict for the 15 puzzle, a small addition to the manhattan distance
+      + A reusable way to build pattern databases with a breadth first search from the goal, needed for the 24 puzzle and the Rubik's Cube
+
+## Parallel and distributed search
+
+`astar` uses a single thread. An overview of the possible approaches is in [A Survey of Parallel A\*](https://arxiv.org/abs/1708.05296).
+
+  - [ ] Decide the requirements first
+    
+      + `neighbours`, `heuristic`, `cost` and `hashfn` have to be thread safe: document it, and keep the parallel versions as separate functions
+      + The first path found is not always the best: the search has to go on until no open state, or message in transit, can improve it
+      + Measure speedup from 1 to N threads against the sequential `astar`, both with a cheap heuristic (15 puzzle) and with an expensive one
+
+  - [ ] Simple baselines with threads
+    
+      + Independent searches in parallel, for many starts or for different weights, taking the first or the best result: little code, useful on its own
+      + `astar` with a single open set shared by all the threads: easy, but the lock is expected to cancel the gain when expanding a state is cheap
+
+  - [ ] Hash distributed A\* ([HDA\*](https://arxiv.org/abs/1201.3204)) with threads
+    
+      + `hashfn` assigns each state to a thread, that has its own open and closed sets, so there is no shared dictionary. States are sent to their owner in batches
+      + Main risks: cost of the messages, states expanded in excess, detecting the end of the search
+      + The most promising one, because the same design also works on more machines
+
+  - [ ] Parallel IDA\*: split the first levels of the tree among threads. Little communication and memory, but it needs IDA\* first
+
+  - [ ] More processes or machines
+    
+      + Port HDA\* to the `Distributed` standard library, to also use the memory of more machines. `hashfn` must return the same value in every process
+      + Keep it in a package extension or a separate package, so that the main one stays light
+      + The Redis experiment in the `feature/distributed_search` branch is a greedy search with one shared queue, that stops at the first goal and doesn't track costs: compare it with HDA\* before going on, since every state goes through the network and the queue
+
 ## More puzzles and examples
 
 Each one should come with an example, tests and a documentation page, like the maze and the torus.
@@ -25,3 +107,6 @@ Each one should come with an example, tests and a documentation page, like the m
   - [ ] Pancake problem: sort a stack by flipping its top part, with the simple but strong gap heuristic
   - [ ] Rush Hour: sliding cars on a grid, where good heuristics are less obvious
   - [ ] Sokoban: detecting deadlocks (boxes that can't be moved to a goal anymore) matters as much as the heuristic
+  - [ ] Four-peg Tower of Hanoi: many paths lead to the same state, a hard case for IDA\* and a good one for bidirectional search
+  - [ ] A problem with different costs, such as the travelling salesman or sequence alignment: almost all the examples have moves that cost 1
+  - [ ] Planning, such as blocks world: states described by facts and actions, to show that the interface isn't only for puzzles
