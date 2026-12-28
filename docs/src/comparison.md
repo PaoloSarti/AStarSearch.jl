@@ -18,7 +18,7 @@ The same problems solved by AStarSearch.jl and by A* libraries for Node ([a-star
 | Worst-case graph, 1000 nodes   |        18.1 ms |            22.3 ms |         5.0 s |         13.3 s |            575 ms |
 | Worst-case graph, 3000 nodes   |         364 ms |             267 ms |        > 30 s |         > 30 s |             6.8 s |
 
-Measured with the version after 0.8.0, that is much faster than 0.8.0 on the 15 puzzle, using Julia 1.13, Node 22 and Python 3.13 on a virtual machine with a 2.1 GHz Intel Xeon. The times change with the machine, and between runs.
+Measured with version 0.9.0, that is much faster than 0.8.0 on the 15 puzzle, using Julia 1.13, Node 22 and Python 3.13 on a virtual machine with a 2.1 GHz Intel Xeon. The times change with the machine, and between runs.
 
 ## The Problems
 
