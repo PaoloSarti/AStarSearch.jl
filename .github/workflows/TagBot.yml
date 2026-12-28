@@ -1,0 +1,18 @@
+# Creates the git tag and the GitHub release of each version registered in Julia's General registry
+name: TagBot
+on:
+  issue_comment: # JuliaTagBot comments on an issue of this repository when a version is registered
+    types:
+      - created
+  workflow_dispatch:
+jobs:
+  TagBot:
+    if: github.event_name == 'workflow_dispatch' || github.actor == 'JuliaTagBot'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: JuliaRegistries/TagBot@v1
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          # Tags pushed with GITHUB_TOKEN don't start other workflows, so without this key
+          # the documentation of a new version is not deployed automatically
+          ssh: ${{ secrets.DOCUMENTER_KEY }}
