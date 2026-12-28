@@ -24,14 +24,38 @@ function collatz([start]) {
 const A = 'a'.charCodeAt(0);
 const pack = (tiles) => String.fromCharCode(...tiles.map((tile) => A + tile));
 
-// distance of each tile from its goal, by 16 * cell + tile
-const DISTANCES = new Uint8Array(256);
-for (let cell = 0; cell < 16; cell++) {
-  for (let tile = 1; tile < 16; tile++) {
-    const rows = Math.abs((cell >> 2) - ((tile - 1) >> 2));
-    const cols = Math.abs((cell & 3) - ((tile - 1) & 3));
-    DISTANCES[16 * cell + tile] = rows + cols;
+// Moves needed along a row or a column with these 4 tiles: the distance of each tile from its
+// goal position in that direction, plus 2 for each tile that has to leave the line to let the
+// others pass. `goalOf(tile)` returns the goal line of a tile and its goal position in that line.
+function lineCost(goalOf, line, tiles) {
+  let distance = 0;
+  let longest = 0;
+  const goals = []; // goal positions of the tiles that are already in their goal line
+  const ordered = []; // for each one of them, how many can stay up to there, itself included
+  tiles.forEach((tile, i) => {
+    if (tile === 0) return;
+    const [goalLine, goal] = goalOf(tile);
+    distance += Math.abs(i - goal);
+    if (goalLine === line) {
+      const stay = 1 + Math.max(0, ...ordered.filter((_, j) => goals[j] < goal));
+      goals.push(goal);
+      ordered.push(stay);
+      longest = Math.max(longest, stay);
+    }
+  });
+  return distance + 2 * (goals.length - longest);
+}
+
+// A line has only 2^16 possible values: compute all the costs once, by line << 16 | tiles
+function lineCosts(goalOf) {
+  const costs = new Uint8Array(4 << 16);
+  for (let line = 0; line < 4; line++) {
+    for (let tiles = 0; tiles < 1 << 16; tiles++) {
+      const cells = [tiles & 15, (tiles >> 4) & 15, (tiles >> 8) & 15, tiles >> 12];
+      costs[(line << 16) | tiles] = lineCost(goalOf, line, cells);
+    }
   }
+  return costs;
 }
 
 function swapCells(board, i, j) {
@@ -50,18 +74,26 @@ function puzzleNeighbours(board) {
   return boards;
 }
 
-// Manhattan distance, plus 2 for each pair of neighbour tiles that have to be swapped
-function puzzleHeuristic(board) {
-  let distance = 0;
-  for (let cell = 0; cell < 16; cell++) {
-    const tile = board.charCodeAt(cell) - A;
-    distance += DISTANCES[16 * cell + tile];
-    if (cell < 12 && (cell & 3) < 3) {
-      if (tile === cell + 5 && board.charCodeAt(cell + 4) - A === cell + 1) distance += 2;
-      if (tile === cell + 2 && board.charCodeAt(cell + 1) - A === cell + 1) distance += 2;
+// Manhattan distance, plus 2 for each tile that has to leave its goal row or column to let
+// others pass (linear conflict)
+function makePuzzleHeuristic() {
+  const rowCosts = lineCosts((tile) => [(tile - 1) >> 2, (tile - 1) & 3]);
+  const columnCosts = lineCosts((tile) => [(tile - 1) & 3, (tile - 1) >> 2]);
+  return (board) => {
+    const tile = (cell) => board.charCodeAt(cell) - A;
+    let distance = 0;
+    for (let line = 0; line < 4; line++) {
+      const row = 4 * line;
+      distance +=
+        rowCosts[
+          (line << 16) | tile(row) | (tile(row + 1) << 4) | (tile(row + 2) << 8) | (tile(row + 3) << 12)
+        ] +
+        columnCosts[
+          (line << 16) | tile(line) | (tile(line + 4) << 4) | (tile(line + 8) << 8) | (tile(line + 12) << 12)
+        ];
     }
-  }
-  return distance;
+    return distance;
+  };
 }
 
 function puzzle(tiles) {
@@ -69,7 +101,7 @@ function puzzle(tiles) {
     start: pack(tiles),
     goal: pack([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 0]),
     neighbours: puzzleNeighbours,
-    heuristic: puzzleHeuristic,
+    heuristic: makePuzzleHeuristic(),
     cost: () => 1,
   };
 }

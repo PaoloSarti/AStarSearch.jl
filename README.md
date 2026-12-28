@@ -20,7 +20,7 @@ You write the problem as plain Julia functions on your own types, and they are c
 
 | AStarSearch.jl | ngraph.path (Node) | a-star (Node) | astar (Python) |
 |:-------------- |:------------------ |:------------- |:-------------- |
-| 0.24 s         | 5.4 s              | > 30 s        | > 30 s         |
+| 0.06 s         | 1.2 s              | > 30 s        | 6.4 s          |
 
 See the [full comparison](https://paolosarti.github.io/AStarSearch.jl/dev/comparison/), that includes how it was measured and where the others are faster, and [how to represent the states compactly](https://paolosarti.github.io/AStarSearch.jl/dev/examples/15puzzle/).
 

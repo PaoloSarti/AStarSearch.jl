@@ -18,9 +18,14 @@ function collatz(data)
 end
 
 function puzzle(data)
-  (; neighbours, heuristic, pack) = BenchmarkAStarSearch15Puzzle.PackedBoard
+  (; neighbours, linearconflict, pack) = BenchmarkAStarSearch15Puzzle.PackedBoard
   start = pack(permutedims(reshape(data, 4, 4)))
-  return (neighbours, start, pack(BenchmarkAStarSearch15Puzzle.GOALBOARD), (; heuristic))
+  return (
+    neighbours,
+    start,
+    pack(BenchmarkAStarSearch15Puzzle.GOALBOARD),
+    (; heuristic = linearconflict),
+  )
 end
 
 function densegraph(data)
