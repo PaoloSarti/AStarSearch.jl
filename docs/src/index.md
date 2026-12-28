@@ -48,6 +48,10 @@ At each step, A* selects the most promising state (lowest f value) from the open
       + Breadth-first search
       + Iterative deepening
 
+## Performance
+
+The functions that define your problem are compiled together with the search, so exploring millions of states is practical without leaving Julia: a 15 puzzle that needs 46 moves takes 0.24 s, against 5.4 s for the fastest of the Node and Python libraries we tried. See the [comparison with Node and Python](comparison.md) for all the results and their limits, and the [15-Puzzle example](examples/15puzzle.md) for how a compact state makes the search faster.
+
 ## Installation
 
 ```julia
