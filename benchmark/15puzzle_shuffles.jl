@@ -6,8 +6,8 @@
 # `astar` can use a few GB of memory with a timeout of 10 seconds. The peak memory printed at the
 # end is the one of the whole process: run one algorithm at a time to compare it.
 #
-# `swaps` is the simpler heuristic of the comparison with Node and Python, `linearconflict` (the
-# default) is the stronger one.
+# `linearconflict` (the default) is the heuristic of the comparison with Node and Python, `swaps` is
+# a simpler and weaker one.
 
 using AStarSearch
 using Random

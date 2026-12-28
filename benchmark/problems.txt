@@ -12,6 +12,8 @@ collatz 65 8765
 15puzzle 44 5 4 3 13 9 0 6 2 14 7 10 8 15 1 12 11
 15puzzle 46 6 9 4 3 7 0 1 10 14 13 2 11 12 5 8 15
 15puzzle 52 0 13 8 2 6 7 9 1 15 5 10 4 11 3 12 14
+15puzzle 56 6 12 5 9 1 0 15 10 3 4 8 14 11 13 7 2
+15puzzle 62 12 8 9 5 15 11 2 14 0 4 10 1 7 13 6 3
 # densegraph: complete graph with random weights, generated as in densegraph.jl.
 # Number of nodes and goal, the start is 1
 densegraph 36681 300 76
