@@ -29,4 +29,5 @@ julia_files(dir) = filter(endswith(".jl"), readdir(joinpath(ROOT, dir); join = t
   include("no_path.jl")
   include("correctness.jl")
   include("torus.jl")
+  include("type_stability.jl")
 end
