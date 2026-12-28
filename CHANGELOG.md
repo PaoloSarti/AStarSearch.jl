@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased](https://github.com/PaoloSarti/AStarSearch.jl/compare/v0.7.0...HEAD)
 
+### Added
+
+  - `reopen_closedset` parameter for `astar`, to guarantee the best path with heuristics that are optimistic but not consistent (disabled by default)
+
+### Fixed
+
+  - `breadthfirst` and `depthfirst` no longer expand the same state many times when it is reached from different paths, which made `breadthfirst` exponentially slow
+  - `iterative_deepening` always finds a path with the minimum number of steps, and `iterative_deepening` and `depthfirst` no longer miss paths within `maxdepth`
+  - `iterative_deepening` returns `:nopath` when there are no more states to explore, instead of continuing up to `maxdepth`
+  - `astar` accepts `cost` and `heuristic` functions returning different numeric types, such as a floating point cost with the default heuristic
+
 ### Removed
 
   - `astar` no longer accepts unknown keyword arguments — passing `maxdepth` (removed in 0.6.0) now raises a `MethodError` instead of being silently ignored

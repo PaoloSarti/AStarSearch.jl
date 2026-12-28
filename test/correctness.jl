@@ -1,0 +1,162 @@
+@testset "Correctness" begin
+  # reference distances from every state to the goal of a dense weight matrix (0 = no edge)
+  function distances_to(weights, goal)
+    n = size(weights, 1)
+    dist = fill(Inf, n)
+    dist[goal] = 0
+    for _ = 1:n, i = 1:n, j = 1:n
+      if weights[i, j] > 0
+        dist[i] = min(dist[i], weights[i, j] + dist[j])
+      end
+    end
+    return dist
+  end
+
+  random_weights(rng, n, density) =
+    [rand(rng) < density ? rand(rng, 1:9) : 0 for _ = 1:n, _ = 1:n]
+
+  matrix_neighbours(weights) = i -> findall(>(0), weights[i, :])
+
+  pathcost(weights, path) =
+    sum((weights[a, b] for (a, b) in zip(path, path[2:end])); init = 0)
+
+  @testset "unlimited depth, each state is expanded at most once" begin
+    n = 12
+    directions = CartesianIndex.([(-1, 0), (1, 0), (0, -1), (0, 1)])
+    goal = CartesianIndex(n, n)
+    for algorithm in [breadthfirst, depthfirst]
+      expansions = 0
+      function gridneighbours(p)
+        expansions += 1
+        return [p + d for d in directions if all(1 .<= (p + d).I .<= n)]
+      end
+      res = algorithm(gridneighbours, CartesianIndex(1, 1), goal)
+      @test res.status == :success
+      @test expansions <= n^2
+    end
+  end
+
+  @testset "depth limited search reaches states again from a shorter path" begin
+    # 2 is found first through 3, too deep to reach the goal within the limit
+    graph = Dict(1 => [3, 2], 3 => [2], 2 => [4], 4 => Int[])
+    for algorithm in [depthfirst, breadthfirst, iterative_deepening]
+      res = algorithm(n -> graph[n], 1, 4; maxdepth = 2)
+      @test res.status == :success
+      @test res.path == [1, 2, 4]
+    end
+  end
+
+  @testset "iterative deepening ends when the goal is unreachable" begin
+    # the timeout only avoids blocking the tests in case of regressions
+    timeout = 30.0
+    res = iterative_deepening(n -> [mod(n + 1, 5)], 0, -1; timeout)
+    @test res.status == :nopath
+    @test res.closedsetsize == 5
+
+    tree(n) = n < 8 ? [2n, 2n + 1] : Int[]
+    for enable_closedset in [true, false]
+      res = iterative_deepening(tree, 1, -1; timeout, enable_closedset)
+      @test res.status == :nopath
+      @test res.path == [1]
+    end
+  end
+
+  @testset "admissible but inconsistent heuristic" begin
+    edges = Dict((:start, :a) => 3, (:start, :b) => 1, (:b, :a) => 1, (:a, :goal) => 3)
+    h = Dict(:start => 0, :a => 0, :b => 4, :goal => 0)
+    neighbours(s) = [b for b in (:a, :b, :goal) if haskey(edges, (s, b))]
+    for enable_closedset in [true, false]
+      res = astar(
+        neighbours,
+        :start,
+        :goal;
+        heuristic = (s, _) -> h[s],
+        cost = (a, b) -> edges[(a, b)],
+        enable_closedset,
+        reopen_closedset = true,
+      )
+      @test res.status == :success
+      @test res.path == [:start, :b, :a, :goal]
+      @test res.cost == 5
+    end
+  end
+
+  @testset "cost and heuristic of different types" begin
+    next(n) = [n + 1]
+    distance(n, goal) = goal - n
+
+    res = @inferred astar(next, 0, 3)
+    @test res.cost === 3
+
+    res = astar(next, 0, 3; cost = (a, b) -> 0.5)
+    @test res.status == :success
+    @test res.cost === 1.5
+
+    res = astar(next, 0, 3; heuristic = distance, cost = (a, b) -> 1.5)
+    @test res.cost === 4.5
+
+    res = astar(next, 0, 3; heuristic = (n, goal) -> 0.5 * distance(n, goal))
+    @test res.cost === 3.0
+
+    # type unstable functions, where the wider type is only found during the search
+    res = astar(next, 0, 3; cost = (a, b) -> a < 2 ? 1 : 0.5)
+    @test res.cost === 2.5
+
+    res = astar(next, 0, 3; heuristic = (n, goal) -> n < 2 ? 0 : 0.5)
+    @test res.status == :success
+    @test res.cost === 3.0
+  end
+
+  @testset "random graphs, fewest steps" begin
+    rng = MersenneTwister(1)
+    failures = 0
+    for _ = 1:2000
+      weights = random_weights(rng, 7, 0.25)
+      steps = distances_to(weights .> 0, 7)[1]
+      neighbours = matrix_neighbours(weights)
+      for algorithm in [astar, breadthfirst, iterative_deepening]
+        res = algorithm(neighbours, 1, 7; timeout = 30.0)
+        ok =
+          isfinite(steps) ? res.status == :success && length(res.path) - 1 == steps :
+          res.status == :nopath
+        failures += !ok
+      end
+      if isfinite(steps)
+        # a limit equal to the optimal depth must be enough
+        for algorithm in [depthfirst, breadthfirst, iterative_deepening]
+          failures += algorithm(neighbours, 1, 7; maxdepth = Int(steps)).status != :success
+        end
+      end
+    end
+    @test failures == 0
+  end
+
+  @testset "random weighted graphs, optimal cost" begin
+    rng = MersenneTwister(2)
+    failures = 0
+    for _ = 1:2000
+      weights = random_weights(rng, 8, 0.35)
+      dist = distances_to(weights, 8)
+      # random underestimates, usually inconsistent
+      h = [isfinite(d) ? rand(rng, 0:Int(d)) : rand(rng, 0:50) for d in dist]
+      # without a heuristic there is no need to reopen states
+      dijkstra = astar(matrix_neighbours(weights), 1, 8; cost = (a, b) -> weights[a, b])
+      failures += isfinite(dist[1]) && dijkstra.cost != dist[1]
+      res = astar(
+        matrix_neighbours(weights),
+        1,
+        8;
+        heuristic = (s, _) -> h[s],
+        cost = (a, b) -> weights[a, b],
+        reopen_closedset = true,
+      )
+      ok =
+        isfinite(dist[1]) ?
+        res.status == :success &&
+        res.cost == dist[1] &&
+        pathcost(weights, res.path) == res.cost : res.status == :nopath
+      failures += !ok
+    end
+    @test failures == 0
+  end
+end
