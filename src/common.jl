@@ -37,9 +37,11 @@ back to the start node. Returns a vector of states in start-to-goal order.
 """
 function reconstructpath(n)
   res = [n.data]
-  while !isnothing(n.parent)
-    n = n.parent
-    push!(res, n.data)
+  # keep the parent in a local variable, so that the compiler knows it isn't `nothing`
+  parent = n.parent
+  while !isnothing(parent)
+    push!(res, parent.data)
+    parent = parent.parent
   end
   return reverse!(res)
 end

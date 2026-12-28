@@ -1,0 +1,56 @@
+@testset "Type stability" begin
+  # shortest paths on a 5x5 grid
+  function grid_neighbours((x, y))
+    candidates = [(x + 1, y), (x, y + 1), (x - 1, y), (x, y - 1)]
+    return filter(p -> all(in(1:5), p), candidates)
+  end
+  manhattan(a, b) = abs(a[1] - b[1]) + abs(a[2] - b[2])
+  euclidean(a, b) = hypot(a[1] - b[1], a[2] - b[2])
+  floatcost(a, b) = 1.5
+
+  start = (1, 1)
+  goal = (5, 5)
+  State = Tuple{Int, Int}
+
+  @testset "astar" begin
+    res = @inferred astar(grid_neighbours, start, goal)
+    @test res isa AStarResult{State, Int64}
+    @test res.cost == 8
+
+    res = @inferred astar(grid_neighbours, start, goal; heuristic = manhattan)
+    @test res.cost == 8
+
+    res = @inferred astar(
+      grid_neighbours,
+      start,
+      goal;
+      heuristic = euclidean,
+      cost = floatcost,
+      hashfn = string,
+      timeout = 60,
+      maxcost = 100,
+      reopen_closedset = true,
+    )
+    @test res isa AStarResult{State, Float64}
+    @test res.cost == 12.0
+
+    # a floating point heuristic is enough to have a floating point cost
+    res = @inferred astar(grid_neighbours, start, goal; heuristic = euclidean)
+    @test res isa AStarResult{State, Float64}
+    @test res.cost == 8.0
+  end
+
+  @testset "astar with a cost wider than the heuristic" begin
+    # the cost type is only known after the first expansion, so it can be one of the two
+    Result = Union{AStarResult{State, Int64}, AStarResult{State, Float64}}
+    res = @inferred Result astar(grid_neighbours, start, goal; cost = floatcost)
+    @test res isa AStarResult{State, Float64}
+    @test res.cost == 12.0
+  end
+
+  @testset "$search" for search in (depthfirst, breadthfirst, iterative_deepening)
+    res = @inferred search(grid_neighbours, start, goal)
+    @test res isa UninformedSearchResult{State}
+    @test res.status == :success
+  end
+end
