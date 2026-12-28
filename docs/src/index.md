@@ -191,7 +191,7 @@ A* guarantees optimal paths when using admissible and consistent heuristics, but
  3. **Memory vs Speed**
     
       + `enable_closedset=true` (default): Prevents revisiting states
-      + `enable_closedset=false`: Uses less memory but may explore states multiple times
+      + `enable_closedset=false`: Only remembers the states that are still open, so it uses less memory if states are rarely reached twice, but it may explore them multiple times
       + Consider disabling closed set for tree-like state spaces with no cycles
 
 ### Important Considerations
@@ -208,6 +208,7 @@ A* guarantees optimal paths when using admissible and consistent heuristics, but
       + Choose state types that can be efficiently compared and hashed
       + For composite states, provide a custom `hashfn`
       + Array-containing states need stable hash functions
+      + If the whole state fits in an integer or a tuple, prefer it to an array: it avoids an allocation for each state (see the [15-Puzzle](examples/15puzzle.md) example)
  3. **Memory Management**
     
       + Closed set prevents cycles but uses memory

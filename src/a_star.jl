@@ -10,22 +10,49 @@ A node in the A* search tree, containing the state data and search metadata.
 - `data::TState`: The actual state data this node represents
 - `g::TCost`: The cost from start to this node
 - `f::TCost`: The total estimated cost (g + h) through this node to goal
-- `parent::Union{AStarNode{TState, TCost}, Nothing}`: The predecessor node in the search tree
+- `parent::Int64`: The index of the predecessor node in the vector with all the nodes of the search, 0 for the start
 """
-mutable struct AStarNode{TState, TCost <: Number}
+struct AStarNode{TState, TCost <: Number}
   data::TState
   g::TCost
   f::TCost
-  parent::Union{AStarNode{TState, TCost}, Nothing}
+  parent::Int64
 end
 
 """
-    isless(n1::AStarNode, n2::AStarNode)
+    reconstructpath(nodes::Vector{<:AStarNode}, index) -> Vector
 
-Compare nodes by their f-values for priority queue ordering.
-Nodes with lower f-values (estimated total cost) are considered smaller.
+Same as `reconstructpath(node)`, for the node at the given index of a vector of nodes that
+refer to their parent by index.
 """
-Base.isless(n1::AStarNode, n2::AStarNode) = Base.isless(n1.f, n2.f)
+function reconstructpath(
+  nodes::Vector{AStarNode{TState, TCost}},
+  index,
+) where {TState, TCost}
+  res = TState[]
+  while index != 0
+    node = nodes[index]
+    push!(res, node.data)
+    index = node.parent
+  end
+  return reverse!(res)
+end
+
+# Entry of the open heap. The costs are copied from the node, so that the heap can be ordered
+# without looking up the nodes, and so that outdated entries can be recognized: when a cheaper
+# path to an open node is found, a new entry is pushed and the old one, that has a higher `g`
+# than the node, is skipped once it is popped.
+struct OpenEntry{TCost <: Number}
+  f::TCost
+  g::TCost
+  index::Int64
+end
+
+# Lower estimated total costs come first. Ties are won by the entry that is further from the
+# start, since the remaining part of its cost, the one that is only estimated, is smaller.
+function Base.isless(e1::OpenEntry, e2::OpenEntry)
+  return isless(e1.f, e2.f) || (isequal(e1.f, e2.f) && isless(e2.g, e1.g))
+end
 
 """
     AStarResult{TState, TCost}
@@ -52,13 +79,21 @@ end
 struct WidenCost{TCost <: Number} end
 
 mutable struct AStarSearchState{TState, TCost <: Number, THash}
-  openheap::Vector{AStarNode{TState, TCost}}
-  opennodedict::Dict{THash, AStarNode{TState, TCost}}
-  closedset::Set{THash}
-  # cost from start of each state in the closed set, only filled if they can be reopened
-  closedcosts::Dict{THash, TCost}
+  # Every node of the search. They are stored inline and refer to each other by index, to
+  # avoid an allocation for each node: with millions of them most of the time would be spent
+  # in garbage collection
+  nodes::Vector{AStarNode{TState, TCost}}
+  # whether each node was already expanded
+  closed::BitVector
+  # can also contain outdated entries, see `OpenEntry`
+  openheap::Vector{OpenEntry{TCost}}
+  # index of the best node for each state, either open or closed.
+  # The closed ones are only kept if the closed set is enabled
+  indexes::Dict{THash, Int64}
+  opensetsize::Int64
+  closedsetsize::Int64
   start_time::Float64
-  best_node::AStarNode{TState, TCost}
+  best_index::Int64
   best_heuristic::TCost
 
   function AStarSearchState(
@@ -67,20 +102,32 @@ mutable struct AStarSearchState{TState, TCost <: Number, THash}
     start_heuristic::TCost,
     start_time::Float64,
   ) where {TState, TCost, THash}
-    closedset = Set{THash}()
-    closedcosts = Dict{THash, TCost}()
-    openheap = [start_node]
-    opennodedict = Dict(start_hash => start_node)
     return new{TState, TCost, THash}(
-      openheap,
-      opennodedict,
-      closedset,
-      closedcosts,
+      [start_node],
+      falses(1),
+      [OpenEntry(start_node.f, start_node.g, 1)],
+      Dict(start_hash => 1),
+      1,
+      0,
       start_time,
-      start_node,
+      1,
       start_heuristic,
     )
   end
+end
+
+function _result(
+  astar_state::AStarSearchState{TState, TCost},
+  status,
+  index,
+) where {TState, TCost}
+  return AStarResult{TState, TCost}(
+    status,
+    reconstructpath(astar_state.nodes, index),
+    astar_state.nodes[index].g,
+    astar_state.closedsetsize,
+    astar_state.opensetsize,
+  )
 end
 
 function _astar!(
@@ -96,50 +143,47 @@ function _astar!(
   enable_closedset,
   reopen_closedset,
 ) where {TState, TCost <: Number, THash}
-  while !isempty(astar_state.openheap)
-    node = heappop!(astar_state.openheap)
+  nodes = astar_state.nodes
+  closed = astar_state.closed
+  openheap = astar_state.openheap
+  indexes = astar_state.indexes
+
+  while !isempty(openheap)
+    entry = heappop!(openheap)
+    index = entry.index
+    node = nodes[index]
+    if entry.g != node.g
+      # a cheaper path to this node was found after pushing this entry
+      continue
+    end
+    astar_state.opensetsize -= 1
 
     if isgoal(node.data, goal)
-      return AStarResult{TState, TCost}(
-        :success,
-        reconstructpath(node),
-        node.g,
-        length(astar_state.closedset),
-        length(astar_state.openheap),
-      )
+      return _result(astar_state, :success, index)
     end
-
-    nodehash = hashfn(node.data)
-    delete!(astar_state.opennodedict, nodehash)
 
     if timeout < Inf && time() - astar_state.start_time >= timeout
-      return AStarResult{TState, TCost}(
-        :timeout,
-        reconstructpath(astar_state.best_node),
-        astar_state.best_node.g,
-        length(astar_state.closedset),
-        length(astar_state.openheap),
-      )
+      return _result(astar_state, :timeout, astar_state.best_index)
     end
 
+    closed[index] = true
     if enable_closedset
-      push!(astar_state.closedset, nodehash)
-      if reopen_closedset
-        astar_state.closedcosts[nodehash] = node.g
-      end
+      astar_state.closedsetsize += 1
+    else
+      delete!(indexes, hashfn(node.data))
     end
 
     nodeheuristic = node.f - node.g
     if nodeheuristic < astar_state.best_heuristic
       astar_state.best_heuristic = nodeheuristic
-      astar_state.best_node = node
+      astar_state.best_index = index
     end
 
-    neighbour_states = neighbours(node.data)
-
-    for neighbour in neighbour_states
+    for neighbour in neighbours(node.data)
       neighbourhash = hashfn(neighbour)
-      isclosed = enable_closedset && neighbourhash in astar_state.closedset
+      # 0 if the state is not known
+      knownindex = get(indexes, neighbourhash, 0)
+      isclosed = knownindex != 0 && closed[knownindex]
       if isclosed && !reopen_closedset
         continue
       end
@@ -154,47 +198,39 @@ function _astar!(
         continue
       end
 
-      if isclosed
-        if gfromthisnode >= astar_state.closedcosts[neighbourhash]
-          continue
-        end
-        delete!(astar_state.closedset, neighbourhash)
-      end
-
-      if neighbourhash in keys(astar_state.opennodedict)
-        neighbournode = astar_state.opennodedict[neighbourhash]
-        if gfromthisnode < neighbournode.g
-          neighbourheuristic = neighbournode.f - neighbournode.g
-          neighbournode.g = gfromthisnode
-          neighbournode.f = gfromthisnode + neighbourheuristic
-          neighbournode.parent = node
-          heapify!(astar_state.openheap)
-        end
-      else
+      if knownindex == 0
         neighbourheuristic = heuristic(neighbour, goal)
         HCost = promote_type(TCost, typeof(neighbourheuristic))
         if HCost !== TCost
           return WidenCost{HCost}()
         end
-        neighbournode = AStarNode{TState, TCost}(
-          neighbour,
-          gfromthisnode,
-          gfromthisnode + neighbourheuristic,
-          node,
-        )
-        heappush!(astar_state.openheap, neighbournode)
-        push!(astar_state.opennodedict, neighbourhash => neighbournode)
+      else
+        known = nodes[knownindex]
+        if gfromthisnode >= known.g
+          continue
+        end
+        neighbourheuristic = known.f - known.g
       end
+
+      neighbourf = gfromthisnode + neighbourheuristic
+      neighbournode = AStarNode{TState, TCost}(neighbour, gfromthisnode, neighbourf, index)
+      if knownindex == 0 || isclosed
+        # a closed node can be the parent of others, so it is not updated but replaced
+        push!(nodes, neighbournode)
+        push!(closed, false)
+        neighbourindex = length(nodes)
+        indexes[neighbourhash] = neighbourindex
+        astar_state.opensetsize += 1
+        astar_state.closedsetsize -= isclosed
+      else
+        nodes[knownindex] = neighbournode
+        neighbourindex = knownindex
+      end
+      heappush!(openheap, OpenEntry{TCost}(neighbourf, gfromthisnode, neighbourindex))
     end
   end
 
-  return AStarResult{TState, TCost}(
-    :nopath,
-    reconstructpath(astar_state.best_node),
-    astar_state.best_node.g,
-    length(astar_state.closedset),
-    length(astar_state.openheap),
-  )
+  return _result(astar_state, :nopath, astar_state.best_index)
 end
 
 # Run the search with the given cost type, restarting it with a wider one if needed.
@@ -208,7 +244,7 @@ function _astar_with_cost_type(
   start_time,
   params::Tuple,
 ) where {TCost <: Number}
-  start_node = AStarNode{typeof(start), TCost}(start, zero(TCost), start_heuristic, nothing)
+  start_node = AStarNode{typeof(start), TCost}(start, zero(TCost), start_heuristic, 0)
   astar_state =
     AStarSearchState(start_node, start_hash, convert(TCost, start_heuristic), start_time)
   res = _astar!(astar_state, params...)

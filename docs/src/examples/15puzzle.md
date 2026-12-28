@@ -168,4 +168,84 @@ end
 print_result(result)
 ```
 
+## A Faster State Representation
+
+The custom hash function above already packs the whole board in 64 bits. The next step is to use that number as the state itself: a `UInt64` can be stored inline and copied for free, while each `State` allocates a matrix.
+
+```julia
+# cells are numbered by row from 0 to 15
+tile(board::UInt64, cell) = (board >> 4cell) % Int & 0xf
+
+pack(table) =
+  sum(UInt64(table[row + 1, col + 1]) << 4(4row + col) for row = 0:3 for col = 0:3)
+
+function emptycell(board::UInt64)
+  cell = 0
+  while tile(board, cell) != 0
+    cell += 1
+  end
+  return cell
+end
+
+function neighbours(board::UInt64)
+  empty = emptycell(board)
+  row, col = divrem(empty, 4)
+  # the tile in `cell` goes to the empty cell, whose bits are all 0
+  function move(cell)
+    moved = UInt64(tile(board, cell))
+    return board - (moved << 4cell) + (moved << 4empty)
+  end
+  states = UInt64[]
+  sizehint!(states, 4)
+  row > 0 && push!(states, move(empty - 4))
+  row < 3 && push!(states, move(empty + 4))
+  col > 0 && push!(states, move(empty - 1))
+  col < 3 && push!(states, move(empty + 1))
+  return states
+end
+
+# Manhattan distance, plus 2 for each pair of neighbour tiles that have to be swapped
+function heuristic(board::UInt64, goal)
+  distance = 0
+  for cell = 0:15
+    t = tile(board, cell)
+    t == 0 && continue
+    row, col = divrem(cell, 4)
+    goalrow, goalcol = divrem(t - 1, 4)
+    distance += abs(row - goalrow) + abs(col - goalcol)
+    if row < 3 && col < 3
+      if t == cell + 5 && tile(board, cell + 4) == cell + 1
+        distance += 2
+      end
+      if t == cell + 2 && tile(board, cell + 1) == cell + 1
+        distance += 2
+      end
+    end
+  end
+  return distance
+end
+```
+
+The search doesn't change, only the types and functions passed to `astar`:
+
+```julia
+goal = pack(GOALSTATE.table)
+result = astar(neighbours, pack(start.table), goal; heuristic = heuristic)
+```
+
+Both representations expand the same states in the same order, but in our benchmarks (`benchmark/15puzzle.jl`) this one is about 3 times faster.
+
+## Harder Puzzles
+
+The number of states to explore grows very quickly with the length of the solution. Boards shuffled with about 200 random moves are usually solved in less than a second, while after 1000 moves the best solution often has more than 50 moves, and finding it can take many seconds and gigabytes of memory. There are two ways to deal with them:
+
+```julia
+# stop after 10 seconds, `result.status` is `:timeout` if the solution wasn't found
+result = astar(neighbours, board, goal; heuristic = heuristic, timeout = 10)
+
+# give up on the shortest solution: an inflated heuristic finds a longer one much faster
+inflated(board, goal) = 2heuristic(board, goal)
+result = astar(neighbours, board, goal; heuristic = inflated)
+```
+
 This example demonstrates how AStarSearch.jl can be used to solve complex puzzles while maintaining good performance through careful state representation and heuristic design.

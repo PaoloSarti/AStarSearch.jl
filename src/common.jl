@@ -24,7 +24,7 @@ Override this for custom goal conditions or pattern matching.
 defaultisgoal(state, goal) = state == goal
 
 """
-    reconstructpath(node::AStarNode) -> Vector
+    reconstructpath(node) -> Vector
 
 Reconstructs the solution path by following parent pointers from the goal node
 back to the start node. Returns a vector of states in start-to-goal order.
