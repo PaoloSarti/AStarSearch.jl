@@ -49,7 +49,8 @@ Memory is now the limit on hard 15 puzzles (up to 2.4 GB in 10 s), so the first 
       + Memory only grows with the length of the path, and it can reuse most of the interface of `astar`
       + Weak when many paths lead to the same state (grids) or when the costs are all different: there is a bounded table of visited states, that helps but isn't enough on large grids
       + Result: it solves the hardest of ten 1000-move shuffles with 0.3 GB instead of 4 GB, but in 81 s instead of 20 s. With a 10 s timeout `astar` still solves more boards (7 of 10 against 3)
-      + Next: a stronger heuristic (linear conflict or pattern databases, see below) would reduce the repeated visits the most
+      + These results are with the simple heuristic. With linear conflict (see below) the same board takes 1 s with `astar` and 3.5 s with `idastar`
+      + Next: pattern databases (see below) would reduce the repeated visits even more
 
   - [ ] Suboptimal and anytime search
     
@@ -67,7 +68,7 @@ Memory is now the limit on hard 15 puzzles (up to 2.4 GB in 10 s), so the first 
 
   - [ ] Better heuristics
     
-      + Linear conflict for the 15 puzzle, a small addition to the manhattan distance
+      + Done: linear conflict for the 15 puzzle, in the example and in the benchmarks. With a 10 s timeout both `astar` and `idastar` solve ten 1000-move shuffles out of ten
       + A reusable way to build pattern databases with a breadth first search from the goal, needed for the 24 puzzle and the Rubik's Cube
 
 ## Parallel and distributed search

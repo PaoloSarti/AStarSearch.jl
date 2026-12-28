@@ -66,7 +66,7 @@ The other fields are:
 
 `idastar(neighbours, start, goal; heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, hashfn=hash, timeout=Inf, maxcost=Inf, tablesize=2^16)`
 
-[Iterative deepening A\*](https://en.wikipedia.org/wiki/Iterative_deepening_A*) finds paths with the same cost as `astar`, but it doesn't keep the visited states, so the memory it needs only grows with the length of the path. It is usually slower, because it visits the same states more than once: use it when `astar` runs out of memory. For example, on a hard 15 puzzle that needs 56 moves:
+[Iterative deepening A\*](https://en.wikipedia.org/wiki/Iterative_deepening_A*) finds paths with the same cost as `astar`, but it doesn't keep the visited states, so the memory it needs only grows with the length of the path. It is usually slower, because it visits the same states more than once: use it when `astar` runs out of memory. For example, on a hard 15 puzzle that needs 56 moves, with a simple heuristic (a [stronger one](https://paolosarti.github.io/AStarSearch.jl/dev/examples/15puzzle/) makes both much faster):
 
 |           | Time | Peak memory of the process |
 |:--------- |:---- |:-------------------------- |

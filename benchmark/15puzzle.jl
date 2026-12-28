@@ -105,67 +105,18 @@ heuristic(s::State, goal::State) =
 
 end # module
 
-"""
-The whole board in a single UInt64, 4 bits for each cell.
-"""
-module PackedBoard
+# The whole board in a single UInt64, 4 bits for each cell.
+include("packedboard.jl")
 
-# cells are numbered by row from 0 to 15
-tile(board::UInt64, cell) = (board >> 4cell) % Int & 0xf
-
-pack(table) =
-  sum(UInt64(table[row + 1, col + 1]) << 4(4row + col) for row = 0:3 for col = 0:3)
-
-function emptycell(board::UInt64)
-  cell = 0
-  while tile(board, cell) != 0
-    cell += 1
-  end
-  return cell
-end
-
-function neighbours(board::UInt64)
-  empty = emptycell(board)
-  row, col = divrem(empty, 4)
-  # the tile in `cell` goes to the empty cell, whose bits are all 0
-  function move(cell)
-    moved = UInt64(tile(board, cell))
-    return board - (moved << 4cell) + (moved << 4empty)
-  end
-  states = UInt64[]
-  sizehint!(states, 4)
-  row > 0 && push!(states, move(empty - 4))
-  row < 3 && push!(states, move(empty + 4))
-  col > 0 && push!(states, move(empty - 1))
-  col < 3 && push!(states, move(empty + 1))
-  return states
-end
-
-# Manhattan distance, plus 2 for each pair of neighbour tiles that have to be swapped
-function heuristic(board::UInt64, goal)
-  distance = 0
-  for cell = 0:15
-    t = tile(board, cell)
-    t == 0 && continue
-    row, col = divrem(cell, 4)
-    goalrow, goalcol = divrem(t - 1, 4)
-    distance += abs(row - goalrow) + abs(col - goalcol)
-    if row < 3 && col < 3
-      if t == cell + 5 && tile(board, cell + 4) == cell + 1
-        distance += 2
-      end
-      if t == cell + 2 && tile(board, cell + 1) == cell + 1
-        distance += 2
-      end
-    end
-  end
-  return distance
-end
-
-end # module
-
-function solve(search, representation, start, goal, moves)
-  res = search(representation.neighbours, start, goal; heuristic = representation.heuristic)
+function solve(
+  search,
+  representation,
+  start,
+  goal,
+  moves;
+  heuristic = representation.heuristic,
+)
+  res = search(representation.neighbours, start, goal; heuristic)
   @assert res.status == :success && res.cost == moves
   return res
 end
@@ -186,11 +137,17 @@ for (name, representation, makestate) in
   )
 end
 
-for (moves, board) in BOARDS
+for (name, search, heuristic) in (
+    ("packed, idastar", idastar, PackedBoard.heuristic),
+    ("packed, linear conflict", astar, PackedBoard.linearconflict),
+    ("packed, linear conflict, idastar", idastar, PackedBoard.linearconflict),
+  ),
+  (moves, board) in BOARDS
+
   start = PackedBoard.pack(board)
   goal = PackedBoard.pack(GOALBOARD)
-  suite["packed, idastar"]["$moves moves"] = @benchmarkable(
-    solve(idastar, PackedBoard, $start, $goal, $moves),
+  suite[name]["$moves moves"] = @benchmarkable(
+    solve($search, PackedBoard, $start, $goal, $moves; heuristic = $heuristic),
     evals = 1,
     samples = 20,
     seconds = 5,

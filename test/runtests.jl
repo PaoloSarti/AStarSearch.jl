@@ -25,6 +25,7 @@ julia_files(dir) = filter(endswith(".jl"), readdir(joinpath(ROOT, dir); join = t
   include("reachnumber.jl")
   include("maze.jl")
   include("15puzzle.jl")
+  include("packedboard.jl")
   include("collatz.jl")
   include("no_path.jl")
   include("correctness.jl")
