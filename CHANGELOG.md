@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased](https://github.com/PaoloSarti/AStarSearch.jl/compare/v0.8.0...main)
+
+### Changed
+
+  - `astar` is much faster on large state spaces: 15-puzzles that need 40 to 46 moves are solved 10 to 300 times faster
+    
+      + Finding a cheaper path to an open state no longer reorders the whole open set
+      + Nodes are stored in a single vector instead of being allocated one by one, which nearly removes the time spent in garbage collection
+  - When more states have the same estimated total cost, `astar` expands the one that is further from the start first. The cost of the path is the same with a consistent heuristic, but a different path with that cost can be returned
+  - The `parent` field of `AStarNode` is now an index in the vector of nodes, 0 for the start, and `AStarNode`s can no longer be compared with `isless`. This only matters if you used `AStarNode` directly, since `astar` doesn't return it
+
+### Added
+
+  - 15-puzzle benchmarks, and a script to count how many shuffled puzzles are solved before a timeout
+
 ## [0.8.0](https://github.com/PaoloSarti/AStarSearch.jl/compare/v0.7.0...v0.8.0) - 2026-12-28
 
 ### Added

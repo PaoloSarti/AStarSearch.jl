@@ -10,3 +10,4 @@ using BenchmarkTools
 const SUITE = BenchmarkGroup()
 
 SUITE["collatz"] = include("collatz.jl")
+SUITE["15puzzle"] = include("15puzzle.jl")

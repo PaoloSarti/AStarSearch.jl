@@ -159,4 +159,45 @@
     end
     @test failures == 0
   end
+
+  @testset "a cheaper path to an open state replaces the previous one" begin
+    # 2 is reached with cost 10 from 1, then with cost 3 from 3, before it is expanded
+    weights = [
+      0 10 1 0
+      0 0 0 20
+      0 2 0 0
+      0 0 0 0
+    ]
+    for enable_closedset in (true, false)
+      expanded = Int[]
+      function neighbours(i)
+        push!(expanded, i)
+        return matrix_neighbours(weights)(i)
+      end
+      res = astar(neighbours, 1, 4; cost = (a, b) -> weights[a, b], enable_closedset)
+      @test res.status == :success
+      @test res.path == [1, 3, 2, 4]
+      @test res.cost == 23
+      @test expanded == [1, 3, 2]
+      # the outdated copy of 2 is not counted
+      @test res.opensetsize == 0
+      @test res.closedsetsize == (enable_closedset ? 3 : 0)
+    end
+  end
+
+  @testset "ties are won by the state further from the start" begin
+    # every state of the open grid has the same estimated total cost
+    n = 20
+    steps = CartesianIndex.([(-1, 0), (1, 0), (0, -1), (0, 1)])
+    openneighbours(p) = [p + d for d in steps if all(1 .<= (p + d).I .<= n)]
+    distance(a, b) = sum(abs.((a - b).I))
+    res = astar(
+      openneighbours,
+      CartesianIndex(1, 1),
+      CartesianIndex(n, n);
+      heuristic = distance,
+    )
+    @test res.cost == 2(n - 1)
+    @test res.closedsetsize == 2(n - 1)
+  end
 end
