@@ -71,6 +71,15 @@ Memory is now the limit on hard 15 puzzles (up to 2.4 GB in 10 s), so the first 
       + Done: linear conflict for the 15 puzzle, in the example and in the benchmarks. With a 10 s timeout both `astar` and `idastar` solve ten 1000-move shuffles out of ten
       + A reusable way to build pattern databases with a breadth first search from the goal, needed for the 24 puzzle and the Rubik's Cube
 
+  - [ ] Neural network heuristic, trained on the results of `astar`
+    
+      + Idea: encode in the heuristic what `astar` learns by searching. Solve many boards and train a network to predict the remaining cost from a state
+      + Each solved board gives many examples: with an optimistic and consistent heuristic, the remaining cost is exact for every state in the path. Start with the 15 puzzle, with boards from easy to hard
+      + A network can overestimate, so the best path is no longer guaranteed: measure how often and by how much the cost is higher. Training can penalize overestimates, see [Learning Admissible Heuristics for A\*](https://arxiv.org/abs/2509.22626)
+      + It has to win on time, not only on expanded states: a network is much slower to evaluate than linear conflict. Try a small one first, then evaluating many states together, which `astar` can't do now since it calls `heuristic` on one state at a time
+      + Success: on boards not used for training, less total time than linear conflict, or boards that it can't solve before the timeout
+      + Keep it as an example with its own project, so that the package doesn't depend on a machine learning library
+
 ## Parallel and distributed search
 
 `astar` uses a single thread. An overview of the possible approaches is in [A Survey of Parallel A\*](https://arxiv.org/abs/1708.05296).
