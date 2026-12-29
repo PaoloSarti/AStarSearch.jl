@@ -1,5 +1,3 @@
-using DataStructures: Deque, Stack
-
 """
     UninformedSearchResult{TState}
 
@@ -25,7 +23,8 @@ struct UninformedSearchNode{TState}
 end
 
 mutable struct DepthFirstSearchState{TState, THash}
-  openset::Stack{UninformedSearchNode{TState}}
+  # last in, first out
+  openset::Vector{UninformedSearchNode{TState}}
   # minimum depth at which each state was expanded
   closedset::Dict{THash, Int64}
   start_time::Float64
@@ -149,10 +148,12 @@ function _depthfirst(
   start_hash = hashfn(start)
 
   start_node = UninformedSearchNode(start, 0, nothing)
-  stack = Stack{typeof(start_node)}()
-  push!(stack, start_node)
-  search_state =
-    DepthFirstSearchState(stack, Dict{typeof(start_hash), Int64}(), start_time, false)
+  search_state = DepthFirstSearchState(
+    [start_node],
+    Dict{typeof(start_hash), Int64}(),
+    start_time,
+    false,
+  )
 
   res = _depthfirst!(
     search_state,
@@ -217,7 +218,8 @@ function iterative_deepening(
 end
 
 mutable struct BreadthFirstSearchState{TState, THash}
-  openset::Deque{UninformedSearchNode{TState}}
+  # first in, first out. Removing the first element of a vector doesn't move the others
+  openset::Vector{UninformedSearchNode{TState}}
   closedset::Set{THash}
   start_time::Float64
 end
@@ -299,9 +301,8 @@ function breadthfirst(
   start_hash = hashfn(start)
 
   start_node = UninformedSearchNode(start, 0, nothing)
-  deque = Deque{typeof(start_node)}()
-  push!(deque, start_node)
-  search_state = BreadthFirstSearchState(deque, Set{typeof(start_hash)}(), start_time)
+  search_state =
+    BreadthFirstSearchState([start_node], Set{typeof(start_hash)}(), start_time)
 
   return _breadthfirst!(
     search_state,

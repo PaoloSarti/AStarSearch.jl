@@ -1,6 +1,5 @@
 @testset "Open heap" begin
-  # not `heappush!` and the others, because DataStructures.jl exports the same names
-  using AStarSearch: OpenEntry, OpenHeap
+  using AStarSearch: OpenEntry, OpenHeap, heapify!, heappop!, heappush!
 
   # The same operations on the heap and on a plain vector must give the same entries
   function check(rng, ::Type{TCost}, operations) where {TCost}
@@ -11,7 +10,7 @@
     entry(i) = Entry(rand(rng, 1:9), rand(rng, 1:9), i)
     key(e) = (e.f, -e.g)
     function popsfirst()
-      popped = AStarSearch.heappop!(heap)
+      popped = heappop!(heap)
       isfirst = key(popped) == minimum(key, reference)
       known = findfirst(e -> e.index == popped.index, reference)
       isnothing(known) && return false
@@ -25,10 +24,10 @@
         # like `anytime_astar` at each round, possibly just after removing an entry
         reference = [entry(1000i + j) for j = 1:rand(rng, 0:30)]
         copy!(heap.entries, reference)
-        AStarSearch.heapify!(heap)
+        heapify!(heap)
       elseif isempty(reference) || rand(rng) < 0.5
         push!(reference, entry(i))
-        AStarSearch.heappush!(heap, reference[end])
+        heappush!(heap, reference[end])
       else
         correct &= popsfirst()
       end
