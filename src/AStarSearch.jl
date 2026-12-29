@@ -6,6 +6,7 @@ A collection of state space search algorithms, with A* and its variants at the c
 # Main Features
 - Generic A* implementation that works with any state type
 - Memory-efficient implementation with optional closed set
+- Parallel A*, that uses more threads
 - IDA* for the searches that don't fit in memory
 - Parallel IDA*, that uses more threads
 - Memory-bounded A*, that uses a chosen amount of memory to be faster than IDA*
@@ -17,6 +18,7 @@ A collection of state space search algorithms, with A* and its variants at the c
 
 # Exports
 - Main function: `astar`
+- The same as `astar`, with more threads: `parallel_astar`
 - Paths with the same cost using much less memory, but slower: `idastar`
 - The same as `idastar`, with more threads: `parallel_idastar`
 - Paths with the same cost keeping a limited number of states: `memory_bounded_astar`
@@ -30,7 +32,7 @@ A collection of state space search algorithms, with A* and its variants at the c
 """
 module AStarSearch
 
-export astar, idastar, parallel_idastar, anytime_astar, bidirectional_astar
+export astar, parallel_astar, idastar, parallel_idastar, anytime_astar, bidirectional_astar
 export memory_bounded_astar
 export depthfirst, breadthfirst, iterative_deepening
 export PatternDatabase, permutationindex, permutationcount
@@ -41,6 +43,7 @@ include("common.jl")
 include("uninformed_search.jl")
 include("heap.jl")
 include("a_star.jl")
+include("parallel_a_star.jl")
 include("ida_star.jl")
 include("parallel_ida_star.jl")
 include("memory_bounded_a_star.jl")

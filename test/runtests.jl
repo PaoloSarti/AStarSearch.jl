@@ -30,6 +30,7 @@ julia_files(dir) = filter(endswith(".jl"), readdir(joinpath(ROOT, dir); join = t
   include("collatz.jl")
   include("no_path.jl")
   include("correctness.jl")
+  include("parallel_astar.jl")
   include("idastar.jl")
   include("parallel_idastar.jl")
   include("memory_bounded_astar.jl")

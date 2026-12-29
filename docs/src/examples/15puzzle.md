@@ -354,7 +354,18 @@ With a timeout of 10 seconds and `linearconflict` both functions solved 10 of 10
 | `parallel_idastar` on 2 threads | 9.5 s  | 0.3 GB      | 102 million     |
 | `parallel_idastar` on 4 threads | 4.3 s  | 0.3 GB      | 78 million      |
 
-The number of expanded states changes with the threads, because the last iteration ends as soon as one of them finds the solution. The speedup on a single board can be much higher or lower for the same reason.
+[`parallel_astar`](@ref) uses more threads and more memory than `astar`. On the same boards and with the same 4 cores, but measured on another day:
+
+| Algorithm                       | Time  | Peak memory | States expanded |
+|:------------------------------- |:----- |:----------- |:--------------- |
+| `astar`                         | 9.5 s | 0.9 GB      | 13.5 million    |
+| `parallel_astar` on 2 threads   | 7.3 s | 1.2 GB      | 14.5 million    |
+| `parallel_astar` on 4 threads   | 5.0 s | 1.6 GB      | 17.7 million    |
+| `parallel_idastar` on 4 threads | 4.3 s | 0.3 GB      | 80 million      |
+
+Here `parallel_idastar` is a better choice, because few paths lead to the same board and expanding one is very fast. `parallel_astar` is meant for the problems where that isn't true.
+
+The number of expanded states of both changes with the threads. For `parallel_idastar` it is because the last iteration ends as soon as one of them finds the solution. The speedup on a single board can be much higher or lower for the same reason.
 
 [`anytime_astar`](@ref) finds a solution of all these ten boards within 10 milliseconds, on average with 9 to 13% more moves than the shortest one. In a second it is already the shortest one for all of them, even if for some it isn't sure of it yet. `astar` solves 7 of them in a second. To be sure, `anytime_astar` needs about the same time as `astar`.
 

@@ -16,6 +16,7 @@ You describe the problem with a function that returns the neighbours of a state,
 | You have a heuristic, or costs that aren't all the same: start from here | `astar`                                               | The best one                                                         |
 | A good path is enough                                                    | `astar` with a `weight` greater than 1                | At most `weight` times the best cost                                 |
 | The time is limited, and any path is better than none                    | `anytime_astar`                                       | The best one found in time, and how far from the best cost it can be |
+| `astar` is too slow, and there are more threads                          | `parallel_astar`                                      | The best one                                                         |
 | `astar` runs out of memory                                               | `memory_bounded_astar`                                | The best one, storing at most `maxstates` states                     |
 | The same, but there is memory only for the current path                  | `idastar`                                             | The best one, but it's usually slower                                |
 | The same, with more threads                                              | `parallel_idastar`                                    | The best one                                                         |
@@ -76,6 +77,23 @@ The other fields are:
   - `enable_closedset`: keep track of already visited nodes to avoid visiting them again, you might want to disable this if you know there isn't any loop in the state space graph (by default true)
   - `reopen_closedset`: visit again an already visited node when a cheaper path to it is found (by default false). Enable it to be sure to get the best path when the heuristic is optimistic but not consistent. Avoid it with heuristics that overestimate or a `weight` greater than 1: the search could become much slower
   - `weight`: multiply the heuristic by this number (by default 1). With a weight greater than 1 the algorithm will usually be much faster, and the cost of the path is at most `weight` times the best one, if the heuristic is optimistic and consistent. If the weight isn't an integer the cost is a floating point number
+
+### Parallel A\*
+
+`parallel_astar(neighbours, start, goal; heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, hashfn=identity, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false, weight=1, ntasks=Threads.nthreads())`
+
+It finds paths with the same cost as `astar` with more threads: start Julia with `julia --threads=auto`. Each thread stores and expands a part of the states, chosen from their hash. On ten hard 15 puzzles it takes 5 s with 4 threads on 4 cores, while `astar` takes 9.5 s. The gain is higher when `neighbours`, `heuristic` or `cost` are slow.
+
+The arguments and the result are the same as `astar`, with these differences:
+
+  - `neighbours`, `heuristic`, `cost`, `isgoal` and `hashfn` are called by more threads at the same time, so they can't change anything that they share, for example a dictionary with their previous results or an array that they return each time with a different content
+  - `heuristic`: it only has to be optimistic to be sure to get the best path, or one that costs at most `weight` times the best, even if it's not consistent. If it can overestimate the search could be much slower than `astar`: use `weight` instead of multiplying it
+  - `reopen_closedset`: by default a visited state is visited again only when it's needed for the cost of the path to be right. If it's true, each time a cheaper path to it is found
+  - `ntasks`: in how many tasks to split the search, by default one for each thread
+  - `path` in the result can change each time, if more than one has the best cost
+  - `status` is `:timeout` also when the goal was reached, but there was no time to be sure that the path is the best one. In that case `path` reaches the goal
+
+Avoid it on searches that take less than a few tens of milliseconds, and with only one thread.
 
 ### IDA\*
 
@@ -273,6 +291,7 @@ These are the papers behind each algorithm. The [documentation](https://paolosar
 |:---------------------|:------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | A\*                  | [Hart et al. (1968)](https://doi.org/10.1109/TSSC.1968.300136)                                                                                                                                                                |
 | Weighted A\*         | [Pohl (1970)](https://doi.org/10.1016/0004-3702%2870%2990007-X), [Likhachev et al. (2003)](https://proceedings.neurips.cc/paper/2003/hash/ee8fe9093fbbb687bef15a38facc44d2-Abstract.html)                                     |
+| Parallel A\*         | [Kishimoto et al. (2013)](https://doi.org/10.1016/j.artint.2012.10.007), [Burns et al. (2010)](https://doi.org/10.1613/jair.3094)                                                                                             |
 | IDA\*                | [Korf (1985)](https://doi.org/10.1016/0004-3702%2885%2990084-0), [Reinefeld and Marsland (1994)](https://doi.org/10.1109/34.297950)                                                                                           |
 | Parallel IDA\*       | [Rao et al. (1987)](https://cdn.aaai.org/AAAI/1987/AAAI87-032.pdf)                                                                                                                                                            |
 | Memory-bounded A\*   | [Bu and Korf (2019)](https://doi.org/10.24963/ijcai.2019/168)                                                                                                                                                                 |

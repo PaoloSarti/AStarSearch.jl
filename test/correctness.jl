@@ -195,6 +195,7 @@ Base.hash(::SameHash, h::UInt) = hash(1, h)
     next(s) = [SameHash(s.value + 1), SameHash(s.value + 2)]
     algorithms = [
       astar,
+      parallel_astar,
       idastar,
       parallel_idastar,
       memory_bounded_astar,
@@ -217,8 +218,15 @@ Base.hash(::SameHash, h::UInt) = hash(1, h)
     # states are recognized
     line(i) = [Int(i == j) for j = 1:8]
     next(v) = [line(j) for j in findfirst(==(1), v) .+ (-1, 1) if 1 <= j <= 8]
-    for algorithm in
-        [astar, idastar, parallel_idastar, breadthfirst, depthfirst, iterative_deepening]
+    for algorithm in [
+      astar,
+      parallel_astar,
+      idastar,
+      parallel_idastar,
+      breadthfirst,
+      depthfirst,
+      iterative_deepening,
+    ]
       # the timeout only avoids blocking the tests in case of regressions
       @test algorithm(next, line(1), line(8); timeout = 30).path == line.(1:8)
       @test algorithm(next, line(1), line(9); timeout = 30).status == :nopath

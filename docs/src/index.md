@@ -11,6 +11,7 @@ You describe the problem with a function that returns the neighbours of a state,
 | You have a heuristic, or costs that aren't all the same: start from here | [`astar`](@ref)                                               | The best one                                                         |
 | A good path is enough                                                    | [`astar`](@ref) with a `weight` greater than 1                | At most `weight` times the best cost                                 |
 | The time is limited, and any path is better than none                    | [`anytime_astar`](@ref)                                       | The best one found in time, and how far from the best cost it can be |
+| `astar` is too slow, and there are more threads                          | [`parallel_astar`](@ref)                                      | The best one                                                         |
 | `astar` runs out of memory                                               | [`memory_bounded_astar`](@ref)                                | The best one, storing at most `maxstates` states                     |
 | The same, but there is memory only for the current path                  | [`idastar`](@ref)                                             | The best one, but it's usually slower                                |
 | The same, with more threads                                              | [`parallel_idastar`](@ref)                                    | The best one                                                         |
@@ -199,6 +200,33 @@ A* guarantees optimal paths when using admissible and consistent heuristics, but
       + Consider disabling closed set for tree-like state spaces with no cycles
       + If the search doesn't fit in memory, use [`memory_bounded_astar`](@ref) or [`idastar`](@ref)
 
+#### When to Use Parallel A*
+
+[`parallel_astar`](@ref) splits the states among more threads: each one has its own open and closed sets. Start Julia with `julia --threads=auto`, or with the number of threads to use:
+
+```julia
+result = parallel_astar(neighbours, start, goal; heuristic = h)
+```
+
+  - **Good fit**: searches that take at least some tenths of a second, above all if `neighbours`, `heuristic` or `cost` are slow. With 4 threads on 4 cores it is about 2 times faster than `astar` on hard 15 puzzles, where expanding a state takes less than a microsecond, and 2.8 times faster if the heuristic takes 5 microseconds. Unlike `parallel_idastar`, it also works when many paths lead to the same states
+  - **Bad fit**: searches that take a few milliseconds, or that don't fit in memory: it needs more than `astar`. A `weight` greater than 1 can already make the search so short that more threads don't help
+
+The functions of the problem are called by more threads at the same time, so they have to be thread safe, and so do `==` and `hash` if your states define them. They are if they only read their arguments and constant data, like most of them. They aren't if they change something that they share:
+
+```julia
+const known = Dict{State, Int}()
+# wrong: more threads change the dictionary at the same time
+heuristic(state, goal) = get!(() -> slowheuristic(state, goal), known, state)
+
+const buffer = State[]
+# wrong: the array is overwritten while another thread is reading it
+neighbours(state) = append!(empty!(buffer), moves(state))
+```
+
+The threads don't always expand the best state of the whole search, but the best one of their own. So they can also visit states that `astar` wouldn't reach, with a much higher estimated total cost: the functions have to work for them too, for example without overflowing. If there are infinite states and some of them can't be handled, set `maxcost`.
+
+The cost of the path is the same each time, if the heuristic is optimistic. The path itself and the number of expanded states can change.
+
 #### When to Use IDA*
 
 [`idastar`](@ref) finds paths with the same cost as `astar` with a nearly constant amount of memory, by repeating a depth first search with an increasing limit on the estimated total cost. The price is visiting the same states many times:
@@ -219,17 +247,7 @@ result = parallel_idastar(neighbours, start, goal; heuristic = h)
   - **Good fit**: the same problems as `idastar`, if they take at least some milliseconds. With 4 threads on 4 cores it is about 3 times faster on hard 15 puzzles. See the [15-Puzzle example](examples/15puzzle.md)
   - **Bad fit**: problems where many paths lead to the same states, even if the ones remembered by `idastar` are enough to avoid most of the repeated visits. Each thread only remembers the states that it visited itself: on a 60x60 grid without obstacles 4 threads expand almost 4 times the states of one, and take longer
 
-The functions of the problem are called by more threads at the same time, so they have to be thread safe, and so do `==` and `hash` if your states define them. They are if they only read their arguments and constant data, like most of them. They aren't if they change something that they share:
-
-```julia
-const known = Dict{State, Int}()
-# wrong: more threads change the dictionary at the same time
-heuristic(state, goal) = get!(() -> slowheuristic(state, goal), known, state)
-
-const buffer = State[]
-# wrong: the array is overwritten while another thread is reading it
-neighbours(state) = append!(empty!(buffer), moves(state))
-```
+The functions of the problem have to be thread safe, like the ones for `parallel_astar`.
 
 The cost of the path is the same each time, if the heuristic is optimistic. The path itself and the number of expanded states can change, because they depend on which thread finds a goal first.
 
@@ -291,7 +309,7 @@ The first path found isn't always the best one, so the search goes on until no b
 All the search functions can be called with the same arguments, so it is easy to try them on the same problem. The ones that don't make sense for an algorithm are ignored, such as `heuristic` in `breadthfirst`. The only exception is `bidirectional_astar`, that doesn't accept a custom `isgoal` and needs the `predecessors` if the moves can't be undone:
 
 ```julia
-for search in (astar, idastar, parallel_idastar, memory_bounded_astar, anytime_astar, bidirectional_astar, breadthfirst)
+for search in (astar, parallel_astar, idastar, parallel_idastar, memory_bounded_astar, anytime_astar, bidirectional_astar, breadthfirst)
   result = search(neighbours, start, goal; heuristic = h, timeout = 10)
   println(search, ": ", result.status, ", ", length(result.path))
 end

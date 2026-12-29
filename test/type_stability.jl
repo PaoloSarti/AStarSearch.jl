@@ -12,15 +12,15 @@
   goal = (5, 5)
   State = Tuple{Int, Int}
 
-  @testset "astar" begin
-    res = @inferred astar(grid_neighbours, start, goal)
+  @testset "$search" for search in (astar, parallel_astar)
+    res = @inferred search(grid_neighbours, start, goal)
     @test res isa AStarResult{State, Int64}
     @test res.cost == 8
 
-    res = @inferred astar(grid_neighbours, start, goal; heuristic = manhattan)
+    res = @inferred search(grid_neighbours, start, goal; heuristic = manhattan)
     @test res.cost == 8
 
-    res = @inferred astar(
+    res = @inferred search(
       grid_neighbours,
       start,
       goal;
@@ -35,7 +35,7 @@
     @test res.cost == 12.0
 
     # a floating point heuristic is enough to have a floating point cost
-    res = @inferred astar(grid_neighbours, start, goal; heuristic = euclidean)
+    res = @inferred search(grid_neighbours, start, goal; heuristic = euclidean)
     @test res isa AStarResult{State, Float64}
     @test res.cost == 8.0
   end
@@ -120,7 +120,7 @@
   end
 
   @testset "weight" begin
-    for search in (astar, idastar, parallel_idastar)
+    for search in (astar, parallel_astar, idastar, parallel_idastar)
       res =
         @inferred search(grid_neighbours, start, goal; heuristic = manhattan, weight = 2)
       @test res isa AStarResult{State, Int64}
