@@ -218,9 +218,9 @@
     predecessors(s) = [SameHash(s.value - 1), SameHash(s.value - 2)]
     solve(; kwargs...) =
       bidirectional_astar(next, SameHash(0), SameHash(6); predecessors, kwargs...)
-    @test length(solve(hashfn = identity).path) == 4
-    # different states are confused, but never joined in a path that doesn't exist
-    @test solve().status == :nopath
+    @test length(solve().path) == 4
+    # with `hash` different states are confused, but never joined in a path that doesn't exist
+    @test solve(hashfn = hash).status == :nopath
   end
 
   @testset "type stability" begin

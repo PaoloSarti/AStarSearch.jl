@@ -75,19 +75,19 @@ nextstates(s::State) = map(x -> move(s, x), availablemoves(s))
 
 ## Performance and correctness Considerations
 
-For efficient state comparison and storage in the closed set, we provide a custom hash function that compresses the entire board state into a single 64-bit integer:
+The search recognizes the states that it has already visited with `==` and `hash`, like a `Dict`. A struct that contains an array needs both of them, otherwise two equal boards would count as different. The whole board fits in a 64-bit integer, that is fast to hash:
 
 ```julia
 Base.copy(s::State) = State(copy(s.table))
 Base.:(==)(s1::State, s2::State) = s1.table == s2.table
 
-function Base.hash(s::State)
-  h = UInt64(0)
-  for j = 1:4, i = 1:4
-    h += s.table[i, j]
-    h <<= 4
+function Base.hash(s::State, h::UInt)
+  # the whole board fits in 64 bits, 4 for each cell
+  board = UInt64(0)
+  for tile in s.table
+    board = board << 4 | UInt64(tile)
   end
-  return h
+  return hash(board, h)
 end
 ```
 
@@ -170,7 +170,7 @@ print_result(result)
 
 ## A Faster State Representation
 
-The custom hash function above already packs the whole board in 64 bits. The next step is to use that number as the state itself: a `UInt64` can be stored inline and copied for free, while each `State` allocates a matrix.
+The hash function above already packs the whole board in 64 bits. The next step is to use that number as the state itself: a `UInt64` can be stored inline and copied for free, while each `State` allocates a matrix.
 
 ```julia
 # cells are numbered by row from 0 to 15

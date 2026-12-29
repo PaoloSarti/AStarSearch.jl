@@ -117,7 +117,7 @@ function depthfirst(
   start,
   goal;
   isgoal = defaultisgoal,
-  hashfn = hash,
+  hashfn = identity,
   timeout = Inf,
   maxdepth = typemax(Int64),
   enable_closedset = true,
@@ -186,7 +186,7 @@ function iterative_deepening(
   start,
   goal;
   isgoal = defaultisgoal,
-  hashfn = hash,
+  hashfn = identity,
   timeout = Inf,
   maxdepth = typemax(Int64),
   enable_closedset = true,
@@ -300,7 +300,7 @@ function breadthfirst(
   start,
   goal;
   isgoal = defaultisgoal,
-  hashfn = hash,
+  hashfn = identity,
   timeout = Inf,
   maxdepth = typemax(Int64),
   enable_closedset = true,

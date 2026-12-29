@@ -5,12 +5,12 @@ This repository is a collection of state space search algorithms in Julia, with 
 
   - Primary entry points: `src/AStarSearch.jl` (module), `src/a_star.jl` (`astar`), `src/ida_star.jl` (`idastar`), `src/memory_bounded_a_star.jl` (`memory_bounded_astar`), `src/anytime_a_star.jl` (`anytime_astar`), `src/bidirectional_a_star.jl` (`bidirectional_astar`), and `src/uninformed_search.jl` (`depthfirst`, `breadthfirst`, `iterative_deepening`). Look at `src/common.jl` for default helpers (`defaultheuristic`, `defaultcost`, `reconstructpath`).
 
-  - Big picture: the package exports a single generic API: astar(neighbours, start, goal; ...). The algorithm is state-agnostic — callers pass in `neighbours` (state -> iterable), optional `heuristic(state, goal)`, `cost(state, neighbour)`, and `hashfn(state)`. Tests show composite-state examples (15-puzzle) where a custom `hash(::State)` is important for correctness and performance.
+  - Big picture: the package exports a single generic API: astar(neighbours, start, goal; ...). The algorithm is state-agnostic — callers pass in `neighbours` (state -> iterable), optional `heuristic(state, goal)`, `cost(state, neighbour)`, and `hashfn(state)`. Tests show composite-state examples (15-puzzle) where custom `==` and `hash(::State, ::UInt)` are important for correctness and performance.
   - Data flow and types:
     
       + `neighbours(state)` yields adjacent states (arrays or iterables).
       + `astar` uses `AStarNode{TState, TCost}` where `TCost<:Number`; `TCost` starts as the type of the start heuristic and the search restarts with a wider type (`WidenCost`) if `cost` or `heuristic` return values that don't fit in it.
-      + `hashfn` must return a stable compact key (Int/UInt/String). If state contains arrays, the default `hash` may vary — tests use a custom `Base.hash(::State)` that compresses a 15-puzzle board into a UInt64.
+      + `hashfn` returns the key of a state, by default the state itself (`identity`). Structs that contain arrays need both `==` and `hash(state, h::UInt)`: see the 15-puzzle board in the tests.
   - Important implementation details to preserve when editing code:
     
       + The open set is a heap of `OpenEntry` (`OpenHeap` in `src/heap.jl`), ordered by `f = g + h` and then by higher `g`. When a cheaper path to an open node is found a new entry is pushed, and the outdated one is skipped when popped (its `g` differs from the one of the node).
@@ -32,11 +32,11 @@ This repository is a collection of state space search algorithms in Julia, with 
   - Common pitfalls and how to fix them:
     
       + Mismatched numeric types: `heuristic` and `cost` can return different numeric types, but type stable functions returning the same type avoid restarting the search (tests assume integer costs by default). If changing defaultcost/defaultheuristic, update tests accordingly.
-      + Unstable hashing for array-containing states: add or recommend a `Base.hash(::YourState)` that returns an integer/UInt stable across runs (see `test/15puzzle.jl`).
+      + Structs that contain arrays are compared by identity: add or recommend both `==` and `Base.hash(::YourState, h::UInt)` (see `test/15puzzle.jl`). The hash must end with a call to another `hash`: the states are the keys of a `Dict`, and a number that isn't mixed makes it extremely slow.
   - When editing tests/examples, follow existing style in `test/runtests.jl`: use `include("file.jl")` inside the testset, and preserve use of `Aqua` checks for project consistency.
   - Quick file pointers (examples):
     
-      + `test/15puzzle.jl` — composite state type, custom `Base.hash`, `neighbours` via `availablemoves`/`nextstates`, non-trivial heuristic (`heuristicmanhattanandswaps`). Use as canonical example for new problems.
+      + `test/15puzzle.jl` — composite state type, custom `==` and `Base.hash`, `neighbours` via `availablemoves`/`nextstates`, non-trivial heuristic (`heuristicmanhattanandswaps`). Use as canonical example for new problems.
       + `benchmark/packedboard.jl` — 15-puzzle board packed in a UInt64, with the linear conflict heuristic. It is used by the benchmarks and tested in `test/packedboard.jl`; the 15-puzzle page of the docs has a copy of its code.
       + `test/maze.jl` — simple CartesianIndex-based neighbours and Manhattan heuristic.
       + `examples/24puzzle.jl` and `examples/rubik.jl` — pattern databases, that are added in the first one while the second takes the highest. They are also used by the tests and the benchmarks, and their docs pages have a copy of the code.

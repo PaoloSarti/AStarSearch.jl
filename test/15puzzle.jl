@@ -8,15 +8,13 @@
   Base.copy(s::State) = State(copy(s.table))
   Base.:(==)(s1::State, s2::State) = s1.table == s2.table
 
-  function Base.hash(s::State)
-    # the entire board state can be compressed in a single 64 bit UInt
-    h = UInt64(0)
-    # by column
-    for j = 1:4, i = 1:4
-      h += s.table[i, j]
-      h <<= 4
+  function Base.hash(s::State, h::UInt)
+    # the whole board fits in 64 bits, 4 for each cell
+    board = UInt64(0)
+    for tile in s.table
+      board = board << 4 | UInt64(tile)
     end
-    return h
+    return hash(board, h)
   end
 
   GOALSTATE = State([

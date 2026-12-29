@@ -191,7 +191,7 @@ Base.hash(::SameHash, h::UInt) = hash(1, h)
   end
 
   @testset "states with the same hash" begin
-    # `hashfn = identity` uses the states themselves as keys, so different ones are never confused
+    # by default the states themselves are the keys, so different ones are never confused
     next(s) = [SameHash(s.value + 1), SameHash(s.value + 2)]
     algorithms = [
       astar,
@@ -203,19 +203,45 @@ Base.hash(::SameHash, h::UInt) = hash(1, h)
       iterative_deepening,
     ]
     for algorithm in algorithms
-      res = algorithm(
-        next,
-        SameHash(0),
-        SameHash(6);
-        maxcost = 20,
-        hashfn = identity,
-        timeout = 30,
-      )
+      res = algorithm(next, SameHash(0), SameHash(6); maxcost = 20, timeout = 30)
       @test res.status == :success
       @test res.path[end] == SameHash(6)
       algorithm == depthfirst || @test length(res.path) == 4
     end
-    @test astar(next, SameHash(0), SameHash(6)).status == :nopath
+    @test astar(next, SameHash(0), SameHash(6); hashfn = hash).status == :nopath
+  end
+
+  @testset "arrays as states" begin
+    # a piece that moves on a line: the goal can't be reached, so the search only ends if equal
+    # states are recognized
+    line(i) = [Int(i == j) for j = 1:8]
+    next(v) = [line(j) for j in findfirst(==(1), v) .+ (-1, 1) if 1 <= j <= 8]
+    for algorithm in [astar, idastar, breadthfirst, depthfirst, iterative_deepening]
+      # the timeout only avoids blocking the tests in case of regressions
+      @test algorithm(next, line(1), line(8); timeout = 30).path == line.(1:8)
+      @test algorithm(next, line(1), line(9); timeout = 30).status == :nopath
+    end
+  end
+
+  @testset "big arrays as states" begin
+    # Julia 1.10 only hashes some of the elements of arrays this big: many of these states have the
+    # same hash
+    terrain = rand(MersenneTwister(1), Int8.(1:9), 100, 100)
+    function grid(p)
+      res = copy(terrain)
+      res[p] = 0
+      return res
+    end
+    function next(state)
+      p = findfirst(==(0), state)
+      steps = CartesianIndex.([(-1, 0), (1, 0), (0, -1), (0, 1)])
+      return [grid(p + d) for d in steps if checkbounds(Bool, state, p + d)]
+    end
+    distance(a, b) = sum(abs, (findfirst(==(0), a) - findfirst(==(0), b)).I)
+    start, goal = grid(CartesianIndex(1, 1)), grid(CartesianIndex(1, 40))
+    res = astar(next, start, goal; heuristic = distance)
+    @test res.status == :success
+    @test res.cost == 39
   end
 
   @testset "ties are won by the state further from the start" begin

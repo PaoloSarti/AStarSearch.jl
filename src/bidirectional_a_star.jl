@@ -395,7 +395,7 @@ end
 
 """
   bidirectional_astar(neighbours, start, goal;
-                      heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, hashfn=hash, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false, weight=1, predecessors=neighbours)
+                      heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, hashfn=identity, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false, weight=1, predecessors=neighbours)
 
 Execute a bidirectional A* algorithm: one search goes from the start towards the goal, another one from the goal towards the start, until they meet and no better path can exist.
 It finds paths with the same cost as `astar`. It usually expands far fewer states when the heuristic is weak or missing, while with a strong one `astar` can be faster.
@@ -411,7 +411,7 @@ The arguments are the same as `astar`, except for:
 - `predecessors`: a function that takes a state and returns the ones that have it as a neighbour. By default it is the same as `neighbours`, that is right when every move can be undone. An `ArgumentError` is thrown if the path has a move that isn't allowed by `neighbours`, but if some predecessors are missing the path might not be the best one
 - `heuristic`: the search from the goal calls it as `heuristic(start, state)`, to estimate the cost from the start to a state. So both its arguments can change, and it should be optimistic and consistent for both. If it only works for one goal, and ignores its second argument, `heuristic(start, start)` isn't 0: in this case the second search only uses `heuristic(state, goal)`, and the path is still the best one
 - `cost`: it is always called in the direction of the real move, also by the search from the goal
-- `hashfn`: the searches meet when they find equal states (by `==`) with the same hash, so equal states must always have the same one
+- `hashfn`: the searches meet when they find equal states (by `==`) with the same key, so equal states must always have the same one
 - `reopen_closedset` and `weight`: they give the same guarantees as in `astar`, but if `reopen_closedset` is true or the `weight` is greater than 1 the search ends later, and it's often slower than `astar`
 
 # References
@@ -427,7 +427,7 @@ function bidirectional_astar(
   heuristic = defaultheuristic,
   cost = defaultcost,
   isgoal = defaultisgoal,
-  hashfn = hash,
+  hashfn = identity,
   timeout = Inf,
   maxcost = Inf,
   enable_closedset = true,
