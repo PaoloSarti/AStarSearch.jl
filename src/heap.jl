@@ -66,6 +66,17 @@ end
   return first(entries)
 end
 
+# The first entry, without removing it. The heap must not be empty
+@inline function heapfirst(heap::OpenHeap)
+  entries = heap.entries
+  if heap.removedroot
+    heap.removedroot = false
+    last = pop!(entries)
+    _movedown!(entries, 1, last)
+  end
+  return first(entries)
+end
+
 # Restore the order after changing `heap.entries` directly
 function heapify!(heap::OpenHeap)
   entries = heap.entries

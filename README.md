@@ -10,7 +10,7 @@
 This package exports the `astar` function that provides a generic implementation of the algorithm.
 The type of the state is totally unrestricted, just provide the functions that give neighbour states and optionally an heuristic given a state and the goal and the algorithm will find the best path.
 
-If `astar` needs too much memory, `idastar` finds paths with the same cost using very little of it, but it's slower. If there isn't enough time to find the best path, `anytime_astar` quickly finds one, and improves it until the time is over.
+If `astar` needs too much memory, `idastar` finds paths with the same cost using very little of it, but it's slower. If there isn't enough time to find the best path, `anytime_astar` quickly finds one, and improves it until the time is over. If the goal is a known state and there isn't a good heuristic, `bidirectional_astar` searches from both sides and can be much faster.
 
 Other implemented and exported functions to explore your state space are also exported: `depthfirst`, `breadthfirst`, `iterative_deepening`. These other functions are intended to be almost a transparent drop in replacement for the `astar` function, but they won't be able to use the heuristic.
 
@@ -104,6 +104,25 @@ The arguments and the result are the same as `astar`, with these differences:
   - `bound` in the result: the cost is at most `bound` times the best one. It is 1 if no better path exists, and `Inf` if the goal wasn't reached. It is only right if the heuristic is optimistic
   - `weight`: the one of the first search, at least 1
   - `closedsetsize` in the result counts the same state each time it is expanded
+
+### Bidirectional A\*
+
+`bidirectional_astar(neighbours, start, goal; heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, hashfn=hash, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false, weight=1, predecessors=neighbours)`
+
+It searches from the start and from the goal at the same time, until the two searches meet and no better path can exist. The paths have the same cost as the ones of `astar`. It is much faster when the heuristic is weak or missing, while with a strong one `astar` can be better. For example, with a timeout of 3 and 10 seconds for each puzzle:
+
+| 15 puzzles                                       | `astar`                   | `bidirectional_astar` |
+|:------------------------------------------------ |:------------------------- |:--------------------- |
+| Shuffled with 50 random moves, no heuristic      | 7 of 10 in 12 s           | 10 of 10 in 0.1 s     |
+| Shuffled with 1000 random moves, linear conflict | 10 of 10 in 10 s          | 10 of 10 in 33 s      |
+
+The arguments and the result are the same as `astar`, with these differences:
+
+  - `goal`: it has to be a state of the same type as `start`, and `isgoal` can't be changed, because the second search begins from the goal. Use `astar` if the goal is a condition
+  - `predecessors`: a function that returns the states that have the given one as a neighbour. It isn't necessary if every move can be undone
+  - `heuristic`: the second search calls it as `heuristic(start, state)`, to estimate the cost from the start to a state. A heuristic that ignores its second argument, because it only works for one goal, still finds the best path
+  - `status` in the result is `:timeout` also when a path to the goal was found, but there wasn't enough time to be sure that it is the best one
+  - `reopen_closedset` and `weight` give the same guarantees as in `astar`, but enabling the first one, or a `weight` greater than 1, makes the search end later
 
 ### Uninformed Search Algorithms
 

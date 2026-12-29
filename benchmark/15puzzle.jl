@@ -142,6 +142,11 @@ for (name, search, heuristic) in (
     ("packed, linear conflict", astar, PackedBoard.linearconflict),
     ("packed, linear conflict, idastar", idastar, PackedBoard.linearconflict),
     ("packed, linear conflict, anytime_astar", anytime_astar, PackedBoard.linearconflict),
+    (
+      "packed, linear conflict, bidirectional_astar",
+      bidirectional_astar,
+      PackedBoard.linearconflict,
+    ),
   ),
   (moves, board) in BOARDS
 

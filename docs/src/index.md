@@ -44,6 +44,7 @@ At each step, A* selects the most promising state (lowest f value) from the open
   - Memory efficient with optional closed set
   - IDA\* (`idastar`), for the searches that don't fit in memory
   - Weighted A\* (the `weight` of `astar`) and anytime A\* (`anytime_astar`), for when there isn't enough time to find the best path
+  - Bidirectional A\* (`bidirectional_astar`), for when the goal is a known state and there isn't a strong heuristic
   - Additional uninformed search algorithms:
     
       + Depth-first search
@@ -227,12 +228,36 @@ result.cost               # at most result.bound times the best cost
 
 Without a `timeout` it finds paths with the same cost as `astar`. In our examples it took from a third less time than `astar` to three times more.
 
-#### Changing the Algorithm
+#### When to Use Bidirectional A*
 
-All the search functions can be called with the same arguments, so it is easy to try them on the same problem. The ones that don't make sense for an algorithm are ignored, such as `heuristic` in `breadthfirst`:
+[`bidirectional_astar`](@ref) runs a search from the start and one from the goal. Each one only has to cover about half of the distance, and since the number of states usually grows very quickly with the distance, two short searches can be much cheaper than a long one:
+
+  - **Good fit**: problems without a strong heuristic, such as the [Tower of Hanoi](examples/hanoi.md)
+  - **Bad fit**: problems with a strong heuristic, that already avoids most of the states. On hard 15 puzzles with the linear conflict heuristic it is about 3 times slower than `astar`
+
+The second search has some requirements:
+
+  - The goal has to be a state, not a condition checked by `isgoal`
+  - If some moves can't be undone, it needs to know from which states a state can be reached:
 
 ```julia
-for search in (astar, idastar, anytime_astar, breadthfirst)
+# n can become n + 1 or 2n
+neighbours(n) = [n + 1, 2n]
+predecessors(n) = iseven(n) ? [n - 1, n ÷ 2] : [n - 1]
+
+bidirectional_astar(neighbours, 1, 1000; predecessors)
+```
+
+  - It estimates the cost from the start with `heuristic(start, state)`, so the heuristic should work for any goal, like the Manhattan distance. If it only works for one goal the path is still the best one, but the second search can only use the estimates towards that goal
+
+The first path found isn't always the best one, so the search goes on until no better path can exist. The states are ordered as in [Ikeda et al. (1994)](https://homes.di.unimi.it/righini/Didattica/OttimizzazioneSuGrafo/MaterialeOG/1994%20Ikeda%20et%20al%20-%20Consistent%20Astar.pdf), so that with a consistent heuristic a state is never expanded twice by the same side.
+
+#### Changing the Algorithm
+
+All the search functions can be called with the same arguments, so it is easy to try them on the same problem. The ones that don't make sense for an algorithm are ignored, such as `heuristic` in `breadthfirst`. The only exception is `bidirectional_astar`, that doesn't accept a custom `isgoal` and needs the `predecessors` if the moves can't be undone:
+
+```julia
+for search in (astar, idastar, anytime_astar, bidirectional_astar, breadthfirst)
   result = search(neighbours, start, goal; heuristic = h, timeout = 10)
   println(search, ": ", result.status, ", ", length(result.path))
 end

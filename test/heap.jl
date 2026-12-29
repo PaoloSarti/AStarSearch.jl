@@ -1,5 +1,5 @@
 @testset "Open heap" begin
-  using AStarSearch: OpenEntry, OpenHeap, heapify!, heappop!, heappush!
+  using AStarSearch: OpenEntry, OpenHeap, heapfirst, heapify!, heappop!, heappush!
 
   # The same operations on the heap and on a plain vector must give the same entries
   function check(rng, ::Type{TCost}, operations) where {TCost}
@@ -10,7 +10,9 @@
     entry(i) = Entry(rand(rng, 1:9), rand(rng, 1:9), i)
     key(e) = (e.f, -e.g)
     function popsfirst()
+      next = rand(rng, Bool) ? heapfirst(heap) : nothing
       popped = heappop!(heap)
+      isnothing(next) || next == popped || return false
       isfirst = key(popped) == minimum(key, reference)
       known = findfirst(e -> e.index == popped.index, reference)
       isnothing(known) && return false

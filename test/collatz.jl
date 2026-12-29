@@ -47,6 +47,11 @@
   allalgorithms =
     [astar, idastar, anytime_astar, depthfirst, breadthfirst, iterative_deepening]
 
+  # the numbers that have `n` as a neighbour. The moves can't be undone
+  predecessors(n) = n % 3 == 1 && n > 1 ? [2n, n ÷ 3] : [2n]
+  bidirectional(args...; kwargs...) = bidirectional_astar(args...; predecessors, kwargs...)
+  push!(allalgorithms, bidirectional)
+
   @testset "all algorithms timeout" begin
     start = 12
 
@@ -70,7 +75,7 @@
   @testset "all algorithms disable closedset" begin
     start = 12
 
-    for algo in [astar, depthfirst, breadthfirst, iterative_deepening]
+    for algo in [astar, bidirectional, depthfirst, breadthfirst, iterative_deepening]
       res = algo(neighbours, start, 1, enable_closedset = false)
       @test res.status == :success
       @test res.closedsetsize == 0
@@ -89,13 +94,15 @@
     start = 12
 
     for algo in allalgorithms, enable_closedset in (true, false)
+      # the only argument that isn't always accepted
+      isgoal = algo == bidirectional ? defaultisgoal : (n, goal) -> n == goal
       res = algo(
         neighbours,
         start,
         1;
         heuristic,
         cost = (a, b) -> 1,
-        isgoal = (n, goal) -> n == goal,
+        isgoal,
         hashfn = string,
         timeout = 60,
         maxcost = 100,

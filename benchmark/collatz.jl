@@ -10,11 +10,16 @@ heuristic(n, goal) = floor(Int64, log2(n))
 
 astar_collatz(x; kwargs...) = astar(neighbours, x, 1; heuristic, kwargs...)
 
+# the numbers that have `n` as a neighbour
+predecessors(n) = n % 3 == 1 && n > 1 ? [2n, n ÷ 3] : [2n]
+
 suite = BenchmarkGroup()
 
 numbers = [1, 34, 523, 1345, 8765]
 for number in numbers
   suite[[string(number)]] = @benchmarkable astar_collatz($number)
+  suite[["bidirectional_astar", string(number)]] =
+    @benchmarkable bidirectional_astar(neighbours, $number, 1; heuristic, predecessors)
 end
 
 end
