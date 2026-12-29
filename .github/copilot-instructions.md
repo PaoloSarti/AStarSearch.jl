@@ -1,7 +1,7 @@
 <!-- Copilot instructions for AStarSearch.jl -->
 # AStarSearch.jl — Guidance for AI coding agents
 
-This repository is a collection of state space search algorithms in Julia, with A* and its variants at the centre. The README and the docs home page both have a table of which algorithm to use when: keep them aligned. Use these short, concrete rules so you can be productive without prior context.
+This repository is a collection of state space search algorithms in Julia, with A* and its variants at the centre. The README and the docs home page both have a table of which algorithm to use when: keep them aligned, like the quick start. The details of each algorithm are in `docs/src/algorithms.md` and in the docstrings, not in the README. Use these short, concrete rules so you can be productive without prior context.
 
   - Primary entry points: `src/AStarSearch.jl` (module), `src/a_star.jl` (`astar`), `src/parallel_a_star.jl` (`parallel_astar`), `src/ida_star.jl` (`idastar`), `src/parallel_ida_star.jl` (`parallel_idastar`), `src/memory_bounded_a_star.jl` (`memory_bounded_astar`), `src/anytime_a_star.jl` (`anytime_astar`), `src/bidirectional_a_star.jl` (`bidirectional_astar`), and `src/uninformed_search.jl` (`depthfirst`, `breadthfirst`, `iterative_deepening`). Look at `src/common.jl` for default helpers (`defaultheuristic`, `defaultcost`, `reconstructpath`).
 

@@ -12,7 +12,11 @@ makedocs(
   repo = GitHub("PaoloSarti", "AStarSearch.jl"),
   pages = [
     "Home" => "index.md",
-    "API Reference" => "api.md",
+    "Guide" => [
+      "Defining a Problem" => "problem.md",
+      "Choosing an Algorithm" => "algorithms.md",
+      "Heuristics" => "heuristics.md",
+    ],
     "Examples" => [
       "Maze Pathfinding" => "examples/maze.md",
       "15-Puzzle" => "examples/15puzzle.md",
@@ -22,6 +26,7 @@ makedocs(
       "Pancake Sorting" => "examples/pancake.md",
       "Four-Peg Tower of Hanoi" => "examples/hanoi.md",
     ],
+    "API Reference" => "api.md",
     "References" => "references.md",
     "Comparison with Node and Python" => "comparison.md",
     "Related Packages" => "related.md",
