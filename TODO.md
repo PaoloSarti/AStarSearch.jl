@@ -100,7 +100,7 @@ Memory is now the limit on hard 15 puzzles (up to 2.4 GB in 10 s), so the first 
 
 `astar` uses a single thread. An overview of the possible approaches is in [A Survey of Parallel A\*](https://arxiv.org/abs/1708.05296).
 
-  - [ ] Decide the requirements first
+  - [x] Decide the requirements first
     
       + `neighbours`, `heuristic`, `cost` and `hashfn` have to be thread safe: document it, and keep the parallel versions as separate functions
       + The first path found is not always the best: the search has to go on until no open state, or message in transit, can improve it
@@ -117,7 +117,11 @@ Memory is now the limit on hard 15 puzzles (up to 2.4 GB in 10 s), so the first 
       + Main risks: cost of the messages, states expanded in excess, detecting the end of the search
       + The most promising one, because the same design also works on more machines
 
-  - [ ] Parallel IDA\*: split the first levels of the tree among threads. Little communication and memory, on top of `idastar`
+  - [x] Parallel IDA\*
+    
+      + Result: `parallel_idastar`, a separate function because the functions of the problem have to be thread safe. Busy threads give the states closest to the start to the idle ones, instead of splitting the first levels in advance, because the subtrees have very different sizes. About 3 times faster with 4 cores on hard 15 puzzles
+      + In a whole iteration, 4 threads expand 3 to 12% more states than one on the 15 puzzle, because each has its own table of visited states. It is about 27% on the pancakes, and 3 to 4 times the states on grids and on the Tower of Hanoi, where there is no gain
+      + Next: a table shared by all the threads for those problems, and threads in the second phase of `memory_bounded_astar`
 
   - [ ] More processes or machines
     

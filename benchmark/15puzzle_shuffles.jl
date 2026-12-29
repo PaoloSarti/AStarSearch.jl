@@ -1,9 +1,11 @@
-# Counts how many shuffled 15-puzzles `astar`, `idastar`, `memory_bounded_astar`, `anytime_astar` and `bidirectional_astar` solve before a timeout.
+# Counts how many shuffled 15-puzzles `astar`, `idastar`, `parallel_idastar`, `memory_bounded_astar`, `anytime_astar` and `bidirectional_astar` solve before a timeout.
 # `anytime_astar` can find a path without being sure that it is the best one: "best" counts only the
 # ones that are.
 # Usage: julia --project=<environment with AStarSearch and BenchmarkTools> \
-#   benchmark/15puzzle_shuffles.jl [timeout in seconds] [puzzles for each number of moves] [astar|idastar|memory_bounded_astar|anytime_astar|bidirectional_astar] \
+#   benchmark/15puzzle_shuffles.jl [timeout in seconds] [puzzles for each number of moves] [astar|idastar|parallel_idastar|memory_bounded_astar|anytime_astar|bidirectional_astar] \
 #   [linearconflict|swaps]
+#
+# `parallel_idastar` needs `--threads=auto`, or the number of threads to use.
 #
 # `astar` can use a few GB of memory with a timeout of 10 seconds. The peak memory printed at the
 # end is the one of the whole process: run one algorithm at a time to compare it.
@@ -52,7 +54,14 @@ timeout = parse(Float64, get(ARGS, 1, "10"))
 puzzles = parse(Int, get(ARGS, 2, "10"))
 searches = filter(
   s -> length(ARGS) < 3 || string(s) == ARGS[3],
-  [astar, idastar, memory_bounded_astar, anytime_astar, bidirectional_astar],
+  [
+    astar,
+    idastar,
+    parallel_idastar,
+    memory_bounded_astar,
+    anytime_astar,
+    bidirectional_astar,
+  ],
 )
 isempty(searches) && error("unknown algorithm: $(ARGS[3])")
 heuristic =

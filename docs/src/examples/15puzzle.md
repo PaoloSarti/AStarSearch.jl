@@ -322,6 +322,9 @@ result = memory_bounded_astar(neighbours, board, goal; heuristic = linearconflic
 
 # the same, more slowly but with very little memory
 result = idastar(neighbours, board, goal; heuristic = linearconflict)
+
+# faster, if Julia was started with more threads
+result = parallel_idastar(neighbours, board, goal; heuristic = linearconflict)
 ```
 
 [`idastar`](@ref) visits the same boards many times instead of keeping them in memory. These are the times and the peak memory of the whole Julia process (about 0.3 GB even for a small search) on three boards shuffled with 1000 random moves, with both heuristics:
@@ -342,6 +345,16 @@ With a timeout of 10 seconds and `linearconflict` both functions solved 10 of 10
 | `memory_bounded_astar`                         | 7.3 s  | 0.6 GB      | 13.9 million    |
 | `memory_bounded_astar`, `maxstates = 100_000`  | 8.9 s  | 0.4 GB      | 22.6 million    |
 | `idastar`                                      | 17.0 s | 0.4 GB      | 81.7 million    |
+
+[`parallel_idastar`](@ref) uses more threads and as little memory as `idastar`. These are the total times on the same ten boards, on another machine with 4 cores:
+
+| Algorithm                       | Time   | Peak memory | States expanded |
+|:------------------------------- |:------ |:----------- |:--------------- |
+| `idastar`                       | 14.5 s | 0.3 GB      | 81.7 million    |
+| `parallel_idastar` on 2 threads | 9.5 s  | 0.3 GB      | 102 million     |
+| `parallel_idastar` on 4 threads | 4.3 s  | 0.3 GB      | 78 million      |
+
+The number of expanded states changes with the threads, because the last iteration ends as soon as one of them finds the solution. The speedup on a single board can be much higher or lower for the same reason.
 
 [`anytime_astar`](@ref) finds a solution of all these ten boards within 10 milliseconds, on average with 9 to 13% more moves than the shortest one. In a second it is already the shortest one for all of them, even if for some it isn't sure of it yet. `astar` solves 7 of them in a second. To be sure, `anytime_astar` needs about the same time as `astar`.
 

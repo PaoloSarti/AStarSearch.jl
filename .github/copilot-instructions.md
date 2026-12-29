@@ -3,7 +3,7 @@
 
 This repository is a collection of state space search algorithms in Julia, with A* and its variants at the centre. The README and the docs home page both have a table of which algorithm to use when: keep them aligned. Use these short, concrete rules so you can be productive without prior context.
 
-  - Primary entry points: `src/AStarSearch.jl` (module), `src/a_star.jl` (`astar`), `src/ida_star.jl` (`idastar`), `src/memory_bounded_a_star.jl` (`memory_bounded_astar`), `src/anytime_a_star.jl` (`anytime_astar`), `src/bidirectional_a_star.jl` (`bidirectional_astar`), and `src/uninformed_search.jl` (`depthfirst`, `breadthfirst`, `iterative_deepening`). Look at `src/common.jl` for default helpers (`defaultheuristic`, `defaultcost`, `reconstructpath`).
+  - Primary entry points: `src/AStarSearch.jl` (module), `src/a_star.jl` (`astar`), `src/ida_star.jl` (`idastar`), `src/parallel_ida_star.jl` (`parallel_idastar`), `src/memory_bounded_a_star.jl` (`memory_bounded_astar`), `src/anytime_a_star.jl` (`anytime_astar`), `src/bidirectional_a_star.jl` (`bidirectional_astar`), and `src/uninformed_search.jl` (`depthfirst`, `breadthfirst`, `iterative_deepening`). Look at `src/common.jl` for default helpers (`defaultheuristic`, `defaultcost`, `reconstructpath`).
 
   - Big picture: the package exports a single generic API: astar(neighbours, start, goal; ...). The algorithm is state-agnostic — callers pass in `neighbours` (state -> iterable), optional `heuristic(state, goal)`, `cost(state, neighbour)`, and `hashfn(state)`. Tests show composite-state examples (15-puzzle) where a custom `hash(::State)` is important for correctness and performance.
   - Data flow and types:
@@ -43,6 +43,7 @@ This repository is a collection of state space search algorithms in Julia, with 
       + `src/pattern_database.jl` — `PatternDatabase` and `permutationindex`, to make heuristics. Large tables don't fit in the cache: read the costs of all the neighbours together, before the branches.
       + `src/a_star.jl` — core algorithm and `AStarResult` struct.
       + `src/ida_star.jl` — `idastar`, IDA* with a bounded table of visited states. It returns an `AStarResult` and reuses `WidenCost`.
+      + `src/parallel_ida_star.jl` — `parallel_idastar`, that runs the same `_idastar_iteration!` in more tasks. In `idastar` the `worker` is `nothing`, so the compiler removes the code that shares the states: keep it so. Its tests call `yield()` in the functions of the problem, so that the tasks also alternate with only one thread.
       + `src/anytime_a_star.jl` — `anytime_astar`, based on ARA*: rounds of weighted A* with lower and lower weights. A node that was expanded is never changed, a cheaper path to it creates a new one, so that the cost of each node is always the one of its path.
       + `src/bidirectional_a_star.jl` — `bidirectional_astar`. The order of the states and when the search can end are explained at the top of the file: they depend on each other, so don't change only one of them.
       + `examples/torus.jl`, `examples/pancake.jl`, `examples/hanoi.jl` — runnable examples, also included by the tests and explained in `docs/src/examples`. Keep the three of them aligned.

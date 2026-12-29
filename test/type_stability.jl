@@ -48,12 +48,12 @@
     @test res.cost == 12.0
   end
 
-  @testset "idastar" begin
-    res = @inferred idastar(grid_neighbours, start, goal; heuristic = manhattan)
+  @testset "$search" for search in (idastar, parallel_idastar)
+    res = @inferred search(grid_neighbours, start, goal; heuristic = manhattan)
     @test res isa AStarResult{State, Int64}
     @test res.cost == 8
 
-    res = @inferred idastar(
+    res = @inferred search(
       grid_neighbours,
       start,
       goal;
@@ -120,7 +120,7 @@
   end
 
   @testset "weight" begin
-    for search in (astar, idastar)
+    for search in (astar, idastar, parallel_idastar)
       res =
         @inferred search(grid_neighbours, start, goal; heuristic = manhattan, weight = 2)
       @test res isa AStarResult{State, Int64}

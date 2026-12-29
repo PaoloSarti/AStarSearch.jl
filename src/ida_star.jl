@@ -81,7 +81,10 @@ end
 
 # Depth first search of the states with an estimated total cost up to `limit`.
 # Returns the result if the search is over, otherwise the limit for the next iteration: the
-# lowest estimated total cost that was over the limit
+# lowest estimated total cost that was over the limit, or `limit` if there weren't any.
+# `path` has to contain the states before `start_node`.
+# `parallel_idastar` passes a `worker`, to end the search from another thread and to give it some
+# states. Without it the compiler removes the checks
 function _idastar_iteration!(
   search_state::IDAStarSearchState{TState, TCost, THash},
   start_node,
@@ -94,16 +97,16 @@ function _idastar_iteration!(
   hashfn,
   timeout,
   maxcost,
+  worker = nothing,
 ) where {TState, TCost <: Number, THash}
   stack = search_state.stack
   path = search_state.path
   pathhashes = search_state.pathhashes
   usetable = !isempty(search_state.visited)
   nextlimit = limit
-  search_state.iteration += 1
   push!(stack, start_node)
 
-  while !isempty(stack)
+  while !isempty(stack) && (isnothing(worker) || !_isstopped(worker))
     node = pop!(stack)
     # go back to the parent of this node
     resize!(path, node.depth)
@@ -170,24 +173,21 @@ function _idastar_iteration!(
     end
     # the last one is expanded first: reverse them to visit the neighbours in order
     reverse!(stack, firstneighbour)
+    isnothing(worker) || _share!(worker, search_state)
   end
 
   return nextlimit
 end
 
-# Run the search with the given cost type, restarting it with a wider one if needed, like
-# `_astar_with_cost_type`. `params` are the last arguments of `_idastar_iteration!`
-function _idastar_with_cost_type(
+# The first node and the state of a search that hasn't started yet
+function _idastar_start(
   ::Type{TCost},
-  start,
-  start_hash,
+  start::TState,
+  start_hash::THash,
   start_heuristic,
   start_time,
   tablesize,
-  params::Tuple,
-) where {TCost <: Number}
-  TState = typeof(start)
-  THash = typeof(start_hash)
+) where {TCost <: Number, TState, THash}
   start_node =
     IDAStarNode{TState, TCost, THash}(start, start_hash, zero(TCost), start_heuristic, 0)
   search_state = IDAStarSearchState{TState, TCost, THash}(
@@ -202,9 +202,26 @@ function _idastar_with_cost_type(
     zero(TCost),
     start_heuristic,
   )
+  return start_node, search_state
+end
+
+# Run the search with the given cost type, restarting it with a wider one if needed, like
+# `_astar_with_cost_type`. `params` are the last arguments of `_idastar_iteration!`
+function _idastar_with_cost_type(
+  ::Type{TCost},
+  start,
+  start_hash,
+  start_heuristic,
+  start_time,
+  tablesize,
+  params::Tuple,
+) where {TCost <: Number}
+  start_node, search_state =
+    _idastar_start(TCost, start, start_hash, start_heuristic, start_time, tablesize)
 
   limit = start_node.f
   while true
+    search_state.iteration += 1
     res = _idastar_iteration!(search_state, start_node, limit, params...)
     if res isa AStarResult
       return res

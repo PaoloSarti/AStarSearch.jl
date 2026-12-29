@@ -15,7 +15,9 @@ tracefile = tempname() * ".info"
 # Only track the package itself: tracking the dependencies too makes the tests much slower.
 Pkg.activate(ROOT; io = devnull)
 try
-  Pkg.test(julia_args = ["--code-coverage=$tracefile", "--code-coverage=@$SRC"])
+  Pkg.test(
+    julia_args = ["--code-coverage=$tracefile", "--code-coverage=@$SRC", "--threads=4"],
+  )
 catch err
   err isa Pkg.Types.PkgError || rethrow()
   println(stderr, err.msg)
