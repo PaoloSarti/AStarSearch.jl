@@ -71,10 +71,12 @@ Memory is now the limit on hard 15 puzzles (up to 2.4 GB in 10 s), so the first 
       + Still weak when many paths lead to the same state, such as grids and the Tower of Hanoi, if the limit is much lower than the states needed by `astar`
       + Next: `idastar` could also raise its limit further when an iteration is too short. With costs that are all different this makes `memory_bounded_astar` up to 10 times faster
 
-  - [ ] Better heuristics
+  - [x] Better heuristics
     
       + Done: linear conflict for the 15 puzzle, in the example and in the benchmarks. With a 10 s timeout both `astar` and `idastar` solve ten 1000-move shuffles out of ten
-      + A reusable way to build pattern databases with a breadth first search from the goal, needed for the 24 puzzle and the Rubik's Cube
+      + Done: `PatternDatabase`, a reusable way to build pattern databases with a search from the goal, used by the 24 puzzle, the Rubik's Cube and the torus
+      + Reading the costs of all the neighbours together makes it 3 times faster on tables that don't fit in the cache. Next: fill a table with more threads, and save it to a file
+      + On the 24 puzzle, also considering where the empty cell can go raises the average estimate from 77.7 to 80.6 moves, more than groups of 6 tiles instead of 5 (78.7)
 
   - [ ] Neural network heuristic, trained on the results of `astar`
     
@@ -127,8 +129,8 @@ Memory is now the limit on hard 15 puzzles (up to 2.4 GB in 10 s), so the first 
 
 Each one should come with an example, tests and a documentation page, like the maze and the torus.
 
-  - [ ] 24 puzzle: the 5x5 version of the 15 puzzle, a good fit for pattern database heuristics
-  - [ ] Rubik's Cube: also suited to pattern databases, with a compact state and a good `hashfn`
+  - [x] 24 puzzle: the 5x5 version of the 15 puzzle, with pattern databases that can be added
+  - [x] Rubik's Cube: the highest of three pattern databases, that work for any goal
   - [x] Pancake problem: sort a stack by flipping its top part, with the simple but strong gap heuristic
   - [ ] Rush Hour: sliding cars on a grid, where good heuristics are less obvious
   - [ ] Sokoban: detecting deadlocks (boxes that can't be moved to a goal anymore) matters as much as the heuristic

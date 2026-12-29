@@ -20,6 +20,8 @@ A collection of state space search algorithms, with A* and its variants at the c
 - Paths with the same cost keeping a limited number of states: `memory_bounded_astar`
 - A path as soon as possible, improved until the time is over: `anytime_astar`
 - The best path searched from both sides, when the goal is a known state: `bidirectional_astar`
+- Strong heuristics from a simplified version of the problem: `PatternDatabase`, with
+  `permutationindex` and `permutationcount` to number the patterns
 - Helper functions: `defaultheuristic`, `defaultcost`, `defaultisgoal`, `reconstructpath`
 - Types: `AStarNode`, `AStarResult`, `AnytimeAStarResult`, `UninformedSearchResult`
 - Uninformed search: `depthfirst`, `breadthfirst`, `iterative_deepening`
@@ -29,6 +31,7 @@ module AStarSearch
 export astar, idastar, anytime_astar, bidirectional_astar
 export memory_bounded_astar
 export depthfirst, breadthfirst, iterative_deepening
+export PatternDatabase, permutationindex, permutationcount
 export defaultheuristic, defaultcost, defaultisgoal, reconstructpath
 export AStarNode, AStarResult, AnytimeAStarResult, UninformedSearchResult
 
@@ -40,5 +43,6 @@ include("ida_star.jl")
 include("memory_bounded_a_star.jl")
 include("anytime_a_star.jl")
 include("bidirectional_a_star.jl")
+include("pattern_database.jl")
 
 end # module

@@ -290,13 +290,38 @@ for search in (astar, idastar, memory_bounded_astar, anytime_astar, bidirectiona
 end
 ```
 
+### Heuristics from Pattern Databases
+
+If it is hard to find a good heuristic by hand, a [`PatternDatabase`](@ref) can compute one. Ignore some details of the state, so that there are few enough of them to compute the exact cost for all, and use that cost as the estimate for the complete state:
+
+```julia
+# where two of the pieces of a puzzle with 16 places are, instead of the whole state
+pattern(state) = (place(state, 1), place(state, 2))
+
+database = PatternDatabase(
+  patternmoves,       # the neighbours of a pattern
+  pattern(goal);
+  index = places -> permutationindex(places, 16), # position of a pattern in the table
+  size = permutationcount(2, 16),                 # entries of the table
+)
+
+heuristic(state, goal) = database(pattern(state))
+```
+
+  - The estimate is optimistic and consistent if every move of the problem is also a move between patterns, or leaves the pattern as it is, with the same cost or a lower one
+  - The table only works for the goal it was made for
+  - More databases are better than one: take the highest of their costs or, if each move is counted by only one of them, their sum
+  - Larger patterns give better estimates, but the table grows quickly. It is filled once, so it pays off when there are many or hard problems to solve
+
+See the [24 puzzle](examples/24puzzle.md) for databases that can be added, and the [Rubik's Cube](examples/rubik.md) for ones that can't.
+
 ### Important Considerations
 
  1. **Heuristic Design**
     
       + Must be admissible (never overestimate) for optimal paths
       + Must also be consistent, unless `reopen_closedset=true`
-      + More accurate heuristics generally mean faster search
+      + More accurate heuristics generally mean faster search, see [Heuristics from Pattern Databases](@ref)
       + Use `weight` to trade optimality for speed
 
  2. **State Representation**

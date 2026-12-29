@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Added
+
+  - `PatternDatabase`, to compute a strong heuristic from a simplified version of a problem, with `permutationindex` and `permutationcount` for the puzzles where the pieces change place
+  - 24 puzzle and Rubik's Cube, as examples, tests and benchmarks
+
+### Changed
+
+  - The torus example makes its tables with `PatternDatabase`
+
 ## [0.10.1](https://github.com/PaoloSarti/AStarSearch.jl/compare/v0.10.0...v0.10.1) - 2026-12-29
 
 ### Added
