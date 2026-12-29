@@ -30,6 +30,10 @@ julia_files(dir) = filter(endswith(".jl"), readdir(joinpath(ROOT, dir); join = t
   include("no_path.jl")
   include("correctness.jl")
   include("idastar.jl")
+  include("weighted.jl")
+  include("anytime_astar.jl")
   include("torus.jl")
+  include("pancake.jl")
+  include("hanoi.jl")
   include("type_stability.jl")
 end

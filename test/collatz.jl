@@ -44,10 +44,13 @@
     end
   end
 
+  allalgorithms =
+    [astar, idastar, anytime_astar, depthfirst, breadthfirst, iterative_deepening]
+
   @testset "all algorithms timeout" begin
     start = 12
 
-    for algo in [astar, depthfirst, breadthfirst, iterative_deepening]
+    for algo in allalgorithms
       res = algo(neighbours, start, 1; timeout = 0.0)
       @test res.status == :timeout
       @test res.path == [start]
@@ -57,7 +60,7 @@
   @testset "all algorithms success" begin
     start = 12
 
-    for algo in [astar, depthfirst, breadthfirst, iterative_deepening]
+    for algo in allalgorithms
       res = algo(neighbours, start, 1)
       @test res.status == :success
       @test res.path == [12, 6, 3, 10, 5, 16, 8, 4, 2, 1]
@@ -71,6 +74,37 @@
       res = algo(neighbours, start, 1, enable_closedset = false)
       @test res.status == :success
       @test res.closedsetsize == 0
+    end
+
+    # these ones count the expanded states even without a closed set
+    for algo in [idastar, anytime_astar]
+      res = algo(neighbours, start, 1, enable_closedset = false)
+      @test res.status == :success
+      @test res.path == [12, 6, 3, 10, 5, 16, 8, 4, 2, 1]
+      @test res.closedsetsize > 0
+    end
+  end
+
+  @testset "all algorithms accept the same arguments" begin
+    start = 12
+
+    for algo in allalgorithms, enable_closedset in (true, false)
+      res = algo(
+        neighbours,
+        start,
+        1;
+        heuristic,
+        cost = (a, b) -> 1,
+        isgoal = (n, goal) -> n == goal,
+        hashfn = string,
+        timeout = 60,
+        maxcost = 100,
+        enable_closedset,
+        reopen_closedset = true,
+        weight = 1,
+      )
+      @test res.status == :success
+      @test res.path == [12, 6, 3, 10, 5, 16, 8, 4, 2, 1]
     end
   end
 end

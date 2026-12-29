@@ -10,7 +10,7 @@
 This package exports the `astar` function that provides a generic implementation of the algorithm.
 The type of the state is totally unrestricted, just provide the functions that give neighbour states and optionally an heuristic given a state and the goal and the algorithm will find the best path.
 
-If `astar` needs too much memory, `idastar` finds paths with the same cost using very little of it, but it's slower.
+If `astar` needs too much memory, `idastar` finds paths with the same cost using very little of it, but it's slower. If there isn't enough time to find the best path, `anytime_astar` quickly finds one, and improves it until the time is over.
 
 Other implemented and exported functions to explore your state space are also exported: `depthfirst`, `breadthfirst`, `iterative_deepening`. These other functions are intended to be almost a transparent drop in replacement for the `astar` function, but they won't be able to use the heuristic.
 
@@ -28,9 +28,11 @@ See the [full comparison](https://paolosarti.github.io/AStarSearch.jl/dev/compar
 
 In the Julia Pkg REPL, type: `add AStarSearch`
 
+It requires at least Julia 1.10.
+
 ## Usage
 
-`astar(neighbours, start, goal; heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, hashfn=hash, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false)`
+`astar(neighbours, start, goal; heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, hashfn=hash, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false, weight=1)`
 
 Execute the A* algorithm to get the best path from the start state to reach a goal condition.
 Only the first 3 arguments are mandatory, all the others are optional.
@@ -53,18 +55,19 @@ The other fields are:
   - `neighbours`: a function that takes a state and returns the neighbour states as an array (or iterable)
   - `start`: the starting state, the type of the state is completely unrestricted
   - `goal`: the goal state, the type is unrestricted, usually it's the same as the start
-  - `heuristic`: a function that given a state and the goal returns an estimate of the cost to reach goal. This estimate should be optimistic (never more than the real cost) and consistent (it never decreases by more than the cost of a transition) if you want to be sure to get the best path. If it's optimistic but not consistent, see `reopen_closedset`. Notice that the best path could be very expensive to find, so if you want a good but not guaranteed optimal path, you could multiply your heuristic by a constant, the algorithm will usually be much faster
+  - `heuristic`: a function that given a state and the goal returns an estimate of the cost to reach goal. This estimate should be optimistic (never more than the real cost) and consistent (it never decreases by more than the cost of a transition) if you want to be sure to get the best path. If it's optimistic but not consistent, see `reopen_closedset`. Notice that the best path could be very expensive to find: if a good but not guaranteed optimal path is enough, see `weight`
   - `cost`: a function that takes the current state and a neighbour and returns the cost to do that state transition. By default all transitions cost 1. Costs can't be negative
   - `isgoal`: a function that takes a state and the goal and evaluates if the goal is reached (by default ==)
   - `hashfn`: a function that takes a state and returns a compact representation to use as dictionary key (usually one of UInt, Int, String), by default it is the base hash function. This is a very important field for composite states in order to avoid duplications. *WARNING* states with arrays as fields might return a different hash every time! If this is the case, please pass an hashfn that always returns the same value for the same state!
   - `timeout`: timeout in number of seconds after which the algorithm stops returning the best partial path to the state with the lowest heuristic, by default it is unrestricted. Please notice that the algorithm wil run _AT LEAST_ the specified time.
   - `maxcost`: a maximum bound of the accumulated cost of the path, this can result in a :nopath result even if a path to the goal (with a greater cost) exists. By default it is Inf
   - `enable_closedset`: keep track of already visited nodes to avoid visiting them again, you might want to disable this if you know there isn't any loop in the state space graph (by default true)
-  - `reopen_closedset`: visit again an already visited node when a cheaper path to it is found (by default false). Enable it to be sure to get the best path when the heuristic is optimistic but not consistent. Avoid it with heuristics that overestimate (e.g. multiplied by a constant): the search could become much slower
+  - `reopen_closedset`: visit again an already visited node when a cheaper path to it is found (by default false). Enable it to be sure to get the best path when the heuristic is optimistic but not consistent. Avoid it with heuristics that overestimate or a `weight` greater than 1: the search could become much slower
+  - `weight`: multiply the heuristic by this number (by default 1). With a weight greater than 1 the algorithm will usually be much faster, and the cost of the path is at most `weight` times the best one, if the heuristic is optimistic and consistent. If the weight isn't an integer the cost is a floating point number
 
 ### IDA\*
 
-`idastar(neighbours, start, goal; heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, hashfn=hash, timeout=Inf, maxcost=Inf, tablesize=2^16)`
+`idastar(neighbours, start, goal; heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, hashfn=hash, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false, weight=1, tablesize=2^16)`
 
 [Iterative deepening A\*](https://en.wikipedia.org/wiki/Iterative_deepening_A*) finds paths with the same cost as `astar`, but it doesn't keep the visited states, so the memory it needs only grows with the length of the path. It is usually slower, because it visits the same states more than once: use it when `astar` runs out of memory. For example, on a hard 15 puzzle that needs 56 moves, with a simple heuristic (a [stronger one](https://paolosarti.github.io/AStarSearch.jl/dev/examples/15puzzle/) makes both much faster):
 
@@ -77,10 +80,30 @@ The arguments and the result are the same as `astar`, with these differences:
 
   - `heuristic`: it only has to be optimistic to be sure to get the best path, even if it's not consistent
   - `tablesize`: how many visited states to remember at most, to avoid visiting them again. By default 65536 (2^16), 0 disables it. The cost of the path doesn't depend on it
-  - `enable_closedset` and `reopen_closedset` don't exist
+  - `enable_closedset`: false is the same as `tablesize = 0`
+  - `reopen_closedset`: it has no effect, a state is always visited again when a cheaper path to it is found
   - `closedsetsize` in the result counts the same state each time it is expanded
 
 It works well when many states have the same estimated total cost, like in puzzles where every move costs 1. Avoid it on large grids and mazes, where many paths lead to the same states, and when the costs are almost all different: it can be thousands of times slower than `astar`.
+
+### Anytime A\*
+
+`anytime_astar(neighbours, start, goal; heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, hashfn=hash, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false, weight=3)`
+
+When its time is over `astar` only returns a partial path. `anytime_astar` starts from a high `weight` to quickly find a path to the goal, then it improves it with lower and lower weights, until it is the best one or the `timeout` is over. For example, on ten 15 puzzles shuffled with 1000 random moves:
+
+| Timeout | Solved by `astar` | Solved by `anytime_astar` | Cost of `anytime_astar`, compared to the best |
+|:------- |:----------------- |:------------------------- |:--------------------------------------------- |
+| 0.01 s  | 0 of 10           | 10 of 10                  | 1.13                                          |
+| 0.1 s   | 1 of 10           | 10 of 10                  | 1.06                                          |
+| 1 s     | 7 of 10           | 10 of 10                  | 1.00                                          |
+
+The arguments and the result are the same as `astar`, with these differences:
+
+  - `status` in the result is `:success` every time a path to the goal was found, even if the `timeout` ended the search
+  - `bound` in the result: the cost is at most `bound` times the best one. It is 1 if no better path exists, and `Inf` if the goal wasn't reached. It is only right if the heuristic is optimistic
+  - `weight`: the one of the first search, at least 1
+  - `closedsetsize` in the result counts the same state each time it is expanded
 
 ### Uninformed Search Algorithms
 
@@ -107,7 +130,9 @@ This algorithm iteratively executes depth first search at different levels of `m
 ### Examples
 
 It's a very general algorithm so you can solve shortest paths in mazes but also all sorts of puzzles such as the [15 Puzzle](https://en.wikipedia.org/wiki/15_puzzle).
-Both the maze example and the 15 Puzzle solver are in the `test` folder.
+The `examples` folder has a maze, a [torus puzzle](https://paolosarti.github.io/AStarSearch.jl/dev/examples/torus/), [pancake sorting](https://paolosarti.github.io/AStarSearch.jl/dev/examples/pancake/) and the [Tower of Hanoi](https://paolosarti.github.io/AStarSearch.jl/dev/examples/hanoi/) with four pegs, and the 15 Puzzle is explained [in the documentation](https://paolosarti.github.io/AStarSearch.jl/dev/examples/15puzzle/).
+
+For grids, maps, graphs in memory or planning languages, see the [related packages](https://paolosarti.github.io/AStarSearch.jl/dev/related/).
 
 If you want to find the best path in a maze using the manhattan heuristic you can do the following:
 

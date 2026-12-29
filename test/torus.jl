@@ -109,7 +109,7 @@ end
   @testset "Best paths of scrambled grids" begin
     # best costs also found with the distances of the tiles as heuristic
     for (moves, seed, cost) in ((10, 42, 8), (14, 1, 10), (20, 5, 12)),
-      search in (astar, idastar)
+      search in (astar, idastar, anytime_astar)
 
       start = random_torus(moves; seed)
       res = search(nextstates, start, GOAL_STATE; heuristic = torus_heuristic)

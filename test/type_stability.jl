@@ -68,6 +68,38 @@
     @test res.cost == 12.0
   end
 
+  @testset "anytime_astar" begin
+    # the bound doesn't change the type of the cost, even if it's a floating point number
+    res = @inferred anytime_astar(grid_neighbours, start, goal; heuristic = manhattan)
+    @test res isa AnytimeAStarResult{State, Int64}
+    @test res.cost == 8
+
+    res = @inferred anytime_astar(
+      grid_neighbours,
+      start,
+      goal;
+      heuristic = euclidean,
+      cost = floatcost,
+      hashfn = string,
+      timeout = 60,
+      maxcost = 100,
+      weight = 2.5,
+    )
+    @test res isa AnytimeAStarResult{State, Float64}
+    @test res.cost == 12.0
+  end
+
+  @testset "weight" begin
+    for search in (astar, idastar)
+      res =
+        @inferred search(grid_neighbours, start, goal; heuristic = manhattan, weight = 2)
+      @test res isa AStarResult{State, Int64}
+      res =
+        @inferred search(grid_neighbours, start, goal; heuristic = manhattan, weight = 1.5)
+      @test res isa AStarResult{State, Float64}
+    end
+  end
+
   @testset "$search" for search in (depthfirst, breadthfirst, iterative_deepening)
     res = @inferred search(grid_neighbours, start, goal)
     @test res isa UninformedSearchResult{State}

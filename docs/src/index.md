@@ -43,6 +43,7 @@ At each step, A* selects the most promising state (lowest f value) from the open
       + `cost` function for transition costs
   - Memory efficient with optional closed set
   - IDA\* (`idastar`), for the searches that don't fit in memory
+  - Weighted A\* (the `weight` of `astar`) and anytime A\* (`anytime_astar`), for when there isn't enough time to find the best path
   - Additional uninformed search algorithms:
     
       + Depth-first search
@@ -51,7 +52,7 @@ At each step, A* selects the most promising state (lowest f value) from the open
 
 ## Performance
 
-The functions that define your problem are compiled together with the search, so exploring millions of states is practical without leaving Julia: a 15 puzzle that needs 46 moves takes 0.24 s, against 5.4 s for the fastest of the Node and Python libraries we tried. See the [comparison with Node and Python](comparison.md) for all the results and their limits, and the [15-Puzzle example](examples/15puzzle.md) for how a compact state makes the search faster.
+The functions that define your problem are compiled together with the search, so exploring millions of states is practical without leaving Julia: a 15 puzzle that needs 46 moves takes 0.06 s, against 1.2 s for the fastest of the Node and Python libraries we tried. See the [comparison with Node and Python](comparison.md) for all the results and their limits, and the [15-Puzzle example](examples/15puzzle.md) for how a compact state makes the search faster.
 
 ## Installation
 
@@ -59,6 +60,8 @@ The functions that define your problem are compiled together with the search, so
 using Pkg
 Pkg.add("AStarSearch")
 ```
+
+It requires at least Julia 1.10.
 
 ## Implementation Details
 
@@ -118,6 +121,7 @@ result = astar(
   maxcost = Inf,     # Optional: cost limit
   enable_closedset = true,   # Optional: avoid visiting states again
   reopen_closedset = false,  # Optional: needed with inconsistent heuristics
+  weight = 1,        # Optional: more than 1 is faster, but less precise
 )
 
 # Result contains:
@@ -148,6 +152,7 @@ Key considerations for `hashfn`:
   - Must be fast (called frequently during search)
   - Must return consistent values for equal states
   - Should produce compact representations to save memory
+  - Two different states with the same value are considered the same one. With 64 bits it is extremely unlikely, but `hashfn = identity` excludes it: the states themselves are compared, so they need `==` and `hash` to be consistent. It is also a good choice when the state is already a number
 
 !!! warning "Julia Arrays and Hashing"
     
@@ -178,21 +183,19 @@ end
 
 A* guarantees optimal paths when using admissible and consistent heuristics, but you can trade optimality for speed:
 
- 1. **Inflated Heuristics**
+ 1. **Weighted A\***: the heuristic is multiplied by `weight`
     
     ```julia
-    # Original admissible heuristic
-    h(state, goal) = manhattan_distance(state, goal)
-    
-    # Inflated for speed (may not find optimal path)
-    h_fast(state, goal) = 1.5 * manhattan_distance(state, goal)
+    # the cost is at most twice the best one
+    result = astar(neighbours, start, goal; heuristic = h, weight = 2)
     ```
 
  2. **Early Termination**
     
       + Use `maxcost` to limit path cost
       + Set `timeout` for time-constrained searches
-      + Both return best-effort paths when limits are hit
+      + Both return best-effort paths when limits are hit, that don't reach the goal
+      + [`anytime_astar`](@ref) returns instead the best path to the goal found before the `timeout`
  3. **Memory vs Speed**
     
       + `enable_closedset=true` (default): Prevents revisiting states
@@ -209,6 +212,32 @@ A* guarantees optimal paths when using admissible and consistent heuristics, but
 
 It remembers a limited number of visited states (`tablesize`) to reduce the repeated work.
 
+#### When to Use Anytime A*
+
+[`anytime_astar`](@ref) starts from a high `weight` to find a path quickly, then it lowers it to improve the path, until it is the best one or the `timeout` is over. The `bound` of the result says how far from the best cost it can be:
+
+```julia
+result = anytime_astar(neighbours, start, goal; heuristic = h, timeout = 1)
+result.status == :success # as soon as a path was found
+result.cost               # at most result.bound times the best cost
+```
+
+  - **Good fit**: problems with a limited time, where it is easy to find a path but hard to find the best one. See the [Pancake example](examples/pancake.md)
+  - **Bad fit**: problems without paths much easier to find than the best one, such as the [Tower of Hanoi](examples/hanoi.md), or with a heuristic that is often more than the real cost, because then `bound` is not valid
+
+Without a `timeout` it finds paths with the same cost as `astar`. In our examples it took from a third less time than `astar` to three times more.
+
+#### Changing the Algorithm
+
+All the search functions can be called with the same arguments, so it is easy to try them on the same problem. The ones that don't make sense for an algorithm are ignored, such as `heuristic` in `breadthfirst`:
+
+```julia
+for search in (astar, idastar, anytime_astar, breadthfirst)
+  result = search(neighbours, start, goal; heuristic = h, timeout = 10)
+  println(search, ": ", result.status, ", ", length(result.path))
+end
+```
+
 ### Important Considerations
 
  1. **Heuristic Design**
@@ -216,7 +245,7 @@ It remembers a limited number of visited states (`tablesize`) to reduce the repe
       + Must be admissible (never overestimate) for optimal paths
       + Must also be consistent, unless `reopen_closedset=true`
       + More accurate heuristics generally mean faster search
-      + Can be intentionally inflated to trade optimality for speed
+      + Use `weight` to trade optimality for speed
 
  2. **State Representation**
     
