@@ -39,6 +39,8 @@ This repository is a collection of state space search algorithms in Julia, with 
       + `test/15puzzle.jl` — composite state type, custom `Base.hash`, `neighbours` via `availablemoves`/`nextstates`, non-trivial heuristic (`heuristicmanhattanandswaps`). Use as canonical example for new problems.
       + `benchmark/packedboard.jl` — 15-puzzle board packed in a UInt64, with the linear conflict heuristic. It is used by the benchmarks and tested in `test/packedboard.jl`; the 15-puzzle page of the docs has a copy of its code.
       + `test/maze.jl` — simple CartesianIndex-based neighbours and Manhattan heuristic.
+      + `examples/24puzzle.jl` and `examples/rubik.jl` — pattern databases, that are added in the first one while the second takes the highest. They are also used by the tests and the benchmarks, and their docs pages have a copy of the code.
+      + `src/pattern_database.jl` — `PatternDatabase` and `permutationindex`, to make heuristics. Large tables don't fit in the cache: read the costs of all the neighbours together, before the branches.
       + `src/a_star.jl` — core algorithm and `AStarResult` struct.
       + `src/ida_star.jl` — `idastar`, IDA* with a bounded table of visited states. It returns an `AStarResult` and reuses `WidenCost`.
       + `src/anytime_a_star.jl` — `anytime_astar`, based on ARA*: rounds of weighted A* with lower and lower weights. A node that was expanded is never changed, a cheaper path to it creates a new one, so that the cost of each node is always the one of its path.

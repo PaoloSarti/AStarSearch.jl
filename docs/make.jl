@@ -16,6 +16,8 @@ makedocs(
     "Examples" => [
       "Maze Pathfinding" => "examples/maze.md",
       "15-Puzzle" => "examples/15puzzle.md",
+      "24-Puzzle" => "examples/24puzzle.md",
+      "Rubik's Cube" => "examples/rubik.md",
       "Torus Puzzle" => "examples/torus.md",
       "Pancake Sorting" => "examples/pancake.md",
       "Four-Peg Tower of Hanoi" => "examples/hanoi.md",

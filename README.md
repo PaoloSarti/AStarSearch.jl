@@ -152,6 +152,12 @@ The arguments and the result are the same as `astar`, with these differences:
   - `status` in the result is `:timeout` also when a path to the goal was found, but there wasn't enough time to be sure that it is the best one
   - `reopen_closedset` and `weight` give the same guarantees as in `astar`, but enabling the first one, or a `weight` greater than 1, makes the search end later
 
+### Pattern Databases
+
+`PatternDatabase(neighbours, goal; index, size, predecessors=neighbours, cost=defaultcost, type=UInt8)`
+
+A strong heuristic often makes more difference than the algorithm. A pattern database is a table with the exact costs of a simplified problem, for example a puzzle where only some of the pieces matter, that is computed once and then used as a heuristic for the complete one. The [documentation](https://paolosarti.github.io/AStarSearch.jl/dev/#Heuristics-from-Pattern-Databases) explains how to make one, and the 24 puzzle and the Rubik's Cube are complete examples.
+
 ### Uninformed Search Algorithms
 
 Use these algorithms when you don't have a heuristic or a cost. They accept the same arguments as `astar`, but they ignore the ones about cost and heuristic (`heuristic`, `cost`, `maxcost`, `reopen_closedset`, `weight`). They have instead a `maxdepth` parameter to limit the depth of the search.
@@ -177,7 +183,7 @@ This algorithm iteratively executes depth first search at different levels of `m
 ### Examples
 
 The interface is very general, so you can find shortest paths in mazes but also solve all sorts of puzzles such as the [15 Puzzle](https://en.wikipedia.org/wiki/15_puzzle).
-The `examples` folder has a maze, a [torus puzzle](https://paolosarti.github.io/AStarSearch.jl/dev/examples/torus/), [pancake sorting](https://paolosarti.github.io/AStarSearch.jl/dev/examples/pancake/) and the [Tower of Hanoi](https://paolosarti.github.io/AStarSearch.jl/dev/examples/hanoi/) with four pegs, and the 15 Puzzle is explained [in the documentation](https://paolosarti.github.io/AStarSearch.jl/dev/examples/15puzzle/).
+The `examples` folder has a maze, the [24 puzzle](https://paolosarti.github.io/AStarSearch.jl/dev/examples/24puzzle/), the [Rubik's Cube](https://paolosarti.github.io/AStarSearch.jl/dev/examples/rubik/), a [torus puzzle](https://paolosarti.github.io/AStarSearch.jl/dev/examples/torus/), [pancake sorting](https://paolosarti.github.io/AStarSearch.jl/dev/examples/pancake/) and the [Tower of Hanoi](https://paolosarti.github.io/AStarSearch.jl/dev/examples/hanoi/) with four pegs, and the 15 Puzzle is explained [in the documentation](https://paolosarti.github.io/AStarSearch.jl/dev/examples/15puzzle/).
 
 For grids, maps, graphs in memory or planning languages, see the [related packages](https://paolosarti.github.io/AStarSearch.jl/dev/related/).
 
@@ -255,6 +261,7 @@ These are the papers behind each algorithm. The [documentation](https://paolosar
 | Memory-bounded A\*   | [Bu and Korf (2019)](https://doi.org/10.24963/ijcai.2019/168)                                                                                                                                                                 |
 | Anytime A\*          | [Likhachev et al. (2003)](https://proceedings.neurips.cc/paper/2003/hash/ee8fe9093fbbb687bef15a38facc44d2-Abstract.html), [Hansen and Zhou (2007)](https://doi.org/10.1613/jair.2096)                                         |
 | Bidirectional A\*    | Sadhukhan (2013), [Sewell and Jacobson (2021)](https://doi.org/10.1016/j.artint.2020.103405), [Ikeda et al. (1994)](https://doi.org/10.1109/VNIS.1994.396824), [Kwa (1989)](https://doi.org/10.1016/0004-3702%2889%2990069-6) |
+| Pattern databases    | [Culberson and Schaeffer (1998)](https://doi.org/10.1111/0824-7935.00065), [Korf (1997)](https://cdn.aaai.org/AAAI/1997/AAAI97-109.pdf), [Korf and Felner (2002)](https://doi.org/10.1016/S0004-3702%2801%2900092-3), [Felner et al. (2004)](https://doi.org/10.1613/jair.1480) |
 | Breadth first search | Moore (1959)                                                                                                                                                                                                                  |
 | Depth first search   | [Tarjan (1972)](https://doi.org/10.1137/0201010)                                                                                                                                                                              |
 | Iterative deepening  | [Korf (1985)](https://doi.org/10.1016/0004-3702%2885%2990084-0)                                                                                                                                                               |

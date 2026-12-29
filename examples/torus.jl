@@ -97,34 +97,34 @@ const SHIFTS = [
   for step in (-1, 1)
 ]
 
-# Index in the table for the cells where the tiles of a group are
+# The cells of the tiles of a group after each shift. They are in a tuple, to not allocate a vector
+# for each one of the positions
+patternshifts(cells) = (map(cell -> shiftedcell(cell, shift...), cells) for shift in SHIFTS)
+
+# A tile that is still in its row was moved by a row shift
+function patterncost(from, to)
+  return sum(map(from, to) do a, b
+    a == b && return 0
+    return MOVECOST ÷ (a ÷ COLS == b ÷ COLS ? COLS : ROWS)
+  end)
+end
+
+# Position in the table for the cells where the tiles of a group are
 patternindex(cells) = foldl((index, cell) -> index << BITS | Int(cell), cells; init = 0) + 1
 
-# Search backwards from the goal, where each tile is in the cell with its same number.
-# The cells are in a tuple, to not allocate a vector for each one of the positions.
-function patterntable(tiles::Tuple)
-  table = fill(typemax(UInt8), 1 << (BITS * length(tiles)))
-  table[patternindex(tiles)] = 0
-  queue = [tiles]
-  for cells in queue # it grows during the loop
-    cost = table[patternindex(cells)]
-    for (isrow, line, step) in SHIFTS
-      next = map(cell -> shiftedcell(cell, isrow, line, step), cells)
-      moved = count(cells .!= next)
-      nextcost = cost + moved * (MOVECOST ÷ (isrow ? COLS : ROWS))
-      if nextcost < table[patternindex(next)]
-        table[patternindex(next)] = nextcost
-        push!(queue, next)
-      end
-    end
-  end
-  return table
-end
+# In the goal each tile is in the cell with its same number
+patterntable(tiles::Tuple) = PatternDatabase(
+  patternshifts,
+  tiles;
+  index = patternindex,
+  size = 1 << (BITS * length(tiles)),
+  cost = patterncost,
+)
 
 # Different ways to split all the tiles in groups of 4: by row, by column and, if the sides are
 # even, in 2x2 blocks starting from each of the 4 possible corners
 function groupings()
-  bygroup(tiles) = collect.(Iterators.partition(tiles, 4))
+  bygroup(tiles) = Tuple.(Iterators.partition(tiles, 4))
   cell(r, c) = mod(r, ROWS) * COLS + mod(c, COLS)
   res = [
     bygroup([cell(r, c) for r = 0:(ROWS - 1) for c = 0:(COLS - 1)]),
@@ -133,7 +133,7 @@ function groupings()
   if iseven(ROWS) && iseven(COLS)
     for r0 = 0:1, c0 = 0:1
       blocks = [
-        [cell(r, c), cell(r, c + 1), cell(r + 1, c), cell(r + 1, c + 1)] for
+        (cell(r, c), cell(r, c + 1), cell(r + 1, c), cell(r + 1, c + 1)) for
         r = r0:2:(ROWS - 1 + r0) for c = c0:2:(COLS - 1 + c0)
       ]
       push!(res, blocks)
@@ -143,25 +143,26 @@ function groupings()
 end
 
 const TABLES =
-  [[(tiles, patterntable(Tuple(tiles))) for tiles in groups] for groups in groupings()]
+  [[(tiles, patterntable(tiles)) for tiles in groups] for groups in groupings()]
 
-# Sum the tables of the groups, and keep the best among the different ways to split the tiles.
-# Admissible and consistent, but only for GOAL_STATE, that the tables are made for.
-function heuristic(board::Board, goal::Board)
-  # the opposite of the board: the cell of each tile
+# The opposite of the board: the cell of each tile
+function tilecells(board::Board)
   cells = zero(Board)
   for cell = 0:(CELLS - 1)
     cells |= Board(cell) << (BITS * tile(board, cell))
   end
+  return cells
+end
+
+# Sum the tables of the groups, and keep the best among the different ways to split the tiles.
+# Admissible and consistent, but only for GOAL_STATE, that the tables are made for.
+function heuristic(board::Board, goal::Board)
+  cells = tilecells(board)
   best = 0
   for groups in TABLES
     total = 0
     for (tiles, table) in groups
-      index = 0
-      for t in tiles
-        index = index << BITS | Int(tile(cells, t))
-      end
-      total += table[index + 1]
+      total += table(map(t -> tile(cells, t), tiles))
     end
     best = max(best, total)
   end

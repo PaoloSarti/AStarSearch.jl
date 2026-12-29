@@ -61,6 +61,17 @@ Used by [`bidirectional_astar`](@ref).
 
 With the default options, the order of the states and the condition to end the search are the ones of BAE\* (Sadhukhan) and DIBBS (Sewell and Jacobson), that are the same algorithm. Ikeda et al. had already used the average of the two heuristics to make both searches agree, but with a different condition to end. Not expanding a state already closed by the other side comes from BS\* (Kwa), like ignoring the ones that can't improve the best path found. The next side to expand is the one that generated fewer states, which is our choice. With `reopen_closedset = true` or a `weight` greater than 1 it doesn't follow these papers: each side is a normal A\*, and the search ends when one of them would end by itself.
 
+## Pattern databases
+
+Used by [`PatternDatabase`](@ref).
+
+  - Culberson, J. C. and Schaeffer, J. (1998). [Pattern Databases](https://doi.org/10.1111/0824-7935.00065). Computational Intelligence 14(3), 318-334
+  - Korf, R. E. (1997). [Finding Optimal Solutions to Rubik's Cube Using Pattern Databases](https://cdn.aaai.org/AAAI/1997/AAAI97-109.pdf). Proceedings of the 14th National Conference on Artificial Intelligence, 700-705
+  - Korf, R. E. and Felner, A. (2002). [Disjoint pattern database heuristics](https://doi.org/10.1016/S0004-3702%2801%2900092-3). Artificial Intelligence 134(1-2), 9-22
+  - Felner, A., Korf, R. E. and Hanan, S. (2004). [Additive Pattern Database Heuristics](https://doi.org/10.1613/jair.1480). Journal of Artificial Intelligence Research 22, 279-318
+
+Culberson and Schaeffer introduced them, on the 15 puzzle. Korf took the highest cost of three databases to solve the Rubik's Cube, and Korf and Felner made databases whose costs can be added. The papers fill the tables with a breadth first search, while here it is Dijkstra's algorithm, because the moves can have different costs. The tables of the papers for the sliding tiles don't distinguish the positions of the empty cell, while the ones of our [24 puzzle](examples/24puzzle.md) do, so that the heuristic is consistent.
+
 ## Breadth first search
 
 Used by [`breadthfirst`](@ref).
