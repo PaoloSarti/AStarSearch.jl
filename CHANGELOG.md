@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `weight` parameter for `astar` and `idastar`, to find a path faster with a cost at most `weight` times the best one
   - `idastar` accepts `enable_closedset` and `reopen_closedset`, so that all the search functions can be called with the same arguments
   - Pancake sorting and four-peg Tower of Hanoi, as examples, tests and benchmarks
-  - Documentation page with the related Julia packages, and a comparison with AnytimeWeightedAStar.jl
+  - Documentation page with the related Julia packages
 
 ### Changed
 

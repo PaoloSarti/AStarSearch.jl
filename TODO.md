@@ -60,7 +60,7 @@ Memory is now the limit on hard 15 puzzles (up to 2.4 GB in 10 s), so the first 
 
   - [ ] More control on the anytime search
     
-      + Ideas from AnytimeWeightedAStar.jl: a limit on the expanded states, that is repeatable unlike the `timeout`, and a function called each time a better path is found
+      + A limit on the expanded states, that is repeatable unlike the `timeout`, and a function called each time a better path is found
       + On the Tower of Hanoi it expands 2 to 3 times the states of `astar`: try different ways to lower the weight
 
   - [ ] Beam search: keep only the best states at each depth, with bounded memory but no guarantees
