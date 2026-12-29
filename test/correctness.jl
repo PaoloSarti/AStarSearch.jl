@@ -1,3 +1,8 @@
+struct SameHash
+  value::Int
+end
+Base.hash(::SameHash, h::UInt) = hash(1, h)
+
 @testset "Correctness" begin
   # reference distances from every state to the goal of a dense weight matrix (0 = no edge)
   function distances_to(weights, goal)
@@ -183,6 +188,27 @@
       @test res.opensetsize == 0
       @test res.closedsetsize == (enable_closedset ? 3 : 0)
     end
+  end
+
+  @testset "states with the same hash" begin
+    # `hashfn = identity` uses the states themselves as keys, so different ones are never confused
+    next(s) = [SameHash(s.value + 1), SameHash(s.value + 2)]
+    algorithms =
+      [astar, idastar, anytime_astar, depthfirst, breadthfirst, iterative_deepening]
+    for algorithm in algorithms
+      res = algorithm(
+        next,
+        SameHash(0),
+        SameHash(6);
+        maxcost = 20,
+        hashfn = identity,
+        timeout = 30,
+      )
+      @test res.status == :success
+      @test res.path[end] == SameHash(6)
+      algorithm == depthfirst || @test length(res.path) == 4
+    end
+    @test astar(next, SameHash(0), SameHash(6)).status == :nopath
   end
 
   @testset "ties are won by the state further from the start" begin

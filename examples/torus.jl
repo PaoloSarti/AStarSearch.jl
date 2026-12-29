@@ -231,15 +231,15 @@ function solve(
     showboard(start)
   end
 
-  weighted_heuristic = (s, g) -> h_weight * Float64(heuristic(s, g))
   weighted_cost = (_, _) -> cost_weight
 
   result = astar(
     nextstates,
     start,
     GOAL_STATE;
-    heuristic = weighted_heuristic,
+    heuristic = heuristic,
     cost = weighted_cost,
+    weight = h_weight,
     timeout = timeout,
   )
 

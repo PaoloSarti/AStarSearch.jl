@@ -20,16 +20,13 @@ struct AStarNode{TState, TCost <: Number}
 end
 
 """
-    reconstructpath(nodes::Vector{<:AStarNode}, index) -> Vector
+    reconstructpath(nodes::Vector, index) -> Vector
 
 Same as `reconstructpath(node)`, for the node at the given index of a vector of nodes that
 refer to their parent by index.
 """
-function reconstructpath(
-  nodes::Vector{AStarNode{TState, TCost}},
-  index,
-) where {TState, TCost}
-  res = TState[]
+function reconstructpath(nodes::Vector, index)
+  res = fieldtype(eltype(nodes), :data)[]
   while index != 0
     node = nodes[index]
     push!(res, node.data)
@@ -42,8 +39,8 @@ end
 # without looking up the nodes, and so that outdated entries can be recognized: when a cheaper
 # path to an open node is found, a new entry is pushed and the old one, that has a higher `g`
 # than the node, is skipped once it is popped.
-struct OpenEntry{TCost <: Number}
-  f::TCost
+struct OpenEntry{TEstimate <: Number, TCost <: Number}
+  f::TEstimate
   g::TCost
   index::Int64
 end
@@ -86,7 +83,7 @@ mutable struct AStarSearchState{TState, TCost <: Number, THash}
   # whether each node was already expanded
   closed::BitVector
   # can also contain outdated entries, see `OpenEntry`
-  openheap::Vector{OpenEntry{TCost}}
+  openheap::Vector{OpenEntry{TCost, TCost}}
   # index of the best node for each state, either open or closed.
   # The closed ones are only kept if the closed set is enabled
   indexes::Dict{THash, Int64}
@@ -226,7 +223,10 @@ function _astar!(
         nodes[knownindex] = neighbournode
         neighbourindex = knownindex
       end
-      heappush!(openheap, OpenEntry{TCost}(neighbourf, gfromthisnode, neighbourindex))
+      heappush!(
+        openheap,
+        OpenEntry{TCost, TCost}(neighbourf, gfromthisnode, neighbourindex),
+      )
     end
   end
 
@@ -263,9 +263,11 @@ end
 
 _costtype(::WidenCost{TCost}) where {TCost} = TCost
 
+_weighted(heuristic, weight) = (state, goal) -> weight * heuristic(state, goal)
+
 """
   astar(neighbours, start, goal;
-        heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, hashfn=hash, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false)
+        heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, hashfn=hash, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false, weight=1)
 
 Execute the A* algorithm to get the best path from the start state to reach a goal condition.
 Only the first 3 arguments are mandatory, all the others are optional.
@@ -285,14 +287,15 @@ The other fields are:
 - `neighbours`: a function that takes a state and returns the neighbour states as an array (or iterable)
 - `start`: the starting state, the type of the state is completely unrestricted
 - `goal`: the goal state, the type is unrestricted, usually it's the same as the start
-- `heuristic`: a function that given a state and the goal returns an estimate of the cost to reach goal. This estimate should be optimistic (never more than the real cost) and consistent (it never decreases by more than the cost of a transition) if you want to be sure to get the best path. If it's optimistic but not consistent, see `reopen_closedset`. Notice that the best path could be very expensive to find, so if you want a good but not guaranteed optimal path, you could multiply your heuristic by a constant, the algorithm will usually be much faster
+- `heuristic`: a function that given a state and the goal returns an estimate of the cost to reach goal. This estimate should be optimistic (never more than the real cost) and consistent (it never decreases by more than the cost of a transition) if you want to be sure to get the best path. If it's optimistic but not consistent, see `reopen_closedset`. Notice that the best path could be very expensive to find: if a good but not guaranteed optimal path is enough, see `weight`
 - `cost`: a function that takes the current state and a neighbour and returns the cost to do that state transition. By default all transitions cost 1. Costs can't be negative
 - `isgoal`: a function that takes a state and the goal and evaluates if the goal is reached (by default ==)
 - `hashfn`: a function that takes a state and returns a compact representation to use as dictionary key (usually one of UInt, Int, String), by default it is the base hash function. This is a very important field for composite states in order to avoid duplications. *WARNING* states with arrays as fields might return a different hash every time! If this is the case, please pass an hashfn that always returns the same value for the same state!
 - `timeout`: timeout in number of seconds after which the algorithm stops returning the best partial path to the state with the lowest heuristic, by default it is unrestricted. Please notice that the algorithm wil run _AT LEAST_ the specified time.
 - `maxcost`: a maximum bound of the accumulated cost of the path, this can result in a :nopath result even if a path to the goal (with a greater cost) exists. By default it is Inf
 - `enable_closedset`: keep track of already visited nodes to avoid visiting them again, you might want to disable this if you know there isn't any loop in the state space graph (by default true)
-- `reopen_closedset`: visit again an already visited node when a cheaper path to it is found (by default false). Enable it to be sure to get the best path when the heuristic is optimistic but not consistent. Avoid it with heuristics that overestimate (e.g. multiplied by a constant): the search could become much slower
+- `reopen_closedset`: visit again an already visited node when a cheaper path to it is found (by default false). Enable it to be sure to get the best path when the heuristic is optimistic but not consistent. Avoid it with heuristics that overestimate or a `weight` greater than 1: the search could become much slower
+- `weight`: multiply the heuristic by this number (by default 1). With a weight greater than 1 the algorithm will usually be much faster, and the cost of the path is at most `weight` times the best one, if the heuristic is optimistic and consistent. If the weight isn't an integer the cost is a floating point number
 """
 function astar(
   neighbours,
@@ -306,9 +309,11 @@ function astar(
   maxcost = Inf,
   enable_closedset = true,
   reopen_closedset = false,
+  weight = 1,
 )
   start_time = time()
-  start_heuristic = heuristic(start, goal)
+  weightedheuristic = _weighted(heuristic, weight)
+  start_heuristic = weightedheuristic(start, goal)
 
   return _astar_with_cost_type(
     typeof(start_heuristic),
@@ -319,7 +324,7 @@ function astar(
     (
       neighbours,
       goal,
-      heuristic,
+      weightedheuristic,
       cost,
       isgoal,
       hashfn,

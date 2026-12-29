@@ -270,17 +270,14 @@ end
 ## Speedup via Weighted A\*
 
 For larger grids, standard A\* may be slow.
-AStarSearch.jl lets you inflate the heuristic to trade optimality for speed:
+With `weight` you can trade optimality for speed:
 
 ```julia
 # usually much faster, solution at most 2× optimal
-result = astar(
-  nextstates,
-  start,
-  GOAL_STATE;
-  heuristic = (s, g) -> 2.0 * Float64(heuristic(s, g)),
-  cost = (_, _) -> 1.0,
-)
+result = astar(nextstates, start, GOAL_STATE; heuristic = heuristic, weight = 2)
+
+# the best solution found in 0.1 seconds
+result = anytime_astar(nextstates, start, GOAL_STATE; heuristic = heuristic, timeout = 0.1)
 ```
 
 You can also deflate the step cost toward `0.0` for pure greedy best-first search,

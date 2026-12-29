@@ -311,9 +311,11 @@ The number of states to explore grows very quickly with the length of the soluti
 # stop after 10 seconds, `result.status` is `:timeout` if the solution wasn't found
 result = astar(neighbours, board, goal; heuristic = linearconflict, timeout = 10)
 
-# give up on the shortest solution: an inflated heuristic finds a longer one much faster
-inflated(board, goal) = 2linearconflict(board, goal)
-result = astar(neighbours, board, goal; heuristic = inflated)
+# give up on the shortest solution: a weighted heuristic finds a longer one much faster
+result = astar(neighbours, board, goal; heuristic = linearconflict, weight = 2)
+
+# the shortest solution found in 1 second: it has at most `result.bound` times the best moves
+result = anytime_astar(neighbours, board, goal; heuristic = linearconflict, timeout = 1)
 
 # still find the shortest solution, more slowly but with very little memory
 result = idastar(neighbours, board, goal; heuristic = linearconflict)
@@ -328,5 +330,7 @@ result = idastar(neighbours, board, goal; heuristic = linearconflict)
 | 56                    | 27 s, 3.7 GB         | 1.0 s, 0.5 GB             | more than 100 s, 0.3 GB | 3.5 s, 0.3 GB               |
 
 With a timeout of 10 seconds and `linearconflict` both functions solved 10 of 10 of these shuffled boards, while with the simpler heuristic `astar` solved 5 and `idastar` 3 or 4, since one board takes about 10 seconds. A better heuristic often pays off more than a different algorithm. `astar` is usually the best choice as long as its states fit in memory. With more time, a bigger table (e.g. `tablesize = 2^20`, about 25 MB) saves a good part of the repeated visits of `idastar`.
+
+[`anytime_astar`](@ref) finds a solution of all these ten boards within 10 milliseconds, on average with 9 to 13% more moves than the shortest one. In a second it is already the shortest one for all of them, even if for some it isn't sure of it yet. `astar` solves 7 of them in a second. To be sure, `anytime_astar` needs about the same time as `astar`.
 
 This example demonstrates how AStarSearch.jl can be used to solve complex puzzles while maintaining good performance through careful state representation and heuristic design.

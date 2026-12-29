@@ -52,11 +52,18 @@ Memory is now the limit on hard 15 puzzles (up to 2.4 GB in 10 s), so the first 
       + These results are with the simple heuristic. With linear conflict (see below) the same board takes 1 s with `astar` and 3.5 s with `idastar`
       + Next: pattern databases (see below) would reduce the repeated visits even more
 
-  - [ ] Suboptimal and anytime search
+  - [x] Weighted and anytime search
     
-      + Weighted A\*: a `weight` parameter instead of multiplying the heuristic by hand, documenting that the cost is at most `weight` times the best one (with an optimistic heuristic)
-      + Anytime A\*: return a first path quickly and improve it until `timeout`, so that a timeout gives a real solution instead of a partial path
-      + Beam search: keep only the best states at each depth, with bounded memory but no guarantees
+      + Weighted A\*: a `weight` parameter instead of multiplying the heuristic by hand
+      + Anytime A\*: `anytime_astar`, based on ARA\*. On ten 1000-move shuffles it finds a solution within 10 ms, 9 to 13% more expensive than the best on average, and it needs about the same time as `astar` to be sure of the best one
+      + Tried without gains: checking the goal when a state is generated instead of when it is expanded
+
+  - [ ] More control on the anytime search
+    
+      + Ideas from AnytimeWeightedAStar.jl: a limit on the expanded states, that is repeatable unlike the `timeout`, and a function called each time a better path is found
+      + On the Tower of Hanoi it expands 2 to 3 times the states of `astar`: try different ways to lower the weight
+
+  - [ ] Beam search: keep only the best states at each depth, with bounded memory but no guarantees
 
   - [ ] Bidirectional search
     
@@ -115,9 +122,9 @@ Each one should come with an example, tests and a documentation page, like the m
 
   - [ ] 24 puzzle: the 5x5 version of the 15 puzzle, a good fit for pattern database heuristics
   - [ ] Rubik's Cube: also suited to pattern databases, with a compact state and a good `hashfn`
-  - [ ] Pancake problem: sort a stack by flipping its top part, with the simple but strong gap heuristic
+  - [x] Pancake problem: sort a stack by flipping its top part, with the simple but strong gap heuristic
   - [ ] Rush Hour: sliding cars on a grid, where good heuristics are less obvious
   - [ ] Sokoban: detecting deadlocks (boxes that can't be moved to a goal anymore) matters as much as the heuristic
-  - [ ] Four-peg Tower of Hanoi: many paths lead to the same state, a hard case for IDA\* and a good one for bidirectional search
-  - [ ] A problem with different costs, such as the travelling salesman or sequence alignment: almost all the examples have moves that cost 1
+  - [x] Four-peg Tower of Hanoi: many paths lead to the same state, a hard case for IDA\* and a good one for bidirectional search
+  - [ ] A problem with different costs, such as the travelling salesman or sequence alignment: for now only the pancakes have a version with moves that don't cost 1
   - [ ] Planning, such as blocks world: states described by facts and actions, to show that the interface isn't only for puzzles

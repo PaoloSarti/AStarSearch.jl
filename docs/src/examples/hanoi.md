@@ -1,0 +1,108 @@
+# Four-Peg Tower of Hanoi Example
+
+A tower of discs has to be moved from the first peg to the last one. Only the disc on top of a peg can be moved, and never on top of a smaller one. With three pegs the best solution is well known. With four it is much shorter, and there is no simple rule to find the best moves.
+
+The complete, runnable code can be found in [`examples/hanoi.jl`](https://github.com/PaoloSarti/AStarSearch.jl/blob/main/examples/hanoi.jl).
+
+## State Representation
+
+The peg of each disc, from 0 to 3, takes 2 bits of an integer. Discs are numbered from 1, the smallest:
+
+```julia
+const Discs = UInt64
+
+peg(state::Discs, disc) = (state >> 2(disc - 1)) % Int & 3
+
+firstpeg(discs) = zero(Discs)
+lastpeg(discs) = one(Discs) << 2discs - one(Discs)
+```
+
+## Moves
+
+A disc can be moved if there isn't a smaller one on its peg, and it can only go to pegs without smaller discs:
+
+```julia
+function hanoimoves(state::Discs, discs)
+  states = Discs[]
+  # pegs that have a smaller disc on top, one bit each
+  covered = 0
+  for disc = 1:discs
+    from = peg(state, disc)
+    if (covered >> from) & 1 == 0
+      for to = 0:3
+        if to != from && (covered >> to) & 1 == 0
+          push!(states, state ⊻ Discs(from ⊻ to) << 2(disc - 1))
+        end
+      end
+      covered |= 1 << from
+    end
+  end
+  return states
+end
+```
+
+## Heuristic
+
+This is a small example of a **pattern database**: a table with the exact number of moves of a simpler problem, computed once before the search. With few discs, a breadth first search from the goal finds the moves needed from every state:
+
+```julia
+function distances(discs)
+  table = fill(typemax(UInt8), 4^discs)
+  table[lastpeg(discs) + 1] = 0
+  queue = [lastpeg(discs)]
+  for state in queue # it grows during the loop
+    for next in hanoimoves(state, discs)
+      if table[next + 1] == typemax(UInt8)
+        table[next + 1] = table[state + 1] + 1
+        push!(queue, next)
+      end
+    end
+  end
+  return table
+end
+```
+
+Then the discs are split in two groups. The moves of a group are at least the ones needed if the other didn't exist, and each move belongs to only one group, so the two numbers can be summed and the result is still optimistic:
+
+```julia
+function hanoiheuristic(discs, small = min(discs - 1, 8))
+  smalltable = distances(small)
+  bigtable = distances(discs - small)
+  mask = lastpeg(small)
+  return (state, goal) ->
+    Int(smalltable[(state & mask) + 1]) + Int(bigtable[(state >> 2small) + 1])
+end
+```
+
+## Solving the Puzzle
+
+Any search function of the package can be used, just by passing it as an argument:
+
+```julia
+function solvehanoi(discs; search = astar, kwargs...)
+  return search(
+    state -> hanoimoves(state, discs),
+    firstpeg(discs),
+    lastpeg(discs);
+    heuristic = hanoiheuristic(discs),
+    kwargs...,
+  )
+end
+
+solvehanoi(8).cost # 33
+solvehanoi(8; search = anytime_astar).cost # 33
+```
+
+## Choosing the Algorithm
+
+Many different sequences of moves lead to the same states, and there are no quick solutions far from the best one. This makes it a bad fit for the alternatives to `astar`:
+
+  - [`anytime_astar`](@ref) expands about twice the states of `astar` to be sure that the path is the best one. With 12 discs it doesn't find any path in a second, while `astar` needs about 4 seconds to find the best one
+  - [`idastar`](@ref) visits the same states over and over: with 10 discs `astar` needs less than 0.1 seconds, `idastar` more than 2
+
+| Discs | Moves | States expanded by `astar` | States expanded by `anytime_astar` |
+|:----- |:----- |:-------------------------- |:---------------------------------- |
+| 8     | 33    | 6,681                      | 11,587                             |
+| 9     | 41    | 13,927                     | 25,484                             |
+| 10    | 49    | 56,851                     | 161,934                            |
+| 11    | 65    | 574,381                    | 1,059,388                          |

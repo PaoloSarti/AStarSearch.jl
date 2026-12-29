@@ -228,7 +228,7 @@ end
 
 """
   idastar(neighbours, start, goal;
-          heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, hashfn=hash, timeout=Inf, maxcost=Inf, tablesize=2^16)
+          heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, hashfn=hash, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false, weight=1, tablesize=2^16)
 
 Execute the IDA* (iterative deepening A*) algorithm to get the best path from the start state to reach a goal condition.
 It finds paths with the same cost as `astar`, but it doesn't keep the visited states: the memory it needs only grows with the length of the path.
@@ -245,9 +245,12 @@ It returns the same structure as `astar`, with these differences:
 - `opensetsize`: how many states were still to be expanded in the last iteration
 
 # Arguments
-The arguments are the same as `astar`, except for `enable_closedset` and `reopen_closedset` that don't exist here, and:
+The arguments are the same as `astar`, except for:
 - `heuristic`: it only has to be optimistic (never more than the real cost) to be sure to get the best path, even if it's not consistent. States with an infinite heuristic are ignored
 - `tablesize`: how many visited states to remember at most, by default 65536 (2^16), a few MB. It is allocated when the search starts. A bigger table avoids more repeated visits, but it is slower to access and it uses more memory; 0 disables it. The cost of the path doesn't depend on it
+- `enable_closedset`: false is the same as `tablesize = 0`
+- `reopen_closedset`: it has no effect, a state is always visited again when a cheaper path to it is found
+- `weight`: prefer integers, because with the others the estimated total costs are almost all different (see above)
 """
 function idastar(
   neighbours,
@@ -259,10 +262,14 @@ function idastar(
   hashfn = hash,
   timeout = Inf,
   maxcost = Inf,
+  enable_closedset = true,
+  reopen_closedset = false,
+  weight = 1,
   tablesize = 2^16,
 )
   start_time = time()
-  start_heuristic = heuristic(start, goal)
+  weightedheuristic = _weighted(heuristic, weight)
+  start_heuristic = weightedheuristic(start, goal)
 
   return _idastar_with_cost_type(
     typeof(start_heuristic),
@@ -270,7 +277,7 @@ function idastar(
     hashfn(start),
     start_heuristic,
     start_time,
-    tablesize,
-    (neighbours, goal, heuristic, cost, isgoal, hashfn, timeout, maxcost),
+    enable_closedset ? tablesize : 0,
+    (neighbours, goal, weightedheuristic, cost, isgoal, hashfn, timeout, maxcost),
   )
 end

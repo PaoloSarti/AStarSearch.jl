@@ -1,6 +1,8 @@
-# Counts how many shuffled 15-puzzles `astar` and `idastar` solve before a timeout.
+# Counts how many shuffled 15-puzzles `astar`, `idastar` and `anytime_astar` solve before a timeout.
+# `anytime_astar` can find a path without being sure that it is the best one: "best" counts only the
+# ones that are.
 # Usage: julia --project=<environment with AStarSearch and BenchmarkTools> \
-#   benchmark/15puzzle_shuffles.jl [timeout in seconds] [puzzles for each number of moves] [astar|idastar] \
+#   benchmark/15puzzle_shuffles.jl [timeout in seconds] [puzzles for each number of moves] [astar|idastar|anytime_astar] \
 #   [linearconflict|swaps]
 #
 # `astar` can use a few GB of memory with a timeout of 10 seconds. The peak memory printed at the
@@ -26,6 +28,7 @@ end
 function solveshuffled(search, heuristic, moves, puzzles, timeout)
   goal = PackedBoard.pack(GOALBOARD)
   solved = 0
+  best = 0
   expanded = 0
   elapsed = 0.0
   for seed = 1:puzzles
@@ -34,10 +37,12 @@ function solveshuffled(search, heuristic, moves, puzzles, timeout)
     elapsed +=
       @elapsed res = search(PackedBoard.neighbours, start, goal; heuristic, timeout)
     solved += res.status == :success
+    best += res.status == :success && (!(res isa AnytimeAStarResult) || res.bound == 1)
     expanded += res.closedsetsize
   end
   println(
-    "$search, $moves moves: solved $solved of $puzzles in $(round(elapsed, digits = 1)) s, ",
+    "$search, $moves moves: solved $solved of $puzzles ($best best) ",
+    "in $(round(elapsed, digits = 1)) s, ",
     "$(round(Int, expanded / elapsed)) states/s",
   )
   return nothing
@@ -46,14 +51,19 @@ end
 timeout = parse(Float64, get(ARGS, 1, "10"))
 puzzles = parse(Int, get(ARGS, 2, "10"))
 searches =
-  length(ARGS) < 3 ? (astar, idastar) :
-  (Dict("astar" => astar, "idastar" => idastar)[ARGS[3]],)
+  filter(s -> length(ARGS) < 3 || string(s) == ARGS[3], [astar, idastar, anytime_astar])
+isempty(searches) && error("unknown algorithm: $(ARGS[3])")
 heuristic =
   Dict("linearconflict" => PackedBoard.linearconflict, "swaps" => PackedBoard.heuristic)[get(
     ARGS,
     4,
     "linearconflict",
   )]
+# compile everything before measuring, a short timeout would end in the meantime
+for search in searches
+  start = shuffled(MersenneTwister(1), 20)
+  search(PackedBoard.neighbours, start, PackedBoard.pack(GOALBOARD); heuristic, timeout)
+end
 for moves in (100, 200, 1000), search in searches
   solveshuffled(search, heuristic, moves, puzzles, timeout)
 end

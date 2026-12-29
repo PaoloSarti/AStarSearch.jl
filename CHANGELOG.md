@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased](https://github.com/PaoloSarti/AStarSearch.jl/compare/v0.9.1...HEAD)
+
+### Added
+
+  - `anytime_astar`, that quickly finds a path and improves it until it is the best one or the `timeout` is over. The `bound` of its result says how far from the best cost it can be
+  - `weight` parameter for `astar` and `idastar`, to find a path faster with a cost at most `weight` times the best one
+  - `idastar` accepts `enable_closedset` and `reopen_closedset`, so that all the search functions can be called with the same arguments
+  - Pancake sorting and four-peg Tower of Hanoi, as examples, tests and benchmarks
+  - Documentation page with the related Julia packages, and a comparison with AnytimeWeightedAStar.jl
+
 ## [0.9.1](https://github.com/PaoloSarti/AStarSearch.jl/compare/v0.9.0...v0.9.1) - 2026-12-29
 
 ### Added

@@ -17,8 +17,11 @@ makedocs(
       "Maze Pathfinding" => "examples/maze.md",
       "15-Puzzle" => "examples/15puzzle.md",
       "Torus Puzzle" => "examples/torus.md",
+      "Pancake Sorting" => "examples/pancake.md",
+      "Four-Peg Tower of Hanoi" => "examples/hanoi.md",
     ],
     "Comparison with Node and Python" => "comparison.md",
+    "Related Packages" => "related.md",
   ],
 )
 
