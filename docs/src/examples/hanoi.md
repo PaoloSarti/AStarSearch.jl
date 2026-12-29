@@ -91,11 +91,12 @@ end
 
 solvehanoi(8).cost # 33
 solvehanoi(8; search = anytime_astar).cost # 33
+solvehanoi(8; search = bidirectional_astar).cost # 33
 ```
 
 ## Choosing the Algorithm
 
-Many different sequences of moves lead to the same states, and there are no quick solutions far from the best one. This makes it a bad fit for the alternatives to `astar`:
+Many different sequences of moves lead to the same states, and there are no quick solutions far from the best one. This makes it a bad fit for two of the alternatives to `astar`:
 
   - [`anytime_astar`](@ref) expands about twice the states of `astar` to be sure that the path is the best one. With 12 discs it doesn't find any path in a second, while `astar` needs about 4 seconds to find the best one
   - [`idastar`](@ref) visits the same states over and over: with 10 discs `astar` needs less than 0.1 seconds, `idastar` more than 2
@@ -106,3 +107,19 @@ Many different sequences of moves lead to the same states, and there are no quic
 | 9     | 41    | 13,927                     | 25,484                             |
 | 10    | 49    | 56,851                     | 161,934                            |
 | 11    | 65    | 574,381                    | 1,059,388                          |
+
+The start and the goal are both known and every move can be undone, so [`bidirectional_astar`](@ref) can search from both sides. It doesn't even need the heuristic, that is the hardest part of this example to write:
+
+```julia
+solvehanoi(12; search = bidirectional_astar, heuristic = defaultheuristic).cost # 81
+```
+
+| Discs | Moves | `astar`, no heuristic | `astar`, pattern databases | `bidirectional_astar`, no heuristic |
+|:----- |:----- |:--------------------- |:-------------------------- |:----------------------------------- |
+| 8     | 33    | 65,532                | 6,681                      | 11,035                              |
+| 9     | 41    | 262,139               | 13,927                     | 32,887                              |
+| 10    | 49    | 1,048,570             | 56,739                     | 79,507                              |
+| 11    | 65    |                       | 575,582                    | 394,363                             |
+| 12    | 81    |                       | 3,442,729                  | 1,418,174                           |
+
+These are the expanded states. With 12 discs the bidirectional search takes less than half of the time of `astar`, even without the pattern databases. Using them in the bidirectional search too saves about 20% of the states with 12 discs, but it isn't better with 10.

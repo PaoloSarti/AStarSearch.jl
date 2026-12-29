@@ -58,11 +58,11 @@ Memory is now the limit on hard 15 puzzles (up to 2.4 GB in 10 s), so the first 
 
   - [ ] Beam search: keep only the best states at each depth, with bounded memory but no guarantees
 
-  - [ ] Bidirectional search
+  - [x] Bidirectional search
     
-      + Start with breadth first from both sides, then a heuristic version such as [NBS](https://arxiv.org/abs/1703.03868)
-      + Needs a known goal state, a function for the predecessors and, for NBS, a consistent heuristic in both directions, so the interface has to be extended
-      + Pays off mostly with weak heuristics: with a strong one `astar` is hard to beat
+      + Result: `bidirectional_astar`, with an optional `predecessors` function. Without a heuristic it expands 6 to 1000 times fewer states than `astar` on the 15 puzzle, the pancakes and the Tower of Hanoi, while with linear conflict it is about 3 times slower on hard 15 puzzles
+      + Choosing the side with fewer generated states is about as good as the one with fewer open states, and it can't ignore one of the sides forever. Choosing the lowest priority is much worse when the heuristic only works for one goal
+      + Next: with an inconsistent heuristic or a `weight` it ends when one of the two searches would end by itself. [NBS](https://arxiv.org/abs/1703.03868) has a better bound for that case
 
   - [ ] Memory bounded A\*: switch to a search that keeps only a few layers once a limit is reached, such as [A\*+BFHS](https://arxiv.org/abs/2103.12701). IDA\* is 2 to 4 times slower than `astar` on hard 15 puzzles, so there is room for something in between
 

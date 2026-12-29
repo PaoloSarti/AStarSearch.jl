@@ -3,7 +3,7 @@
 
 This repository implements a generic A* search and several uninformed search algorithms in Julia. Use these short, concrete rules so you can be productive without prior context.
 
-  - Primary entry points: `src/AStarSearch.jl` (module), `src/a_star.jl` (`astar`), `src/ida_star.jl` (`idastar`), `src/anytime_a_star.jl` (`anytime_astar`), and `src/uninformed_search.jl` (`depthfirst`, `breadthfirst`, `iterative_deepening`). Look at `src/common.jl` for default helpers (`defaultheuristic`, `defaultcost`, `reconstructpath`).
+  - Primary entry points: `src/AStarSearch.jl` (module), `src/a_star.jl` (`astar`), `src/ida_star.jl` (`idastar`), `src/anytime_a_star.jl` (`anytime_astar`), `src/bidirectional_a_star.jl` (`bidirectional_astar`), and `src/uninformed_search.jl` (`depthfirst`, `breadthfirst`, `iterative_deepening`). Look at `src/common.jl` for default helpers (`defaultheuristic`, `defaultcost`, `reconstructpath`).
 
   - Big picture: the package exports a single generic API: astar(neighbours, start, goal; ...). The algorithm is state-agnostic — callers pass in `neighbours` (state -> iterable), optional `heuristic(state, goal)`, `cost(state, neighbour)`, and `hashfn(state)`. Tests show composite-state examples (15-puzzle) where a custom `hash(::State)` is important for correctness and performance.
   - Data flow and types:
@@ -27,6 +27,7 @@ This repository implements a generic A* search and several uninformed search alg
       + Avoid changing exported function signatures; if needed, add new optional keyword args and deprecation warnings.
       + `enable_closedset` defaults to true in all functions. Depth limited searches also store the depth of the closed states, to expand them again when they are reached at a lower depth. `astar` reopens closed states only with `reopen_closedset = true` (needed with inconsistent heuristics, slow with inflated ones).
       + All the search functions accept the same arguments, so that they can be swapped: keep it so when adding one or an argument, and add them to `test/collatz.jl` ("all algorithms ...").
+      + The exception is `bidirectional_astar`, that throws an error with a custom `isgoal` and has a `predecessors` argument.
   - Common pitfalls and how to fix them:
     
       + Mismatched numeric types: `heuristic` and `cost` can return different numeric types, but type stable functions returning the same type avoid restarting the search (tests assume integer costs by default). If changing defaultcost/defaultheuristic, update tests accordingly.
@@ -40,6 +41,7 @@ This repository implements a generic A* search and several uninformed search alg
       + `src/a_star.jl` — core algorithm and `AStarResult` struct.
       + `src/ida_star.jl` — `idastar`, IDA* with a bounded table of visited states. It returns an `AStarResult` and reuses `WidenCost`.
       + `src/anytime_a_star.jl` — `anytime_astar`, based on ARA*: rounds of weighted A* with lower and lower weights. A node that was expanded is never changed, a cheaper path to it creates a new one, so that the cost of each node is always the one of its path.
+      + `src/bidirectional_a_star.jl` — `bidirectional_astar`. The order of the states and when the search can end are explained at the top of the file: they depend on each other, so don't change only one of them.
       + `examples/torus.jl`, `examples/pancake.jl`, `examples/hanoi.jl` — runnable examples, also included by the tests and explained in `docs/src/examples`. Keep the three of them aligned.
   - Editing guidance for PRs produced by AI agents:
     

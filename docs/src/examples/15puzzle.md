@@ -333,4 +333,6 @@ With a timeout of 10 seconds and `linearconflict` both functions solved 10 of 10
 
 [`anytime_astar`](@ref) finds a solution of all these ten boards within 10 milliseconds, on average with 9 to 13% more moves than the shortest one. In a second it is already the shortest one for all of them, even if for some it isn't sure of it yet. `astar` solves 7 of them in a second. To be sure, `anytime_astar` needs about the same time as `astar`.
 
+[`bidirectional_astar`](@ref) also starts from the solved board. It is useful when there isn't a good heuristic: on ten boards shuffled with 50 random moves and no heuristic at all it needs 0.1 seconds in total, while `astar` doesn't solve three of them in 3 seconds each. With `linearconflict` it is instead about 3 times slower than `astar` on the hard boards above.
+
 This example demonstrates how AStarSearch.jl can be used to solve complex puzzles while maintaining good performance through careful state representation and heuristic design.

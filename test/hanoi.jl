@@ -36,12 +36,15 @@ end
     # known numbers of moves for 1, 2, 3... discs
     for (discs, moves) in enumerate((1, 3, 5, 9, 13, 17, 25, 33))
       discs == 1 && continue
-      for search in (astar, anytime_astar)
+      for search in (astar, anytime_astar, bidirectional_astar)
         res = solvehanoi(discs; search)
         @test res.status == :success
         @test res.cost == moves
         @test all(b in hanoimoves(a, discs) for (a, b) in zip(res.path, res.path[2:end]))
       end
+      # the heuristic isn't necessary
+      @test solvehanoi(discs; search = bidirectional_astar, heuristic = defaultheuristic).cost ==
+            moves
       discs <= 6 && @test solvehanoi(discs; search = idastar).cost == moves
     end
     @test 33 <= solvehanoi(8; weight = 2).cost <= 66

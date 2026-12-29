@@ -55,7 +55,7 @@ end
       goal = sortedstack(n)
       fewest = length(breadthfirst(flips, start, goal).path) - 1
       least = astar(flips, start, goal; cost = flipsize).cost
-      for search in (astar, idastar, anytime_astar)
+      for search in (astar, idastar, anytime_astar, bidirectional_astar)
         res = search(flips, start, goal; heuristic = gaps)
         @test res.status == :success
         @test res.cost == fewest == length(res.path) - 1

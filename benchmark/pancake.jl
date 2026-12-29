@@ -30,6 +30,7 @@ for (name, search, weight) in (
     ("astar", astar, 1),
     ("astar, weight 2", astar, 2),
     ("anytime_astar", anytime_astar, 3),
+    ("bidirectional_astar", bidirectional_astar, 1),
   ),
   (best, sizes) in STACKS
 
