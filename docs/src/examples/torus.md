@@ -282,15 +282,16 @@ result = astar(nextstates, start, GOAL_STATE; heuristic = heuristic, weight = 2)
 result = anytime_astar(nextstates, start, GOAL_STATE; heuristic = heuristic, timeout = 0.1)
 ```
 
-You can also deflate the step cost toward `0.0` for pure greedy best-first search,
-which is the fastest but gives no optimality guarantee.
+With `cost = (_, _) -> 0` the search only follows the heuristic (greedy best-first search), but there is
+no guarantee on the length of the solution, and it isn't always faster than a `weight`. These are the
+results of the complete example on a grid scrambled with 20 moves:
 
-| `h_weight` | `cost_weight` | Behaviour                         |
-|:---------- |:------------- |:--------------------------------- |
-| 1.0        | 1.0           | Standard A\* — optimal            |
-| w > 1      | 1.0           | Weighted A\* — at most w× optimal |
-| 1.0        | 0 < c < 1     | Greedy-leaning, no formal bound   |
-| any        | 0.0           | Pure greedy best-first — fastest  |
+| Search            | Moves of the solution | States explored |
+|:----------------- |:--------------------- |:--------------- |
+| `astar`           | 12                    | 2222            |
+| `weight = 2`      | 12                    | 55              |
+| `weight = 5`      | 22                    | 290             |
+| Greedy, no costs  | 32                    | 2678            |
 
 ## Random Puzzle Generation
 

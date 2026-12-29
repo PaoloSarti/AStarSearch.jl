@@ -7,13 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
-### Added
-
-  - `parallel_astar`, that splits the states of `astar` among more threads (HDA\*). With 4 threads on 4 cores it is about 2 times faster on hard 15 puzzles, and more when the functions of the problem are slow. They have to be thread safe
-  - `parallel_idastar`, that splits the search of `idastar` among more threads. With 4 threads on 4 cores it is about 3 times faster on hard 15 puzzles. The functions of the problem have to be thread safe
-  - `PatternDatabase`, to compute a strong heuristic from a simplified version of a problem, with `permutationindex` and `permutationcount` for the puzzles where the pieces change place
-  - 24 puzzle and Rubik's Cube, as examples, tests and benchmarks
-
 ### Changed
 
   - **Breaking**: the default `hashfn` of all the search functions is `identity` instead of `hash`. The keys are the states themselves, like in a `Dict`, so two different states are never confused. Before, states with the same hash counted as the same one: on Julia 1.10, that only hashes a part of the elements of big arrays, `astar` could miss a path on a grid of 100x100 cells. What to check when upgrading:
@@ -24,6 +17,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   - The torus example makes its tables with `PatternDatabase`
   - `bidirectional_astar` is 15-30% faster on Julia 1.13 and up to twice as fast on Julia 1.10
+  - The README is shorter, with a quick start, and the documentation has a guide with separate pages on how to define a problem, choose an algorithm and find a heuristic
+
+### Added
+
+  - `parallel_astar`, that splits the states of `astar` among more threads (HDA\*). With 4 threads on 4 cores it is about 2 times faster on hard 15 puzzles, and more when the functions of the problem are slow. They have to be thread safe
+  - `parallel_idastar`, that splits the search of `idastar` among more threads. With 4 threads on 4 cores it is about 3 times faster on hard 15 puzzles. The functions of the problem have to be thread safe
+  - `PatternDatabase`, to compute a strong heuristic from a simplified version of a problem, with `permutationindex` and `permutationcount` for the puzzles where the pieces change place
+  - 24 puzzle and Rubik's Cube, as examples, tests and benchmarks
 
 ## [0.10.1](https://github.com/PaoloSarti/AStarSearch.jl/compare/v0.10.0...v0.10.1) - 2026-12-29
 

@@ -1,0 +1,115 @@
+# Defining a Problem
+
+A problem is made of a start, a goal and a few functions. Only the first three arguments are mandatory, and all the search functions accept the ones of this page:
+
+```julia
+result = astar(
+  neighbours,                # the states that can be reached from a state
+  start,
+  goal;
+  heuristic = h,             # estimate of the cost to reach the goal (default: 0)
+  cost = c,                  # cost of a move (default: 1)
+  isgoal = (==),             # how to know if a state is the goal
+  hashfn = identity,         # key that identifies a state
+  timeout = Inf,             # limit on the time, in seconds
+  maxcost = Inf,             # limit on the cost of the path
+  enable_closedset = true,   # avoid visiting states again
+  reopen_closedset = false,  # needed with inconsistent heuristics
+  weight = 1,                # more than 1 is faster, but less precise
+)
+```
+
+The [API Reference](api.md) has the complete description of each one, and [Choosing an Algorithm](algorithms.md) the differences between the search functions.
+
+## How A* Works
+
+A* keeps two groups of states: the **open set**, with the ones that it has found but not yet explored, and the **closed set**, with the ones already explored. For each state it knows:
+
+  - `g`: the cost of the best path found from the start to the state
+  - `h`: the heuristic, that estimates the cost from the state to the goal
+  - `f = g + h`: the estimated total cost of a path that goes through the state
+
+At each step it takes the open state with the lowest `f`, and it adds its neighbours to the open set. The search ends when it takes the goal. Without a heuristic it is the same as Dijkstra's algorithm, that explores the states in every direction. With a good one it goes straight towards the goal.
+
+## Neighbours
+
+`neighbours(state)` returns the states that can be reached with a move, as an array or anything else that can be iterated. For example they are the free cells next to the current one in a maze, or the boards after each valid move in a puzzle:
+
+```julia
+# from a number, add 1 or double it
+neighbours(n) = [n + 1, 2n]
+```
+
+The search calls it only for the states that it explores, so there is no need to build the whole graph. Return a new state each time, and never modify one that was already returned.
+
+## Cost
+
+`cost(state, neighbour)` returns the cost of a move, that can't be negative. By default every move costs 1, and the best path is the one with the fewest moves.
+
+It is faster if `cost` and `heuristic` always return the same type of number, for example both integers.
+
+## Heuristic
+
+`heuristic(state, goal)` estimates the cost to go from a state to the goal. It is optional, but usually it is what makes a hard problem solvable. [Heuristics](heuristics.md) explains which properties it needs, and how to make a strong one.
+
+## Goal
+
+By default the search ends in the state that is equal to `goal`. If the goal is a condition, use `isgoal(state, goal)`:
+
+```julia
+# any number over 1000 that is a multiple of 7
+astar(neighbours, 1, nothing; isgoal = (n, _) -> n > 1000 && n % 7 == 0)
+```
+
+## Choosing the State
+
+The search keeps the states that it has already found in a dictionary. `hashfn` takes a state and returns its key: states with equal keys count as the same one. By default it is `identity`, so the keys are the states themselves, and two different states are never confused.
+
+Like the keys of any `Dict`, the states need `==` and `hash` to be consistent. Numbers, strings, tuples, arrays and immutable structs that only contain numbers already work without doing anything.
+
+!!! warning "Structs with arrays"
+    
+    By default Julia compares the structs that contain arrays, and the mutable ones, by identity: two copies of the same state are different. The search would visit them again and again, and it might never end. Define both `==` and `hash` for these states.
+
+```julia
+struct PuzzleState
+  board::Matrix{Int}
+end
+
+Base.:(==)(a::PuzzleState, b::PuzzleState) = a.board == b.board
+Base.hash(state::PuzzleState, h::UInt) = hash(state.board, h)
+```
+
+Always define `hash` with two arguments and end it with a call to another `hash`, like here. If it returns a number that isn't mixed, like a board packed in an integer, the dictionary can become extremely slow.
+
+If the whole state fits in an integer or in a tuple, prefer it to an array: it avoids an allocation for each state. In the [15-Puzzle example](examples/15puzzle.md) this makes the search about 4 times faster.
+
+### Custom Keys
+
+A custom `hashfn` is useful to consider equivalent states as the same one, for example a board and its mirror image.
+
+With `hashfn = hash` the search only keeps the hash of each state. It can be faster with big states, like arrays, and `depthfirst` uses less memory with them, but different states with the same hash are confused, and the result could be wrong. It is extremely unlikely with small states, but some versions of Julia only hash a part of the elements of arrays with 8192 or more: with a grid of 100x100 cells as the state, Julia 1.10 can fail to find a path that exists.
+
+## Result
+
+The search functions return a structure with these fields:
+
+  - `status`:
+    
+      + `:success`: a path to the goal was found
+      + `:timeout`: the time was over before the end of the search
+      + `:nopath`: the search ended without finding a path to the goal
+  - `path`: the states from the start to the goal. If the goal wasn't reached, the variants of A* return the path to the state with the lowest heuristic
+  - `cost`: the cost of `path`. The uninformed searches don't have it, because they ignore the costs
+  - `closedsetsize`: how many states were explored
+  - `opensetsize`: how many states were still open when the search ended
+
+[`anytime_astar`](@ref) also has a `bound`. In [`parallel_astar`](@ref), [`memory_bounded_astar`](@ref) and [`bidirectional_astar`](@ref), when the status is `:timeout` the path can already reach the goal, but it isn't sure that it is the best one.
+
+## Limiting the Search
+
+  - `timeout`: the search ends after this number of seconds. It can take slightly longer
+  - `maxcost`: paths with a higher cost are ignored, so the result can be `:nopath` even if there is one
+  - `enable_closedset = false`: only the states that are still open are remembered. It uses less memory if states are rarely reached twice, but otherwise they are explored many times. Only consider it if the state space has no loops
+
+If the search is too slow or doesn't fit in memory, see [Choosing an Algorithm](algorithms.md).

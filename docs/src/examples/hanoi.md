@@ -104,10 +104,10 @@ Many different sequences of moves lead to the same states, and there are no quic
 
 | Discs | Moves | States expanded by `astar` | States expanded by `anytime_astar` |
 |:----- |:----- |:-------------------------- |:---------------------------------- |
-| 8     | 33    | 6,681                      | 11,587                             |
-| 9     | 41    | 13,927                     | 25,484                             |
-| 10    | 49    | 56,851                     | 161,934                            |
-| 11    | 65    | 574,381                    | 1,059,388                          |
+| 8     | 33    | 6,681                      | 11,594                             |
+| 9     | 41    | 13,927                     | 25,542                             |
+| 10    | 49    | 56,739                     | 161,930                            |
+| 11    | 65    | 575,582                    | 1,061,551                          |
 
 The start and the goal are both known and every move can be undone, so [`bidirectional_astar`](@ref) can search from both sides. It doesn't even need the heuristic, that is the hardest part of this example to write:
 

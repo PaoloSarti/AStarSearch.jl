@@ -233,7 +233,7 @@ goal = pack(GOALSTATE.table)
 result = astar(neighbours, pack(start.table), goal; heuristic = heuristic)
 ```
 
-Both representations expand the same states in the same order, but in our benchmarks (`benchmark/15puzzle.jl`) this one is about 3 times faster.
+Both representations expand the same states in the same order, but in our benchmarks (`benchmark/15puzzle.jl`) this one is about 4 times faster.
 
 ## A Stronger Heuristic
 

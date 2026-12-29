@@ -20,7 +20,7 @@ The same problems solved by AStarSearch.jl and by A* libraries for Node ([a-star
 | Worst-case graph, 1000 nodes   |        20.8 ms |            26.3 ms |         5.1 s |         16.4 s |            544 ms |
 | Worst-case graph, 3000 nodes   |         343 ms |             233 ms |        > 30 s |         > 30 s |             7.0 s |
 
-Measured with the `astar` of version 0.9.0, using Julia 1.13, Node 22 and Python 3.13 on a virtual machine with a 2.1 GHz Intel Xeon. The times change with the machine, and between runs.
+Measured with the `astar` of version 0.9.0, that on these problems is as fast as the current one, using Julia 1.13, Node 22 and Python 3.13 on a virtual machine with a 2.1 GHz Intel Xeon. The times change with the machine, and between runs.
 
 ## The Problems
 
