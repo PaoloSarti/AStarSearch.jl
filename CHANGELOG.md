@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Pancake sorting and four-peg Tower of Hanoi, as examples, tests and benchmarks
   - Documentation page with the related Julia packages, and a comparison with AnytimeWeightedAStar.jl
 
+### Changed
+
+  - Requires at least Julia 1.10. The previous versions were already not supported, even if `Project.toml` allowed them
+
 ## [0.9.1](https://github.com/PaoloSarti/AStarSearch.jl/compare/v0.9.0...v0.9.1) - 2026-12-29
 
 ### Added

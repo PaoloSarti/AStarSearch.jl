@@ -61,6 +61,8 @@ using Pkg
 Pkg.add("AStarSearch")
 ```
 
+It requires at least Julia 1.10.
+
 ## Implementation Details
 
 ### State Space Generation

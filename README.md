@@ -28,6 +28,8 @@ See the [full comparison](https://paolosarti.github.io/AStarSearch.jl/dev/compar
 
 In the Julia Pkg REPL, type: `add AStarSearch`
 
+It requires at least Julia 1.10.
+
 ## Usage
 
 `astar(neighbours, start, goal; heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, hashfn=hash, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false, weight=1)`
