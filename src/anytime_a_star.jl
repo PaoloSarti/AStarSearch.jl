@@ -41,7 +41,7 @@ mutable struct AnytimeAStarSearchState{TState, TCost <: Number, THash}
   # `OPEN`, `POSTPONED` or the round in which each node was expanded
   rounds::Vector{Int32}
   # ordered by g + weight * h, it can also contain outdated entries
-  openheap::Vector{OpenEntry{Float64, TCost}}
+  openheap::OpenHeap{OpenEntry{Float64, TCost}}
   # index of the best node for each state
   indexes::Dict{THash, Int64}
   round::Int64
@@ -219,7 +219,7 @@ function _anytime_astar_with_cost_type(
   search_state = AnytimeAStarSearchState{TState, TCost, typeof(start_hash)}(
     [AnytimeAStarNode{TState, TCost}(start, zero(TCost), start_heuristic, 0)],
     Int32[OPEN],
-    OpenEntry{Float64, TCost}[],
+    OpenHeap{OpenEntry{Float64, TCost}}(),
     Dict(start_hash => 1),
     0,
     0,
@@ -245,8 +245,8 @@ function _anytime_astar_with_cost_type(
 
     search_state.round += 1
     search_state.rounds[candidates] .= OPEN
-    resize!(search_state.openheap, length(candidates))
-    map!(search_state.openheap, candidates) do index
+    resize!(search_state.openheap.entries, length(candidates))
+    map!(search_state.openheap.entries, candidates) do index
       node = nodes[index]
       f = Float64(node.g + roundweight * node.h)
       return OpenEntry{Float64, TCost}(f, node.g, index)

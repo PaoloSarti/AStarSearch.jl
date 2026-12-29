@@ -29,6 +29,7 @@ export AStarNode, AStarResult, AnytimeAStarResult, UninformedSearchResult
 
 include("common.jl")
 include("uninformed_search.jl")
+include("heap.jl")
 include("a_star.jl")
 include("ida_star.jl")
 include("anytime_a_star.jl")

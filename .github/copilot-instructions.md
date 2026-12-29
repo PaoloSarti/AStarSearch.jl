@@ -13,7 +13,7 @@ This repository implements a generic A* search and several uninformed search alg
       + `hashfn` must return a stable compact key (Int/UInt/String). If state contains arrays, the default `hash` may vary — tests use a custom `Base.hash(::State)` that compresses a 15-puzzle board into a UInt64.
   - Important implementation details to preserve when editing code:
     
-      + The open set is a heap of `OpenEntry` (`DataStructures.heappush!/heappop!`), ordered by `f = g + h` and then by higher `g`. When a cheaper path to an open node is found a new entry is pushed, and the outdated one is skipped when popped (its `g` differs from the one of the node).
+      + The open set is a heap of `OpenEntry` (`OpenHeap` in `src/heap.jl`), ordered by `f = g + h` and then by higher `g`. When a cheaper path to an open node is found a new entry is pushed, and the outdated one is skipped when popped (its `g` differs from the one of the node).
       + Nodes are stored inline in the `nodes` vector and refer to their parent by index: don't allocate an object for each node, garbage collection would dominate on large searches.
       + `indexes` maps `hashfn(state)` -> index in `nodes`, for both open and closed nodes (`closed` tells them apart).
       + The algorithm tracks `best_index` and `best_heuristic` to return a best-effort path on timeout or no-path.

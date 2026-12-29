@@ -1,20 +1,13 @@
 # AStarSearch.jl Development Goals
 
-## DataStructures.jl Update
+## DataStructures.jl
 
-  - [ ] Performance evaluation
+  - [x] Remove the dependency
     
-      + Run baseline benchmarks with current version
-      + Run benchmarks with DataStructures 1.19
-      + Focus on heap/priority queue operations in a_star.jl
-      + Document performance changes
-
-  - [ ] Compatibility documentation
-    
-      + Note any API changes needed
-      + Add performance comparison results
-      + Update README if needed
-      + Consider version bump based on changes
+      + The heap of `astar` and `anytime_astar` is in `src/heap.jl`: a plain copy of the one of DataStructures.jl is as fast, while reusing the root left empty by the last removal is about 5-10% faster on the 15 puzzle and 20-30% on Collatz
+      + Tried and slower: comparisons without branches, 4 children for each entry, moving the last entry down to a leaf and then up
+      + Buckets of states with the same cost only work with small integer costs, and aren't much faster than the new heap
+      + The uninformed searches use a `Vector` both as a stack and as a queue, the searches are as fast as with `Stack` and `Deque`
 
 ## Performance comparisons
 

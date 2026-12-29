@@ -1,6 +1,5 @@
 @testset "15 Puzzle" begin
   import Base
-  using DataStructures
 
   struct State
     table::Array{Int8, 2}
