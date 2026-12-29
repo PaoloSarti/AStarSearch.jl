@@ -14,6 +14,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+  - **Breaking**: the default `hashfn` of all the search functions is `identity` instead of `hash`. The keys are the states themselves, like in a `Dict`, so two different states are never confused. Before, states with the same hash counted as the same one: on Julia 1.10, that only hashes a part of the elements of big arrays, `astar` could miss a path on a grid of 100x100 cells. What to check when upgrading:
+    
+      + Structs that contain arrays, and mutable structs, need both `==` and `hash`. If they only define `hash`, equal states are no longer recognized and the search might not end
+      + A custom `hash` should have two arguments and end with a call to another `hash`, like `hash(value, h)`. The one in the 15-puzzle example didn't, and with the new default it would be extremely slow: if you copied it, update it
+      + States that are numbers are as fast as before or slightly faster, small arrays and tuples take 20-40% more time. `hashfn = hash` brings back the previous behaviour
+
   - The torus example makes its tables with `PatternDatabase`
 
 ## [0.10.1](https://github.com/PaoloSarti/AStarSearch.jl/compare/v0.10.0...v0.10.1) - 2026-12-29

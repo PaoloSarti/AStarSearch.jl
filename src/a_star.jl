@@ -288,7 +288,7 @@ _weighted(heuristic, weight) = (state, goal) -> weight * heuristic(state, goal)
 
 """
   astar(neighbours, start, goal;
-        heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, hashfn=hash, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false, weight=1)
+        heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, hashfn=identity, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false, weight=1)
 
 Execute the A* algorithm to get the best path from the start state to reach a goal condition.
 Only the first 3 arguments are mandatory, all the others are optional.
@@ -311,7 +311,7 @@ The other fields are:
 - `heuristic`: a function that given a state and the goal returns an estimate of the cost to reach goal. This estimate should be optimistic (never more than the real cost) and consistent (it never decreases by more than the cost of a transition) if you want to be sure to get the best path. If it's optimistic but not consistent, see `reopen_closedset`. Notice that the best path could be very expensive to find: if a good but not guaranteed optimal path is enough, see `weight`
 - `cost`: a function that takes the current state and a neighbour and returns the cost to do that state transition. By default all transitions cost 1. Costs can't be negative
 - `isgoal`: a function that takes a state and the goal and evaluates if the goal is reached (by default ==)
-- `hashfn`: a function that takes a state and returns a compact representation to use as dictionary key (usually one of UInt, Int, String), by default it is the base hash function. This is a very important field for composite states in order to avoid duplications. *WARNING* states with arrays as fields might return a different hash every time! If this is the case, please pass an hashfn that always returns the same value for the same state!
+- `hashfn`: a function that takes a state and returns the key that identifies it: states with equal keys count as the same one. By default it is `identity`, so the keys are the states themselves, like in a `Dict`. *WARNING* if your states are structs with arrays or other mutable fields, define both `==` and `hash(state, h::UInt)` for them, otherwise equal states are never recognized and the search might not end! With `hashfn=hash` only a number is kept for each state: it can be faster with big states, but different states with the same hash are confused, so the result could be wrong
 - `timeout`: timeout in number of seconds after which the algorithm stops returning the best partial path to the state with the lowest heuristic, by default it is unrestricted. Please notice that the algorithm wil run _AT LEAST_ the specified time.
 - `maxcost`: a maximum bound of the accumulated cost of the path, this can result in a :nopath result even if a path to the goal (with a greater cost) exists. By default it is Inf
 - `enable_closedset`: keep track of already visited nodes to avoid visiting them again, you might want to disable this if you know there isn't any loop in the state space graph (by default true)
@@ -330,7 +330,7 @@ function astar(
   heuristic = defaultheuristic,
   cost = defaultcost,
   isgoal = defaultisgoal,
-  hashfn = hash,
+  hashfn = identity,
   timeout = Inf,
   maxcost = Inf,
   enable_closedset = true,

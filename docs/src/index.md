@@ -130,7 +130,7 @@ result = astar(
   goal_state;      # Target state
   heuristic = h,     # Optional: guide search (default: 0)
   cost = c,          # Optional: transition cost (default: 1)
-  hashfn = hash,     # Optional: state identification
+  hashfn = identity, # Optional: key that identifies a state
   timeout = Inf,     # Optional: time limit
   maxcost = Inf,     # Optional: cost limit
   enable_closedset = true,   # Optional: avoid visiting states again
@@ -150,48 +150,29 @@ result = astar(
 
 #### Hash Function and State Management
 
-The hash function plays a crucial role in A*'s efficiency and correctness:
+The search keeps the states that it has already found in a dictionary. `hashfn` takes a state and returns its key: states with equal keys count as the same one. By default it is `identity`, so the keys are the states themselves, and two different states are never confused.
 
-```julia
-function hashfn(state)
-  # Return a stable, compact representation
-  # Usually one of: UInt, Int, String
-  return hash_value
-end
-```
+Like the keys of any `Dict`, the states need `==` and `hash` to be consistent. Numbers, strings, tuples, arrays and structs that only contain numbers already work without doing anything.
 
-Key considerations for `hashfn`:
-
-  - Used for both open set lookups and closed set checking
-  - Must be fast (called frequently during search)
-  - Must return consistent values for equal states
-  - Should produce compact representations to save memory
-  - Two different states with the same value are considered the same one. With 64 bits it is extremely unlikely, but `hashfn = identity` excludes it: the states themselves are compared, so they need `==` and `hash` to be consistent. It is also a good choice when the state is already a number
-
-!!! warning "Julia Arrays and Hashing"
+!!! warning "Structs with arrays"
     
-    States containing arrays require special attention. In Julia, the default `hash`
-    for structs with array fields may return different values for the same state
-    across multiple calls. Always provide a custom `hashfn` for such states that
-    ensures stable hashing.
-
-Example of a stable hash function for a puzzle state:
+    By default Julia compares the structs that contain arrays, and the mutable ones, by identity: two copies of the same state are different. The search would visit them again and again, and it might never end. Define both `==` and `hash` for these states.
 
 ```julia
 struct PuzzleState
   board::Matrix{Int}
 end
 
-# Custom hash that produces consistent values
-function Base.hash(state::PuzzleState, h::UInt)
-  # Convert board to a single number for stable hashing
-  value = 0
-  for (i, n) in enumerate(state.board)
-    value = value * 16 + n
-  end
-  return hash(value, h)
-end
+Base.:(==)(a::PuzzleState, b::PuzzleState) = a.board == b.board
+Base.hash(state::PuzzleState, h::UInt) = hash(state.board, h)
 ```
+
+  - Always define `hash` with two arguments and end it with a call to another `hash`, like here. If it returns a number that isn't mixed, like a board packed in an integer, the dictionary can become extremely slow
+  - Don't modify a state after returning it from `neighbours`: return a new one instead
+
+With `hashfn = hash` the search only keeps the hash of each state. It can be faster with big states, like arrays, and `depthfirst` uses less memory with them, but different states with the same hash are confused, and the result could be wrong. It is extremely unlikely with small states, but some versions of Julia only hash a part of the elements of arrays with 8192 or more: with a grid of 100x100 cells as the state, Julia 1.10 can fail to find a path that exists.
+
+A custom `hashfn` is also useful to consider equivalent states as the same one, for example a board and its mirror image.
 
 #### Performance vs Optimality Trade-offs
 
@@ -327,8 +308,7 @@ See the [24 puzzle](examples/24puzzle.md) for databases that can be added, and t
  2. **State Representation**
     
       + Choose state types that can be efficiently compared and hashed
-      + For composite states, provide a custom `hashfn`
-      + Array-containing states need stable hash functions
+      + Structs that contain arrays need both `==` and `hash`
       + If the whole state fits in an integer or a tuple, prefer it to an array: it avoids an allocation for each state (see the [15-Puzzle](examples/15puzzle.md) example)
  3. **Memory Management**
     

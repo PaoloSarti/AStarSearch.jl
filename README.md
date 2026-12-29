@@ -43,7 +43,7 @@ It requires at least Julia 1.10.
 
 ## Usage
 
-`astar(neighbours, start, goal; heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, hashfn=hash, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false, weight=1)`
+`astar(neighbours, start, goal; heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, hashfn=identity, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false, weight=1)`
 
 Execute the A* algorithm to get the best path from the start state to reach a goal condition.
 Only the first 3 arguments are mandatory, all the others are optional.
@@ -69,7 +69,7 @@ The other fields are:
   - `heuristic`: a function that given a state and the goal returns an estimate of the cost to reach goal. This estimate should be optimistic (never more than the real cost) and consistent (it never decreases by more than the cost of a transition) if you want to be sure to get the best path. If it's optimistic but not consistent, see `reopen_closedset`. Notice that the best path could be very expensive to find: if a good but not guaranteed optimal path is enough, see `weight`
   - `cost`: a function that takes the current state and a neighbour and returns the cost to do that state transition. By default all transitions cost 1. Costs can't be negative
   - `isgoal`: a function that takes a state and the goal and evaluates if the goal is reached (by default ==)
-  - `hashfn`: a function that takes a state and returns a compact representation to use as dictionary key (usually one of UInt, Int, String), by default it is the base hash function. This is a very important field for composite states in order to avoid duplications. *WARNING* states with arrays as fields might return a different hash every time! If this is the case, please pass an hashfn that always returns the same value for the same state!
+  - `hashfn`: a function that takes a state and returns the key that identifies it: states with equal keys count as the same one. By default it is `identity`, so the keys are the states themselves, like in a `Dict`. *WARNING* if your states are structs with arrays or other mutable fields, define both `==` and `hash(state, h::UInt)` for them, otherwise equal states are never recognized and the search might not end! With `hashfn=hash` only a number is kept for each state: it can be faster with big states, but different states with the same hash are confused, so the result could be wrong
   - `timeout`: timeout in number of seconds after which the algorithm stops returning the best partial path to the state with the lowest heuristic, by default it is unrestricted. Please notice that the algorithm wil run _AT LEAST_ the specified time.
   - `maxcost`: a maximum bound of the accumulated cost of the path, this can result in a :nopath result even if a path to the goal (with a greater cost) exists. By default it is Inf
   - `enable_closedset`: keep track of already visited nodes to avoid visiting them again, you might want to disable this if you know there isn't any loop in the state space graph (by default true)
@@ -78,7 +78,7 @@ The other fields are:
 
 ### IDA\*
 
-`idastar(neighbours, start, goal; heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, hashfn=hash, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false, weight=1, tablesize=2^16)`
+`idastar(neighbours, start, goal; heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, hashfn=identity, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false, weight=1, tablesize=2^16)`
 
 [Iterative deepening A\*](https://en.wikipedia.org/wiki/Iterative_deepening_A*) finds paths with the same cost as `astar`, but it doesn't keep the visited states, so the memory it needs only grows with the length of the path. It is usually slower, because it visits the same states more than once: use it when `astar` runs out of memory. For example, on a hard 15 puzzle that needs 56 moves, with a simple heuristic (a [stronger one](https://paolosarti.github.io/AStarSearch.jl/dev/examples/15puzzle/) makes all of them much faster):
 
@@ -100,7 +100,7 @@ It works well when many states have the same estimated total cost, like in puzzl
 
 ### Memory-bounded A\*
 
-`memory_bounded_astar(neighbours, start, goal; heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, hashfn=hash, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false, weight=1, maxstates=10^6, tablesize=maxstates)`
+`memory_bounded_astar(neighbours, start, goal; heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, hashfn=identity, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false, weight=1, maxstates=10^6, tablesize=maxstates)`
 
 It is a hybrid of the two: it runs `astar` until it has stored `maxstates` states, then it continues from the open ones with a depth first search like the one of `idastar`, that doesn't store any more. The paths have the same cost as the ones of `astar`. Its time and memory on a hard 15 puzzle are in the table above.
 
@@ -116,7 +116,7 @@ Avoid it on grids, mazes and other problems where many paths lead to the same st
 
 ### Anytime A\*
 
-`anytime_astar(neighbours, start, goal; heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, hashfn=hash, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false, weight=3)`
+`anytime_astar(neighbours, start, goal; heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, hashfn=identity, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false, weight=3)`
 
 When its time is over `astar` only returns a partial path. `anytime_astar` starts from a high `weight` to quickly find a path to the goal, then it improves it with lower and lower weights, until it is the best one or the `timeout` is over. For example, on ten 15 puzzles shuffled with 1000 random moves:
 
@@ -135,7 +135,7 @@ The arguments and the result are the same as `astar`, with these differences:
 
 ### Bidirectional A\*
 
-`bidirectional_astar(neighbours, start, goal; heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, hashfn=hash, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false, weight=1, predecessors=neighbours)`
+`bidirectional_astar(neighbours, start, goal; heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, hashfn=identity, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false, weight=1, predecessors=neighbours)`
 
 It searches from the start and from the goal at the same time, until the two searches meet and no better path can exist. The paths have the same cost as the ones of `astar`. It is much faster when the heuristic is weak or missing, while with a strong one `astar` can be better. For example, with a timeout of 3 and 10 seconds for each puzzle:
 

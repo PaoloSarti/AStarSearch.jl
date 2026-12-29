@@ -272,7 +272,7 @@ end
 
 """
   anytime_astar(neighbours, start, goal;
-                heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, hashfn=hash, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false, weight=3)
+                heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, hashfn=identity, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false, weight=3)
 
 Execute an anytime A* algorithm: it quickly finds a path from the start state to reach a goal condition, then it keeps improving it until it is the best one or the `timeout` is over.
 Use it instead of `astar` when the time is limited and a path that isn't the best is still useful: `astar` only finds a path to the goal when its search is complete.
@@ -303,7 +303,7 @@ function anytime_astar(
   heuristic = defaultheuristic,
   cost = defaultcost,
   isgoal = defaultisgoal,
-  hashfn = hash,
+  hashfn = identity,
   timeout = Inf,
   maxcost = Inf,
   enable_closedset = true,

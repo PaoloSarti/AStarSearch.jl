@@ -87,15 +87,6 @@ Memory is now the limit on hard 15 puzzles (up to 2.4 GB in 10 s), so the first 
       + Success: on boards not used for training, less total time than linear conflict, or boards that it can't solve before the timeout
       + Keep it as an example with its own project, so that the package doesn't depend on a machine learning library
 
-## Correctness
-
-  - [ ] Safer default for `hashfn`
-    
-      + With the default `hashfn = hash`, two different states with the same hash count as the same one. With 64 bits it is extremely unlikely, but it could give a wrong result
-      + Consider `hashfn = identity` as the default: the states themselves are the keys, so different ones are never confused, like in a `Dict`. It already works, but it has to be requested
-      + First measure the time and the memory it costs, for all the algorithms, both with small states (packed 15 puzzle, Collatz) and with big ones (matrices): the whole states are kept and compared, instead of 8 bytes
-      + Check the states that define only one of `==` and `hash`, and the ones that contain arrays: the default would change how they are compared
-
 ## Parallel and distributed search
 
 `astar` uses a single thread. An overview of the possible approaches is in [A Survey of Parallel A\*](https://arxiv.org/abs/1708.05296).

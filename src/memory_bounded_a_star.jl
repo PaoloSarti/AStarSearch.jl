@@ -321,7 +321,7 @@ end
 
 """
   memory_bounded_astar(neighbours, start, goal;
-                       heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, hashfn=hash, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false, weight=1, maxstates=10^6, tablesize=maxstates)
+                       heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, hashfn=identity, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false, weight=1, maxstates=10^6, tablesize=maxstates)
 
 Execute the A* algorithm until it stores `maxstates` states, then go on without storing new ones, with a depth first search like the one of IDA* from each open state.
 It finds paths with the same cost as `astar`. The memory it needs depends on `maxstates` and on the length of the path, not on how hard the problem is.
@@ -351,7 +351,7 @@ function memory_bounded_astar(
   heuristic = defaultheuristic,
   cost = defaultcost,
   isgoal = defaultisgoal,
-  hashfn = hash,
+  hashfn = identity,
   timeout = Inf,
   maxcost = Inf,
   enable_closedset = true,

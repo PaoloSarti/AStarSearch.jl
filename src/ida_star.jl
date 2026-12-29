@@ -35,12 +35,13 @@ mutable struct IDAStarSearchState{TState, TCost <: Number, THash}
   best_heuristic::TCost
 end
 
-# Same as `in`, but without stopping at the first match: paths are short and matches are rare,
+# Whether the state is in the path. The keys are compared with `isequal`, like in a `Dict`, and
+# without stopping at the first match: paths are short and matches are rare,
 # so it is faster to compare many hashes at once
 function _inpath(pathhashes, statehash)
   found = false
   @inbounds @simd for i in eachindex(pathhashes)
-    found |= pathhashes[i] == statehash
+    found |= isequal(pathhashes[i], statehash)
   end
   return found
 end
@@ -56,7 +57,7 @@ function _isvisited!(
   slot = mod1(hash(statehash), length(visited)) % Int
   entry = visited[slot]
   if entry.iteration == search_state.iteration &&
-     entry.statehash == statehash &&
+     isequal(entry.statehash, statehash) &&
      entry.g <= g
     return true
   end
@@ -228,7 +229,7 @@ end
 
 """
   idastar(neighbours, start, goal;
-          heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, hashfn=hash, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false, weight=1, tablesize=2^16)
+          heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, hashfn=identity, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false, weight=1, tablesize=2^16)
 
 Execute the IDA* (iterative deepening A*) algorithm to get the best path from the start state to reach a goal condition.
 It finds paths with the same cost as `astar`, but it doesn't keep the visited states: the memory it needs only grows with the length of the path.
@@ -263,7 +264,7 @@ function idastar(
   heuristic = defaultheuristic,
   cost = defaultcost,
   isgoal = defaultisgoal,
-  hashfn = hash,
+  hashfn = identity,
   timeout = Inf,
   maxcost = Inf,
   enable_closedset = true,
