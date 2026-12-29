@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+  - `parallel_astar`, that splits the states of `astar` among more threads (HDA\*). With 4 threads on 4 cores it is about 2 times faster on hard 15 puzzles, and more when the functions of the problem are slow. They have to be thread safe
   - `parallel_idastar`, that splits the search of `idastar` among more threads. With 4 threads on 4 cores it is about 3 times faster on hard 15 puzzles. The functions of the problem have to be thread safe
   - `PatternDatabase`, to compute a strong heuristic from a simplified version of a problem, with `permutationindex` and `permutationcount` for the puzzles where the pieces change place
   - 24 puzzle and Rubik's Cube, as examples, tests and benchmarks

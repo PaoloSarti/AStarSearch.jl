@@ -102,11 +102,14 @@ Memory is now the limit on hard 15 puzzles (up to 2.4 GB in 10 s), so the first 
       + Independent searches in parallel, for many starts or for different weights, taking the first or the best result: little code, useful on its own
       + `astar` with a single open set shared by all the threads: easy, but the lock is expected to cancel the gain when expanding a state is cheap
 
-  - [ ] Hash distributed A\* ([HDA\*](https://arxiv.org/abs/1201.3204)) with threads
+  - [x] Hash distributed A\* ([HDA\*](https://arxiv.org/abs/1201.3204)) with threads
     
-      + `hashfn` assigns each state to a thread, that has its own open and closed sets, so there is no shared dictionary. States are sent to their owner in batches
-      + Main risks: cost of the messages, states expanded in excess, detecting the end of the search
-      + The most promising one, because the same design also works on more machines
+      + Result: `parallel_astar`. With 4 threads on 4 cores it is about 2 times faster than `astar` on hard 15 puzzles, and 2.8 times if the heuristic takes 5 microseconds. No gain under a few tens of milliseconds
+      + 4 independent `astar` at the same time are already 1.2 times slower than one alone, because they share the memory: the limit on that machine is a bit more than 3 times
+      + The states in excess, 10 to 40% on the 15 puzzle, are nearly all of the threads that go ahead while the others are still working on lower costs
+      + Putting aside the received states until their cost is needed is essential when the heuristic is slow: without it a search was 2 times slower than `astar` instead of 2 times faster
+      + Tried without gains with 4 threads: sending the states one by one, or in groups of more than 32. Loading in advance the part of the dictionary needed by the next states makes a single thread 20% faster, but it needs the internals of `Dict`
+      + Next: `anytime_astar` with threads, and choosing the thread from a part of the state instead of its hash, to send fewer messages
 
   - [x] Parallel IDA\*
     

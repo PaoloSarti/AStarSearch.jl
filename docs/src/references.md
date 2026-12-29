@@ -13,12 +13,25 @@ The original algorithm visits again a closed state when it finds a cheaper path 
 
 ## Weighted A\*
 
-Used by the `weight` of [`astar`](@ref), [`idastar`](@ref), [`parallel_idastar`](@ref) and [`bidirectional_astar`](@ref).
+Used by the `weight` of [`astar`](@ref), [`parallel_astar`](@ref), [`idastar`](@ref), [`parallel_idastar`](@ref) and [`bidirectional_astar`](@ref).
 
   - Pohl, I. (1970). [Heuristic search viewed as path finding in a graph](https://doi.org/10.1016/0004-3702%2870%2990007-X). Artificial Intelligence 1(3-4), 193-204
   - Likhachev, M., Gordon, G. and Thrun, S. (2003). [ARA\*: Anytime A\* with Provable Bounds on Sub-Optimality](https://proceedings.neurips.cc/paper/2003/hash/ee8fe9093fbbb687bef15a38facc44d2-Abstract.html). Advances in Neural Information Processing Systems 16, 767-774
 
 Pohl orders the states by `(1 - w) * g + w * h`. `g + weight * h` gives the same order, with `weight = w / (1 - w)`. That paper has no limit on the cost of the path: that it is at most `weight` times the best one, even if each state is expanded only once, is in the ARA\* paper.
+
+## Parallel A\*
+
+Used by [`parallel_astar`](@ref).
+
+  - Kishimoto, A., Fukunaga, A. and Botea, A. (2013). [Evaluation of a simple, scalable, parallel best-first search strategy](https://doi.org/10.1016/j.artint.2012.10.007). Artificial Intelligence 195, 222-248
+  - Burns, E., Lemons, S., Ruml, W. and Zhou, R. (2010). [Best-First Heuristic Search for Multicore Machines](https://doi.org/10.1613/jair.3094). Journal of Artificial Intelligence Research 39, 689-743
+
+It is the HDA\* of Kishimoto et al.: the hash of a state chooses the thread that owns it, the states are sent in groups without waiting for an answer, and a closed state is expanded again when a cheaper path to it arrives. Burns et al. compare it with other ways to use more threads on one machine. There are some differences:
+
+  - The paper sends messages between processes, also on more machines. Here the threads exchange the groups of states in memory, so knowing that no message is still travelling, to end the search, only needs a shared count of the active threads
+  - A thread that receives states generated from others with a higher estimated total cost than its own puts them aside until it gets there. The paper adds them all to the open set immediately, that makes the threads that are behind even slower when the heuristic takes time
+  - With a `weight` greater than 1 a closed state is expanded again only if it's needed for the path to cost at most `weight` times the best one
 
 ## IDA\*
 
