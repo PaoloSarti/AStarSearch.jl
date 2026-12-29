@@ -129,6 +129,13 @@
       )
       @test res.status == :success
       @test res.path == [12, 6, 3, 10, 5, 16, 8, 4, 2, 1]
+      @test res.cost == 9
+    end
+  end
+
+  @testset "all algorithms reject unknown arguments" begin
+    for algo in allalgorithms
+      @test_throws MethodError algo(neighbours, 12, 1; heuristics = heuristic)
     end
   end
 end

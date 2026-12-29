@@ -132,7 +132,13 @@
 
   @testset "$search" for search in (depthfirst, breadthfirst, iterative_deepening)
     res = @inferred search(grid_neighbours, start, goal)
-    @test res isa UninformedSearchResult{State}
+    @test res isa UninformedSearchResult{State, Int64}
     @test res.status == :success
+
+    # the cost of a path without moves is always an integer
+    Result =
+      Union{UninformedSearchResult{State, Int64}, UninformedSearchResult{State, Float64}}
+    res = @inferred Result search(grid_neighbours, start, goal; cost = floatcost)
+    @test res isa UninformedSearchResult{State, Float64}
   end
 end

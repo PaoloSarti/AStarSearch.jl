@@ -51,6 +51,41 @@ Base.hash(::SameHash, h::UInt) = hash(1, h)
     end
   end
 
+  @testset "uninformed searches return the cost of their path" begin
+    # the direct move to 4 is the most expensive path
+    weights = Dict((1, 4) => 10, (1, 2) => 1, (2, 3) => 1, (3, 4) => 1)
+    graph = Dict(1 => [2, 4], 2 => [3], 3 => [4], 4 => Int[])
+    neighbours(n) = graph[n]
+    cost(a, b) = weights[a, b]
+    @test astar(neighbours, 1, 4; cost).cost == 3
+    @test breadthfirst(neighbours, 1, 4; cost).cost == 10
+    @test iterative_deepening(neighbours, 1, 4; cost).cost == 10
+    @test depthfirst(neighbours, 1, 4; cost).cost == 3
+    for algorithm in [depthfirst, breadthfirst, iterative_deepening]
+      # by default it is the number of steps
+      res = algorithm(neighbours, 1, 4)
+      @test res.cost == length(res.path) - 1
+      # `maxcost` has no effect
+      @test algorithm(neighbours, 1, 4; cost, maxcost = 0).status == :success
+      # the path only has the start
+      @test algorithm(neighbours, 1, 1; cost).cost == 0
+      @test algorithm(neighbours, 1, 5; cost).cost == 0
+      @test algorithm(neighbours, 1, 4; cost, timeout = 0).cost == 0
+    end
+
+    # a partial path has a cost too
+    function slow_neighbours(n)
+      sleep(0.02)
+      return [n + 1]
+    end
+    for algorithm in [depthfirst, breadthfirst]
+      res = algorithm(slow_neighbours, 0, -1; cost = (a, b) -> 2, timeout = 0.2)
+      @test res.status == :timeout
+      @test length(res.path) > 1
+      @test res.cost == 2 * (length(res.path) - 1)
+    end
+  end
+
   @testset "iterative deepening ends when the goal is unreachable" begin
     # the timeout only avoids blocking the tests in case of regressions
     timeout = 30.0
