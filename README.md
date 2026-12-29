@@ -101,7 +101,7 @@ It works well when many states have the same estimated total cost, like in puzzl
 
 ### Parallel IDA\*
 
-`parallel_idastar(neighbours, start, goal; heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, hashfn=hash, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false, weight=1, tablesize=2^16, ntasks=Threads.nthreads())`
+`parallel_idastar(neighbours, start, goal; heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, hashfn=identity, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false, weight=1, tablesize=2^16, ntasks=Threads.nthreads())`
 
 It is `idastar` with more threads: start Julia with `julia --threads=auto`. On ten hard 15 puzzles it takes 4.3 s with 4 threads on 4 cores, while `idastar` takes 14.5 s.
 

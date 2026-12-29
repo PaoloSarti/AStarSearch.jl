@@ -219,7 +219,7 @@ result = parallel_idastar(neighbours, start, goal; heuristic = h)
   - **Good fit**: the same problems as `idastar`, if they take at least some milliseconds. With 4 threads on 4 cores it is about 3 times faster on hard 15 puzzles. See the [15-Puzzle example](examples/15puzzle.md)
   - **Bad fit**: problems where many paths lead to the same states, even if the ones remembered by `idastar` are enough to avoid most of the repeated visits. Each thread only remembers the states that it visited itself: on a 60x60 grid without obstacles 4 threads expand almost 4 times the states of one, and take longer
 
-The functions of the problem are called by more threads at the same time, so they have to be thread safe. They are if they only read their arguments and constant data, like most of them. They aren't if they change something that they share:
+The functions of the problem are called by more threads at the same time, so they have to be thread safe, and so do `==` and `hash` if your states define them. They are if they only read their arguments and constant data, like most of them. They aren't if they change something that they share:
 
 ```julia
 const known = Dict{State, Int}()
