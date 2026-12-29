@@ -2,12 +2,12 @@
 
 ## DataStructures.jl Update
 
-  - [ ] Performance evaluation
+  - [x] Performance evaluation
     
-      + Run baseline benchmarks with current version
-      + Run benchmarks with DataStructures 1.19
-      + Focus on heap/priority queue operations in a_star.jl
-      + Document performance changes
+      + The heap of `astar` and `anytime_astar` is now in `src/heap.jl`: a plain copy of the one of DataStructures.jl is as fast, while reusing the root left empty by the last removal is about 5-10% faster on the 15 puzzle and 20-30% on Collatz
+      + Tried and slower: comparisons without branches, 4 children for each entry, moving the last entry down to a leaf and then up
+      + Buckets of states with the same cost only work with small integer costs, and aren't much faster than the new heap
+      + `Stack` and `Deque`, in the uninformed searches, still come from DataStructures.jl
 
   - [ ] Compatibility documentation
     

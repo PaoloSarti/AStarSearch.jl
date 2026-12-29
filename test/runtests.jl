@@ -22,6 +22,7 @@ julia_files(dir) = filter(endswith(".jl"), readdir(joinpath(ROOT, dir); join = t
 
   Aqua.test_all(AStarSearch)
 
+  include("heap.jl")
   include("reachnumber.jl")
   include("maze.jl")
   include("15puzzle.jl")

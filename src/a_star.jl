@@ -1,5 +1,4 @@
 import Base
-using DataStructures
 
 """
     AStarNode{TState, TCost}
@@ -83,7 +82,7 @@ mutable struct AStarSearchState{TState, TCost <: Number, THash}
   # whether each node was already expanded
   closed::BitVector
   # can also contain outdated entries, see `OpenEntry`
-  openheap::Vector{OpenEntry{TCost, TCost}}
+  openheap::OpenHeap{OpenEntry{TCost, TCost}}
   # index of the best node for each state, either open or closed.
   # The closed ones are only kept if the closed set is enabled
   indexes::Dict{THash, Int64}
@@ -102,7 +101,10 @@ mutable struct AStarSearchState{TState, TCost <: Number, THash}
     return new{TState, TCost, THash}(
       [start_node],
       falses(1),
-      [OpenEntry(start_node.f, start_node.g, 1)],
+      heappush!(
+        OpenHeap{OpenEntry{TCost, TCost}}(),
+        OpenEntry(start_node.f, start_node.g, 1),
+      ),
       Dict(start_hash => 1),
       1,
       0,

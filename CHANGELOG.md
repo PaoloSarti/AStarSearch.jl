@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
   - Requires at least Julia 1.10. The previous versions were already not supported, even if `Project.toml` allowed them
+  - `astar` and `anytime_astar` use their own heap for the open set, made for the way they add and remove states: about 5-10% faster on the 15 puzzle and 20-30% on Collatz. When more paths have the same cost, a different one can be returned
 
 ## [0.9.1](https://github.com/PaoloSarti/AStarSearch.jl/compare/v0.9.0...v0.9.1) - 2026-12-29
 
