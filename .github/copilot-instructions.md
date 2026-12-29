@@ -3,7 +3,7 @@
 
 This repository is a collection of state space search algorithms in Julia, with A* and its variants at the centre. The README and the docs home page both have a table of which algorithm to use when: keep them aligned. Use these short, concrete rules so you can be productive without prior context.
 
-  - Primary entry points: `src/AStarSearch.jl` (module), `src/a_star.jl` (`astar`), `src/ida_star.jl` (`idastar`), `src/anytime_a_star.jl` (`anytime_astar`), `src/bidirectional_a_star.jl` (`bidirectional_astar`), and `src/uninformed_search.jl` (`depthfirst`, `breadthfirst`, `iterative_deepening`). Look at `src/common.jl` for default helpers (`defaultheuristic`, `defaultcost`, `reconstructpath`).
+  - Primary entry points: `src/AStarSearch.jl` (module), `src/a_star.jl` (`astar`), `src/ida_star.jl` (`idastar`), `src/memory_bounded_a_star.jl` (`memory_bounded_astar`), `src/anytime_a_star.jl` (`anytime_astar`), `src/bidirectional_a_star.jl` (`bidirectional_astar`), and `src/uninformed_search.jl` (`depthfirst`, `breadthfirst`, `iterative_deepening`). Look at `src/common.jl` for default helpers (`defaultheuristic`, `defaultcost`, `reconstructpath`).
 
   - Big picture: the package exports a single generic API: astar(neighbours, start, goal; ...). The algorithm is state-agnostic — callers pass in `neighbours` (state -> iterable), optional `heuristic(state, goal)`, `cost(state, neighbour)`, and `hashfn(state)`. Tests show composite-state examples (15-puzzle) where a custom `hash(::State)` is important for correctness and performance.
   - Data flow and types:

@@ -44,13 +44,22 @@
     end
   end
 
-  allalgorithms =
-    [astar, idastar, anytime_astar, depthfirst, breadthfirst, iterative_deepening]
+  allalgorithms = [
+    astar,
+    idastar,
+    memory_bounded_astar,
+    anytime_astar,
+    depthfirst,
+    breadthfirst,
+    iterative_deepening,
+  ]
 
   # the numbers that have `n` as a neighbour. The moves can't be undone
   predecessors(n) = n % 3 == 1 && n > 1 ? [2n, n ÷ 3] : [2n]
   bidirectional(args...; kwargs...) = bidirectional_astar(args...; predecessors, kwargs...)
-  push!(allalgorithms, bidirectional)
+  # the limit is reached immediately
+  bounded(args...; kwargs...) = memory_bounded_astar(args...; maxstates = 2, kwargs...)
+  push!(allalgorithms, bidirectional, bounded)
 
   @testset "all algorithms timeout" begin
     start = 12
@@ -75,14 +84,21 @@
   @testset "all algorithms disable closedset" begin
     start = 12
 
-    for algo in [astar, bidirectional, depthfirst, breadthfirst, iterative_deepening]
+    for algo in [
+      astar,
+      memory_bounded_astar,
+      bidirectional,
+      depthfirst,
+      breadthfirst,
+      iterative_deepening,
+    ]
       res = algo(neighbours, start, 1, enable_closedset = false)
       @test res.status == :success
       @test res.closedsetsize == 0
     end
 
     # these ones count the expanded states even without a closed set
-    for algo in [idastar, anytime_astar]
+    for algo in [idastar, bounded, anytime_astar]
       res = algo(neighbours, start, 1, enable_closedset = false)
       @test res.status == :success
       @test res.path == [12, 6, 3, 10, 5, 16, 8, 4, 2, 1]

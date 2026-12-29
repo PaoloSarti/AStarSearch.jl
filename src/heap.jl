@@ -14,7 +14,9 @@ end
 
 OpenHeap{TEntry}() where {TEntry} = OpenHeap{TEntry}(TEntry[], false)
 
-Base.isempty(heap::OpenHeap) = length(heap.entries) == heap.removedroot
+Base.isempty(heap::OpenHeap) = length(heap) == 0
+
+Base.length(heap::OpenHeap) = length(heap.entries) - heap.removedroot
 
 # Put `entry` at index `i` or above it, moving down the entries that come after it
 @inline function _moveup!(entries::Vector, i, entry)

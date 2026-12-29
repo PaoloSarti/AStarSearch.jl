@@ -64,7 +64,12 @@ Memory is now the limit on hard 15 puzzles (up to 2.4 GB in 10 s), so the first 
       + Choosing the side with fewer generated states is about as good as the one with fewer open states, and it can't ignore one of the sides forever. Choosing the lowest priority is much worse when the heuristic only works for one goal
       + Next: with an inconsistent heuristic or a `weight` it ends when one of the two searches would end by itself. [NBS](https://arxiv.org/abs/1703.03868) has a better bound for that case
 
-  - [ ] Memory bounded A\*: switch to a search that keeps only a few layers once a limit is reached, such as [A\*+BFHS](https://arxiv.org/abs/2103.12701). IDA\* is 2 to 4 times slower than `astar` on hard 15 puzzles, so there is room for something in between
+  - [x] Memory bounded A\*
+    
+      + Result: `memory_bounded_astar`, based on [A\*+IDA\*](https://doi.org/10.24963/ijcai.2019/168). On the hardest of ten 1000-move shuffles, with the simple heuristic, it takes 17 s and 0.5 GB, against 23 s and 3.5 GB of `astar` and 71 s and 0.3 GB of `idastar`
+      + [A\*+BFHS](https://arxiv.org/abs/2103.12701), that switches to a search that keeps only a few layers, wasn't chosen because it needs moves that cost 1, and with moves that can't be undone it can't recognize all the repeated states
+      + Still weak when many paths lead to the same state, such as grids and the Tower of Hanoi, if the limit is much lower than the states needed by `astar`
+      + Next: `idastar` could also raise its limit further when an iteration is too short. With costs that are all different this makes `memory_bounded_astar` up to 10 times faster
 
   - [ ] Better heuristics
     

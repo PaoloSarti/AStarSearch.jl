@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
   - `bidirectional_astar`, that searches from the start and from the goal at the same time and finds paths with the same cost as `astar`. Without a good heuristic it expands far fewer states: on 15 puzzles shuffled with 50 random moves and no heuristic it is more than 100 times faster. It needs a goal state instead of a condition and, if the moves can't be undone, a `predecessors` function
+  - `memory_bounded_astar`, that runs `astar` until it has stored `maxstates` states and then continues without storing more. It finds paths with the same cost as `astar`, and it is much faster than `idastar`
   - Documentation page with the papers behind each algorithm, also cited in the docstrings
 
 ### Changed
