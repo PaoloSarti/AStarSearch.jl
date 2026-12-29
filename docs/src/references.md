@@ -29,6 +29,18 @@ Used by [`idastar`](@ref).
 
 The limits on the estimated total cost are the ones of Korf. The table of visited states is a simpler version of the transposition table of Reinefeld and Marsland: it only avoids repeated visits in the same iteration, while theirs also keeps better estimates for the next ones, and a new state always takes the place of the old one.
 
+## Memory-bounded A\*
+
+Used by [`memory_bounded_astar`](@ref).
+
+  - Bu, Z. and Korf, R. E. (2019). [A\*+IDA\*: A Simple Hybrid Search Algorithm](https://doi.org/10.24963/ijcai.2019/168). Proceedings of the 28th International Joint Conference on Artificial Intelligence, 1206-1212
+
+The two phases and the order in which the open states are visited are the ones of A\*+IDA\*. There are three differences in the second phase:
+
+  - The states stored by A\* and the ones in a table of a fixed size are used to avoid repeated visits, while the paper only checks them in the first phase
+  - The paper raises the limit to the lowest estimated total cost over it. When that adds too few states, because the costs are almost all different, here the limit goes further, and the search ends when no better path can exist
+  - The paper only has puzzles where every move costs 1 and can be undone, while here the costs and the moves can be of any kind
+
 ## Anytime A\*
 
 Used by [`anytime_astar`](@ref).

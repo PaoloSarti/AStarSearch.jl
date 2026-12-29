@@ -1,21 +1,22 @@
 # AStarSearch.jl
 
-A collection of [state space search](https://en.wikipedia.org/wiki/State_space_search) algorithms in Julia, with [A\*](https://en.wikipedia.org/wiki/A*_search_algorithm) and its variants at the centre: weighted, anytime, iterative deepening and bidirectional. The goal of the project is to bring state-of-the-art search research to Julia, behind one simple interface.
+A collection of [state space search](https://en.wikipedia.org/wiki/State_space_search) algorithms in Julia, with [A\*](https://en.wikipedia.org/wiki/A*_search_algorithm) and its variants at the centre: weighted, anytime, iterative deepening, memory-bounded and bidirectional. The goal of the project is to bring state-of-the-art search research to Julia, behind one simple interface.
 
 You describe the problem with a function that returns the neighbours of a state, and optionally a heuristic and a cost. The states can be of any type and are generated during the search, so the state space can be far too large to fit in memory.
 
 ## Which Algorithm to Use
 
-| Your problem                                                                   | Algorithm                                                     | Path found                                                           |
-|:-------------------------------------------------------------------------------|:--------------------------------------------------------------|:---------------------------------------------------------------------|
-| You have a heuristic, or costs that aren't all the same: start from here       | [`astar`](@ref)                                               | The best one                                                         |
-| A good path is enough                                                          | [`astar`](@ref) with a `weight` greater than 1                | At most `weight` times the best cost                                 |
-| The time is limited, and any path is better than none                          | [`anytime_astar`](@ref)                                       | The best one found in time, and how far from the best cost it can be |
-| `astar` runs out of memory, and many paths have the same cost, like in puzzles | [`idastar`](@ref)                                             | The best one, but it's usually slower                                |
-| The goal is a known state, and the heuristic is weak or missing                | [`bidirectional_astar`](@ref)                                 | The best one                                                         |
-| All the moves cost the same, and there is no heuristic                         | [`breadthfirst`](@ref)                                        | One with the fewest steps                                            |
-| The same, but `breadthfirst` runs out of memory                                | [`iterative_deepening`](@ref) with `enable_closedset = false` | One with the fewest steps, but it's slower                           |
-| Any path is fine, no matter how long                                           | [`depthfirst`](@ref)                                          | The first one found                                                  |
+| Your problem                                                             | Algorithm                                                     | Path found                                                           |
+|:-------------------------------------------------------------------------|:--------------------------------------------------------------|:---------------------------------------------------------------------|
+| You have a heuristic, or costs that aren't all the same: start from here | [`astar`](@ref)                                               | The best one                                                         |
+| A good path is enough                                                    | [`astar`](@ref) with a `weight` greater than 1                | At most `weight` times the best cost                                 |
+| The time is limited, and any path is better than none                    | [`anytime_astar`](@ref)                                       | The best one found in time, and how far from the best cost it can be |
+| `astar` runs out of memory                                               | [`memory_bounded_astar`](@ref)                                | The best one, storing at most `maxstates` states                     |
+| The same, but there is memory only for the current path                  | [`idastar`](@ref)                                             | The best one, but it's usually slower                                |
+| The goal is a known state, and the heuristic is weak or missing          | [`bidirectional_astar`](@ref)                                 | The best one                                                         |
+| All the moves cost the same, and there is no heuristic                   | [`breadthfirst`](@ref)                                        | One with the fewest steps                                            |
+| The same, but `breadthfirst` runs out of memory                          | [`iterative_deepening`](@ref) with `enable_closedset = false` | One with the fewest steps, but it's slower                           |
+| Any path is fine, no matter how long                                     | [`depthfirst`](@ref)                                          | The first one found                                                  |
 
 All of them take the same arguments, so you can start with `astar` and swap it for another one without rewriting the problem. See [Changing the Algorithm](@ref) for the few differences, and [Implementation Details](@ref) for when each variant is a good or a bad fit. The papers behind each algorithm are in the [References](references.md).
 
@@ -214,7 +215,7 @@ A* guarantees optimal paths when using admissible and consistent heuristics, but
       + `enable_closedset=true` (default): Prevents revisiting states
       + `enable_closedset=false`: Only remembers the states that are still open, so it uses less memory if states are rarely reached twice, but it may explore them multiple times
       + Consider disabling closed set for tree-like state spaces with no cycles
-      + If the search doesn't fit in memory, use [`idastar`](@ref)
+      + If the search doesn't fit in memory, use [`memory_bounded_astar`](@ref) or [`idastar`](@ref)
 
 #### When to Use IDA*
 
@@ -224,6 +225,20 @@ A* guarantees optimal paths when using admissible and consistent heuristics, but
   - **Bad fit**: large grids and mazes, where many paths lead to the same states, and problems where the costs are almost all different, because every limit adds just a few states. On a 100x100 maze with random costs `astar` needs 2 ms, while `idastar` doesn't finish in 3 seconds
 
 It remembers a limited number of visited states (`tablesize`) to reduce the repeated work.
+
+#### When to Use Memory-Bounded A*
+
+[`memory_bounded_astar`](@ref) is in between: it runs `astar` until it has stored `maxstates` states, then it continues from the open ones without storing any more, like `idastar`:
+
+```julia
+# 1 to 2 GB if a state is a single number
+result = memory_bounded_astar(neighbours, start, goal; heuristic = h, maxstates = 10^7)
+```
+
+  - **Good fit**: puzzles with a strong heuristic, that are too hard to keep all the states in memory. The costs can also be all different. See the [15-Puzzle example](examples/15puzzle.md)
+  - **Bad fit**: large grids, mazes and other problems where many paths lead to the same states, if the limit is reached long before the end of the search. On a 200x200 grid with random costs `astar` needs 0.1 seconds, while with room for half of the states it doesn't finish in 6 seconds
+
+Set `maxstates` as high as the memory allows: if the limit isn't reached, it is the same as `astar`. On puzzles where generating a state is very fast a low limit can be even faster than `astar`, because storing a state takes longer than visiting it again.
 
 #### When to Use Anytime A*
 
@@ -269,7 +284,7 @@ The first path found isn't always the best one, so the search goes on until no b
 All the search functions can be called with the same arguments, so it is easy to try them on the same problem. The ones that don't make sense for an algorithm are ignored, such as `heuristic` in `breadthfirst`. The only exception is `bidirectional_astar`, that doesn't accept a custom `isgoal` and needs the `predecessors` if the moves can't be undone:
 
 ```julia
-for search in (astar, idastar, anytime_astar, bidirectional_astar, breadthfirst)
+for search in (astar, idastar, memory_bounded_astar, anytime_astar, bidirectional_astar, breadthfirst)
   result = search(neighbours, start, goal; heuristic = h, timeout = 10)
   println(search, ": ", result.status, ", ", length(result.path))
 end

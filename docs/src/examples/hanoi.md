@@ -96,10 +96,11 @@ solvehanoi(8; search = bidirectional_astar).cost # 33
 
 ## Choosing the Algorithm
 
-Many different sequences of moves lead to the same states, and there are no quick solutions far from the best one. This makes it a bad fit for two of the alternatives to `astar`:
+Many different sequences of moves lead to the same states, and there are no quick solutions far from the best one. This makes it a bad fit for some of the alternatives to `astar`:
 
   - [`anytime_astar`](@ref) expands about twice the states of `astar` to be sure that the path is the best one. With 12 discs it doesn't find any path in a second, while `astar` needs about 4 seconds to find the best one
   - [`idastar`](@ref) visits the same states over and over: with 10 discs `astar` needs less than 0.1 seconds, `idastar` more than 2
+  - [`memory_bounded_astar`](@ref) has the same problem after it has stored `maxstates` states: with 12 discs and a limit of 100,000 it doesn't find the path in 6 seconds. It is the same as `astar` if the limit isn't reached
 
 | Discs | Moves | States expanded by `astar` | States expanded by `anytime_astar` |
 |:----- |:----- |:-------------------------- |:---------------------------------- |

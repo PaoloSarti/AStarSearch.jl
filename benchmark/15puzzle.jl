@@ -137,10 +137,14 @@ for (name, representation, makestate) in
   )
 end
 
+# a low limit, otherwise these boards would never reach it
+bounded(args...; kwargs...) = memory_bounded_astar(args...; maxstates = 10^4, kwargs...)
+
 for (name, search, heuristic) in (
     ("packed, idastar", idastar, PackedBoard.heuristic),
     ("packed, linear conflict", astar, PackedBoard.linearconflict),
     ("packed, linear conflict, idastar", idastar, PackedBoard.linearconflict),
+    ("packed, linear conflict, memory_bounded_astar", bounded, PackedBoard.linearconflict),
     ("packed, linear conflict, anytime_astar", anytime_astar, PackedBoard.linearconflict),
     (
       "packed, linear conflict, bidirectional_astar",

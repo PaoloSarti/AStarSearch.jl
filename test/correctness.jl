@@ -193,8 +193,15 @@ Base.hash(::SameHash, h::UInt) = hash(1, h)
   @testset "states with the same hash" begin
     # `hashfn = identity` uses the states themselves as keys, so different ones are never confused
     next(s) = [SameHash(s.value + 1), SameHash(s.value + 2)]
-    algorithms =
-      [astar, idastar, anytime_astar, depthfirst, breadthfirst, iterative_deepening]
+    algorithms = [
+      astar,
+      idastar,
+      memory_bounded_astar,
+      anytime_astar,
+      depthfirst,
+      breadthfirst,
+      iterative_deepening,
+    ]
     for algorithm in algorithms
       res = algorithm(
         next,

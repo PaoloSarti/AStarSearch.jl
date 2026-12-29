@@ -141,6 +141,7 @@ function _astar!(
   maxcost,
   enable_closedset,
   reopen_closedset,
+  memorylimit = nothing,
 ) where {TState, TCost <: Number, THash}
   nodes = astar_state.nodes
   closed = astar_state.closed
@@ -148,6 +149,24 @@ function _astar!(
   indexes = astar_state.indexes
 
   while !isempty(openheap)
+    # only `memory_bounded_astar` has a limit, and a way to continue after it
+    if !isnothing(memorylimit) && _isfull(memorylimit, astar_state)
+      return _continue!(
+        memorylimit,
+        astar_state,
+        neighbours,
+        goal,
+        heuristic,
+        cost,
+        isgoal,
+        hashfn,
+        timeout,
+        maxcost,
+        enable_closedset,
+        reopen_closedset,
+      )
+    end
+
     entry = heappop!(openheap)
     index = entry.index
     node = nodes[index]

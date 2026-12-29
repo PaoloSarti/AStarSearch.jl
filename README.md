@@ -5,22 +5,23 @@
 [![Aqua QA](https://raw.githubusercontent.com/JuliaTesting/Aqua.jl/master/badge.svg)](https://github.com/JuliaTesting/Aqua.jl)
 [![Documentation](https://img.shields.io/badge/docs-stable-blue.svg)](https://paolosarti.github.io/AStarSearch.jl)
 
-A collection of [state space search](https://en.wikipedia.org/wiki/State_space_search) algorithms in Julia, with [A\*](https://en.wikipedia.org/wiki/A*_search_algorithm) and its variants at the centre: weighted, anytime, iterative deepening and bidirectional. The goal of the project is to bring state-of-the-art search research to Julia, behind one simple interface.
+A collection of [state space search](https://en.wikipedia.org/wiki/State_space_search) algorithms in Julia, with [A\*](https://en.wikipedia.org/wiki/A*_search_algorithm) and its variants at the centre: weighted, anytime, iterative deepening, memory-bounded and bidirectional. The goal of the project is to bring state-of-the-art search research to Julia, behind one simple interface.
 
 You describe the problem with a function that returns the neighbours of a state, and optionally a heuristic and a cost. The states can be of any type and are generated during the search, so the state space can be far too large to fit in memory.
 
 ### Which Algorithm to Use
 
-| Your problem                                                                   | Algorithm                                             | Path found                                                           |
-|:-------------------------------------------------------------------------------|:------------------------------------------------------|:---------------------------------------------------------------------|
-| You have a heuristic, or costs that aren't all the same: start from here       | `astar`                                               | The best one                                                         |
-| A good path is enough                                                          | `astar` with a `weight` greater than 1                | At most `weight` times the best cost                                 |
-| The time is limited, and any path is better than none                          | `anytime_astar`                                       | The best one found in time, and how far from the best cost it can be |
-| `astar` runs out of memory, and many paths have the same cost, like in puzzles | `idastar`                                             | The best one, but it's usually slower                                |
-| The goal is a known state, and the heuristic is weak or missing                | `bidirectional_astar`                                 | The best one                                                         |
-| All the moves cost the same, and there is no heuristic                         | `breadthfirst`                                        | One with the fewest steps                                            |
-| The same, but `breadthfirst` runs out of memory                                | `iterative_deepening` with `enable_closedset = false` | One with the fewest steps, but it's slower                           |
-| Any path is fine, no matter how long                                           | `depthfirst`                                          | The first one found                                                  |
+| Your problem                                                             | Algorithm                                             | Path found                                                           |
+|:-------------------------------------------------------------------------|:------------------------------------------------------|:---------------------------------------------------------------------|
+| You have a heuristic, or costs that aren't all the same: start from here | `astar`                                               | The best one                                                         |
+| A good path is enough                                                    | `astar` with a `weight` greater than 1                | At most `weight` times the best cost                                 |
+| The time is limited, and any path is better than none                    | `anytime_astar`                                       | The best one found in time, and how far from the best cost it can be |
+| `astar` runs out of memory                                               | `memory_bounded_astar`                                | The best one, storing at most `maxstates` states                     |
+| The same, but there is memory only for the current path                  | `idastar`                                             | The best one, but it's usually slower                                |
+| The goal is a known state, and the heuristic is weak or missing          | `bidirectional_astar`                                 | The best one                                                         |
+| All the moves cost the same, and there is no heuristic                   | `breadthfirst`                                        | One with the fewest steps                                            |
+| The same, but `breadthfirst` runs out of memory                          | `iterative_deepening` with `enable_closedset = false` | One with the fewest steps, but it's slower                           |
+| Any path is fine, no matter how long                                     | `depthfirst`                                          | The first one found                                                  |
 
 All of them take the same arguments, so you can start with `astar` and swap it for another one without rewriting the problem. There are only a few differences, explained in [Usage](#usage). The documentation has [more advice on when each variant is a good fit](https://paolosarti.github.io/AStarSearch.jl/dev/#Implementation-Details), and the [to-do list](TODO.md) has the algorithms that could come next.
 
@@ -79,12 +80,13 @@ The other fields are:
 
 `idastar(neighbours, start, goal; heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, hashfn=hash, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false, weight=1, tablesize=2^16)`
 
-[Iterative deepening A\*](https://en.wikipedia.org/wiki/Iterative_deepening_A*) finds paths with the same cost as `astar`, but it doesn't keep the visited states, so the memory it needs only grows with the length of the path. It is usually slower, because it visits the same states more than once: use it when `astar` runs out of memory. For example, on a hard 15 puzzle that needs 56 moves, with a simple heuristic (a [stronger one](https://paolosarti.github.io/AStarSearch.jl/dev/examples/15puzzle/) makes both much faster):
+[Iterative deepening A\*](https://en.wikipedia.org/wiki/Iterative_deepening_A*) finds paths with the same cost as `astar`, but it doesn't keep the visited states, so the memory it needs only grows with the length of the path. It is usually slower, because it visits the same states more than once: use it when `astar` runs out of memory. For example, on a hard 15 puzzle that needs 56 moves, with a simple heuristic (a [stronger one](https://paolosarti.github.io/AStarSearch.jl/dev/examples/15puzzle/) makes all of them much faster):
 
-|           | Time | Peak memory of the process |
-|:--------- |:---- |:-------------------------- |
-| `astar`   | 20 s | 4 GB                       |
-| `idastar` | 81 s | 0.3 GB                     |
+|                        | Time | Peak memory of the process |
+|:---------------------- |:---- |:-------------------------- |
+| `astar`                | 23 s | 3.5 GB                     |
+| `memory_bounded_astar` | 17 s | 0.5 GB                     |
+| `idastar`              | 71 s | 0.3 GB                     |
 
 The arguments and the result are the same as `astar`, with these differences:
 
@@ -95,6 +97,22 @@ The arguments and the result are the same as `astar`, with these differences:
   - `closedsetsize` in the result counts the same state each time it is expanded
 
 It works well when many states have the same estimated total cost, like in puzzles where every move costs 1. Avoid it on large grids and mazes, where many paths lead to the same states, and when the costs are almost all different: it can be thousands of times slower than `astar`.
+
+### Memory-bounded A\*
+
+`memory_bounded_astar(neighbours, start, goal; heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, hashfn=hash, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false, weight=1, maxstates=10^6, tablesize=maxstates)`
+
+It is a hybrid of the two: it runs `astar` until it has stored `maxstates` states, then it continues from the open ones with a depth first search like the one of `idastar`, that doesn't store any more. The paths have the same cost as the ones of `astar`. Its time and memory on a hard 15 puzzle are in the table above.
+
+The arguments and the result are the same as `astar`, with these differences:
+
+  - `maxstates`: how many states to store at most. A million needs 100 to 200 MB if a state is a single number, and more if it's bigger
+  - `tablesize`: how many of the states visited after the limit to remember at most, to avoid visiting them again. 0 disables it
+  - `enable_closedset`: false also disables that table
+  - `status` in the result is `:timeout` also when a path to the goal was found, but there wasn't enough time to be sure that it is the best one
+  - `closedsetsize` in the result counts the same state each time it is expanded, after reaching the limit
+
+Avoid it on grids, mazes and other problems where many paths lead to the same states, unless `maxstates` is close to the number of states that `astar` needs.
 
 ### Anytime A\*
 
@@ -234,6 +252,7 @@ These are the papers behind each algorithm. The [documentation](https://paolosar
 | A\*                  | [Hart et al. (1968)](https://doi.org/10.1109/TSSC.1968.300136)                                                                                                                                                                |
 | Weighted A\*         | [Pohl (1970)](https://doi.org/10.1016/0004-3702%2870%2990007-X), [Likhachev et al. (2003)](https://proceedings.neurips.cc/paper/2003/hash/ee8fe9093fbbb687bef15a38facc44d2-Abstract.html)                                     |
 | IDA\*                | [Korf (1985)](https://doi.org/10.1016/0004-3702%2885%2990084-0), [Reinefeld and Marsland (1994)](https://doi.org/10.1109/34.297950)                                                                                           |
+| Memory-bounded A\*   | [Bu and Korf (2019)](https://doi.org/10.24963/ijcai.2019/168)                                                                                                                                                                 |
 | Anytime A\*          | [Likhachev et al. (2003)](https://proceedings.neurips.cc/paper/2003/hash/ee8fe9093fbbb687bef15a38facc44d2-Abstract.html), [Hansen and Zhou (2007)](https://doi.org/10.1613/jair.2096)                                         |
 | Bidirectional A\*    | Sadhukhan (2013), [Sewell and Jacobson (2021)](https://doi.org/10.1016/j.artint.2020.103405), [Ikeda et al. (1994)](https://doi.org/10.1109/VNIS.1994.396824), [Kwa (1989)](https://doi.org/10.1016/0004-3702%2889%2990069-6) |
 | Breadth first search | Moore (1959)                                                                                                                                                                                                                  |

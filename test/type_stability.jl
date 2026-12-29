@@ -68,6 +68,36 @@
     @test res.cost == 12.0
   end
 
+  @testset "memory_bounded_astar" begin
+    for maxstates in (5, 10^6)
+      res = @inferred memory_bounded_astar(
+        grid_neighbours,
+        start,
+        goal;
+        heuristic = manhattan,
+        maxstates,
+      )
+      @test res isa AStarResult{State, Int64}
+      @test res.cost == 8
+
+      res = @inferred memory_bounded_astar(
+        grid_neighbours,
+        start,
+        goal;
+        heuristic = euclidean,
+        cost = floatcost,
+        hashfn = string,
+        timeout = 60,
+        maxcost = 100,
+        reopen_closedset = true,
+        weight = 1.5,
+        maxstates,
+      )
+      @test res isa AStarResult{State, Float64}
+      @test 12 <= res.cost <= 18
+    end
+  end
+
   @testset "anytime_astar" begin
     # the bound doesn't change the type of the cost, even if it's a floating point number
     res = @inferred anytime_astar(grid_neighbours, start, goal; heuristic = manhattan)

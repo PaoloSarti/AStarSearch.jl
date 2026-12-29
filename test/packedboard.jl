@@ -93,7 +93,9 @@ include(joinpath(ROOT, "benchmark", "packedboard.jl"))
         12 5 8 15
       ],
     ]
-    for (moves, table) in boards, search in (astar, idastar, anytime_astar)
+    bounded(args...; kwargs...) =
+      memory_bounded_astar(args...; maxstates = 10_000, kwargs...)
+    for (moves, table) in boards, search in (astar, idastar, bounded, anytime_astar)
       start = PackedBoard.pack(table)
       heuristic = PackedBoard.linearconflict
       res = search(PackedBoard.neighbours, start, goal; heuristic)
