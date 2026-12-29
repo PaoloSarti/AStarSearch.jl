@@ -5,7 +5,7 @@
 [![Aqua QA](https://raw.githubusercontent.com/JuliaTesting/Aqua.jl/master/badge.svg)](https://github.com/JuliaTesting/Aqua.jl)
 [![Documentation](https://img.shields.io/badge/docs-stable-blue.svg)](https://paolosarti.github.io/AStarSearch.jl)
 
-A collection of [state space search](https://en.wikipedia.org/wiki/State_space_search) algorithms in Julia, with [A\*](https://en.wikipedia.org/wiki/A*_search_algorithm) and its variants at the centre: weighted, anytime, iterative deepening, memory-bounded and bidirectional. The goal of the project is to bring state-of-the-art search research to Julia, behind one simple interface.
+A collection of [state space search](https://en.wikipedia.org/wiki/State_space_search) algorithms in Julia, with [A\*](https://en.wikipedia.org/wiki/A*_search_algorithm) and its variants at the centre: weighted, anytime, iterative deepening, parallel, memory-bounded and bidirectional. The goal of the project is to bring state-of-the-art search research to Julia, behind one simple interface.
 
 You describe the problem with a function that returns the neighbours of a state, and optionally a heuristic and a cost. The states can be of any type and are generated during the search, so the state space can be far too large to fit in memory.
 
@@ -18,6 +18,7 @@ You describe the problem with a function that returns the neighbours of a state,
 | The time is limited, and any path is better than none                    | `anytime_astar`                                       | The best one found in time, and how far from the best cost it can be |
 | `astar` runs out of memory                                               | `memory_bounded_astar`                                | The best one, storing at most `maxstates` states                     |
 | The same, but there is memory only for the current path                  | `idastar`                                             | The best one, but it's usually slower                                |
+| The same, with more threads                                              | `parallel_idastar`                                    | The best one                                                         |
 | The goal is a known state, and the heuristic is weak or missing          | `bidirectional_astar`                                 | The best one                                                         |
 | All the moves cost the same, and there is no heuristic                   | `breadthfirst`                                        | One with the fewest steps                                            |
 | The same, but `breadthfirst` runs out of memory                          | `iterative_deepening` with `enable_closedset = false` | One with the fewest steps, but it's slower                           |
@@ -97,6 +98,21 @@ The arguments and the result are the same as `astar`, with these differences:
   - `closedsetsize` in the result counts the same state each time it is expanded
 
 It works well when many states have the same estimated total cost, like in puzzles where every move costs 1. Avoid it on large grids and mazes, where many paths lead to the same states, and when the costs are almost all different: it can be thousands of times slower than `astar`.
+
+### Parallel IDA\*
+
+`parallel_idastar(neighbours, start, goal; heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, hashfn=hash, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false, weight=1, tablesize=2^16, ntasks=Threads.nthreads())`
+
+It is `idastar` with more threads: start Julia with `julia --threads=auto`. On ten hard 15 puzzles it takes 4.3 s with 4 threads on 4 cores, while `idastar` takes 14.5 s.
+
+The arguments and the result are the same as `idastar`, with these differences:
+
+  - `neighbours`, `heuristic`, `cost`, `isgoal` and `hashfn` are called by more threads at the same time, so they can't change anything that they share, for example a dictionary with their previous results or an array that they return each time with a different content
+  - `ntasks`: in how many tasks to split the search, by default one for each thread
+  - `tablesize`: each task has its own table of this size
+  - `path` in the result can change each time, if more than one has the best cost
+
+Avoid it when many paths lead to the same states, because each thread only remembers the ones that it visited itself, and on searches that take less than a few milliseconds.
 
 ### Memory-bounded A\*
 
@@ -258,6 +274,7 @@ These are the papers behind each algorithm. The [documentation](https://paolosar
 | A\*                  | [Hart et al. (1968)](https://doi.org/10.1109/TSSC.1968.300136)                                                                                                                                                                |
 | Weighted A\*         | [Pohl (1970)](https://doi.org/10.1016/0004-3702%2870%2990007-X), [Likhachev et al. (2003)](https://proceedings.neurips.cc/paper/2003/hash/ee8fe9093fbbb687bef15a38facc44d2-Abstract.html)                                     |
 | IDA\*                | [Korf (1985)](https://doi.org/10.1016/0004-3702%2885%2990084-0), [Reinefeld and Marsland (1994)](https://doi.org/10.1109/34.297950)                                                                                           |
+| Parallel IDA\*       | [Rao et al. (1987)](https://cdn.aaai.org/AAAI/1987/AAAI87-032.pdf)                                                                                                                                                            |
 | Memory-bounded A\*   | [Bu and Korf (2019)](https://doi.org/10.24963/ijcai.2019/168)                                                                                                                                                                 |
 | Anytime A\*          | [Likhachev et al. (2003)](https://proceedings.neurips.cc/paper/2003/hash/ee8fe9093fbbb687bef15a38facc44d2-Abstract.html), [Hansen and Zhou (2007)](https://doi.org/10.1613/jair.2096)                                         |
 | Bidirectional A\*    | Sadhukhan (2013), [Sewell and Jacobson (2021)](https://doi.org/10.1016/j.artint.2020.103405), [Ikeda et al. (1994)](https://doi.org/10.1109/VNIS.1994.396824), [Kwa (1989)](https://doi.org/10.1016/0004-3702%2889%2990069-6) |

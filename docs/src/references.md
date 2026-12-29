@@ -13,7 +13,7 @@ The original algorithm visits again a closed state when it finds a cheaper path 
 
 ## Weighted A\*
 
-Used by the `weight` of [`astar`](@ref), [`idastar`](@ref) and [`bidirectional_astar`](@ref).
+Used by the `weight` of [`astar`](@ref), [`idastar`](@ref), [`parallel_idastar`](@ref) and [`bidirectional_astar`](@ref).
 
   - Pohl, I. (1970). [Heuristic search viewed as path finding in a graph](https://doi.org/10.1016/0004-3702%2870%2990007-X). Artificial Intelligence 1(3-4), 193-204
   - Likhachev, M., Gordon, G. and Thrun, S. (2003). [ARA\*: Anytime A\* with Provable Bounds on Sub-Optimality](https://proceedings.neurips.cc/paper/2003/hash/ee8fe9093fbbb687bef15a38facc44d2-Abstract.html). Advances in Neural Information Processing Systems 16, 767-774
@@ -28,6 +28,15 @@ Used by [`idastar`](@ref).
   - Reinefeld, A. and Marsland, T. A. (1994). [Enhanced Iterative-Deepening Search](https://doi.org/10.1109/34.297950). IEEE Transactions on Pattern Analysis and Machine Intelligence 16(7), 701-710
 
 The limits on the estimated total cost are the ones of Korf. The table of visited states is a simpler version of the transposition table of Reinefeld and Marsland: it only avoids repeated visits in the same iteration, while theirs also keeps better estimates for the next ones, and a new state always takes the place of the old one.
+
+## Parallel IDA\*
+
+Used by [`parallel_idastar`](@ref).
+
+  - Rao, V. N., Kumar, V. and Ramesh, K. (1987). [A Parallel Implementation of Iterative-Deepening-A\*](https://cdn.aaai.org/AAAI/1987/AAAI87-032.pdf). Proceedings of the 6th National Conference on Artificial Intelligence, 178-182
+  - Rao, V. N. and Kumar, V. (1987). [Parallel depth first search. Part I. Implementation](https://doi.org/10.1007/BF01389000). International Journal of Parallel Programming 16(6), 479-499
+
+As in the first paper, each thread has its own stack, the idle ones receive the states closest to the start from the others, and every iteration ends before the limit is raised. There are two differences. In the paper an idle processor looks for work in the stacks of the others, while here the busy threads notice that some are idle and give them one state at a time, so that a stack is only used by its own thread. Each thread also has the same table of visited states as `idastar`.
 
 ## Memory-bounded A\*
 

@@ -47,6 +47,7 @@
   allalgorithms = [
     astar,
     idastar,
+    parallel_idastar,
     memory_bounded_astar,
     anytime_astar,
     depthfirst,
@@ -98,7 +99,7 @@
     end
 
     # these ones count the expanded states even without a closed set
-    for algo in [idastar, bounded, anytime_astar]
+    for algo in [idastar, parallel_idastar, bounded, anytime_astar]
       res = algo(neighbours, start, 1, enable_closedset = false)
       @test res.status == :success
       @test res.path == [12, 6, 3, 10, 5, 16, 8, 4, 2, 1]
