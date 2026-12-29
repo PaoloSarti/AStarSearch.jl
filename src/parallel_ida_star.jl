@@ -247,7 +247,7 @@ end
 
 """
   parallel_idastar(neighbours, start, goal;
-                   heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, hashfn=hash, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false, weight=1, tablesize=2^16, ntasks=Threads.nthreads())
+                   heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, hashfn=identity, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false, weight=1, tablesize=2^16, ntasks=Threads.nthreads())
 
 Execute the same algorithm as [`idastar`](@ref) with more threads, that split each iteration of the search.
 It finds paths with the same cost if the heuristic is optimistic, but when there is more than one it can return a different one each time.
@@ -258,7 +258,7 @@ It returns the same structure as `idastar`: `closedsetsize` and `opensetsize` ar
 
 # Arguments
 The arguments are the same as `idastar`, except for:
-- `neighbours`, `heuristic`, `cost`, `isgoal` and `hashfn`: they are called by more threads at the same time, so they have to be thread safe. Functions that only read their arguments and constant data always are. The ones that change something outside of them aren't, for example if they save their results in a dictionary, or if they return the same array each time with a different content. States can't be changed after they are returned
+- `neighbours`, `heuristic`, `cost`, `isgoal` and `hashfn`: they are called by more threads at the same time, so they have to be thread safe, and so do `==` and `hash` if the states define them. Functions that only read their arguments and constant data always are. The ones that change something outside of them aren't, for example if they save their results in a dictionary, or if they return the same array each time with a different content. States can't be changed after they are returned
 - `tablesize`: each task has its own table of this size
 - `ntasks`: in how many tasks to split the search, by default one for each thread
 
@@ -274,7 +274,7 @@ function parallel_idastar(
   heuristic = defaultheuristic,
   cost = defaultcost,
   isgoal = defaultisgoal,
-  hashfn = hash,
+  hashfn = identity,
   timeout = Inf,
   maxcost = Inf,
   enable_closedset = true,
