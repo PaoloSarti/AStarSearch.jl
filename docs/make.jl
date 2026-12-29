@@ -20,6 +20,7 @@ makedocs(
       "Pancake Sorting" => "examples/pancake.md",
       "Four-Peg Tower of Hanoi" => "examples/hanoi.md",
     ],
+    "References" => "references.md",
     "Comparison with Node and Python" => "comparison.md",
     "Related Packages" => "related.md",
   ],

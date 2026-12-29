@@ -251,6 +251,10 @@ The arguments are the same as `astar`, except for:
 - `enable_closedset`: false is the same as `tablesize = 0`
 - `reopen_closedset`: it has no effect, a state is always visited again when a cheaper path to it is found
 - `weight`: prefer integers, because with the others the estimated total costs are almost all different (see above)
+
+# References
+- Korf, R. E. (1985). [Depth-first iterative-deepening: An optimal admissible tree search](https://doi.org/10.1016/0004-3702%2885%2990084-0). Artificial Intelligence 27(1), 97-109
+- Reinefeld, A. and Marsland, T. A. (1994). [Enhanced Iterative-Deepening Search](https://doi.org/10.1109/34.297950). IEEE Transactions on Pattern Analysis and Machine Intelligence 16(7), 701-710
 """
 function idastar(
   neighbours,

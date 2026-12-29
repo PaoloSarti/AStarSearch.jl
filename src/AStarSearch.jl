@@ -1,8 +1,7 @@
 """
     AStarSearch
 
-A Julia package for efficient pathfinding and state-space search using the A* algorithm
-and uninformed search algorithms.
+A collection of state space search algorithms, with A* and its variants at the centre.
 
 # Main Features
 - Generic A* implementation that works with any state type

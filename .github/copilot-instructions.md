@@ -1,7 +1,7 @@
 <!-- Copilot instructions for AStarSearch.jl -->
 # AStarSearch.jl — Guidance for AI coding agents
 
-This repository implements a generic A* search and several uninformed search algorithms in Julia. Use these short, concrete rules so you can be productive without prior context.
+This repository is a collection of state space search algorithms in Julia, with A* and its variants at the centre. The README and the docs home page both have a table of which algorithm to use when: keep them aligned. Use these short, concrete rules so you can be productive without prior context.
 
   - Primary entry points: `src/AStarSearch.jl` (module), `src/a_star.jl` (`astar`), `src/ida_star.jl` (`idastar`), `src/anytime_a_star.jl` (`anytime_astar`), `src/bidirectional_a_star.jl` (`bidirectional_astar`), and `src/uninformed_search.jl` (`depthfirst`, `breadthfirst`, `iterative_deepening`). Look at `src/common.jl` for default helpers (`defaultheuristic`, `defaultcost`, `reconstructpath`).
 
@@ -27,6 +27,7 @@ This repository implements a generic A* search and several uninformed search alg
       + Avoid changing exported function signatures; if needed, add new optional keyword args and deprecation warnings.
       + `enable_closedset` defaults to true in all functions. Depth limited searches also store the depth of the closed states, to expand them again when they are reached at a lower depth. `astar` reopens closed states only with `reopen_closedset = true` (needed with inconsistent heuristics, slow with inflated ones).
       + All the search functions accept the same arguments, so that they can be swapped: keep it so when adding one or an argument, and add them to `test/collatz.jl` ("all algorithms ...").
+      + Every search function cites its papers in the docstring, in `docs/src/references.md` and in the README. Check each citation at the source, and write where the implementation is different from the paper.
       + The exception is `bidirectional_astar`, that throws an error with a custom `isgoal` and has a `predecessors` argument.
   - Common pitfalls and how to fix them:
     
