@@ -18,12 +18,11 @@ struct ParallelAStarNode{TState, TCost <: Number}
   parent::Int64
 end
 
-@enum ParallelAStarStatus::UInt8 begin
-  PARALLEL_OPEN
-  PARALLEL_CLOSED
-  # open, but the state was already expanded with a more expensive path
-  PARALLEL_REOPENED
-end
+# What happened to a node
+const PARALLEL_OPEN = 0x00
+const PARALLEL_CLOSED = 0x01
+# open, but the state was already expanded with a more expensive path
+const PARALLEL_REOPENED = 0x02
 
 # A path to a state, for the worker that the state belongs to
 struct ParallelAStarMessage{TState, TCost <: Number, THash}
@@ -87,7 +86,7 @@ end
 mutable struct ParallelAStarWorker{TState, TCost <: Number, THash}
   const id::Int
   const nodes::Vector{ParallelAStarNode{TState, TCost}}
-  const status::Vector{ParallelAStarStatus}
+  const status::Vector{UInt8}
   # can also contain outdated entries, see `OpenEntry`
   const openheap::OpenHeap{OpenEntry{TCost, TCost}}
   # index of the best node for each state
@@ -110,7 +109,7 @@ function ParallelAStarWorker{TState, TCost, THash}(id, ntasks) where {TState, TC
   return ParallelAStarWorker{TState, TCost, THash}(
     id,
     ParallelAStarNode{TState, TCost}[],
-    ParallelAStarStatus[],
+    UInt8[],
     OpenHeap{OpenEntry{TCost, TCost}}(),
     Dict{THash, Tuple{Int64, TCost}}(),
     [TBatch() for _ = 1:ntasks],
