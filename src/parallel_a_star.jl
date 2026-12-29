@@ -54,17 +54,20 @@ mutable struct ParallelAStarMailbox{TBatch <: ParallelAStarBatch}
 end
 
 # Where a worker waits for new states when it has nothing else to do
-mutable struct ParallelAStarBed
-  # its lock protects the changes to `sleeping`
+mutable struct ParallelAStarBed{TBatch <: ParallelAStarBatch}
+  # its lock protects the other fields, but the atomic ones can also be read without it
   const changed::Threads.Condition
   @atomic sleeping::Bool
+  # The batches left here by the workers that went to sleep while their mailbox was still full
+  const batches::Vector{TBatch}
+  @atomic full::Bool
 end
 
 # What the workers share
 mutable struct ParallelAStarPool{TBatch <: ParallelAStarBatch, TCost <: Number}
   # `mailboxes[sender, receiver]`
   const mailboxes::Matrix{ParallelAStarMailbox{TBatch}}
-  const beds::Vector{ParallelAStarBed}
+  const beds::Vector{ParallelAStarBed{TBatch}}
   # Workers that aren't sleeping. The one that sends a message to a sleeping worker counts it as
   # active before sleeping itself. So when this is 0 there aren't messages either, and nothing can
   # change anymore: the search is over
@@ -123,9 +126,13 @@ end
 # by one takes more time
 const MESSAGEBATCH = 32
 
-# After this time, in nanoseconds, a worker sends all of its messages and lets the other tasks of
-# its thread run. If expanding a state takes longer, the messages are sent after each one
+# After this time, in nanoseconds, a worker sends all of its messages. If expanding a state takes
+# longer, they are sent after each one
 const FLUSHINTERVAL = 50_000
+
+# After this time a worker lets the other tasks of its thread run. It only matters if there are more
+# tasks than threads, and then doing it too often takes more time than the search
+const YIELDINTERVAL = 1_000_000
 
 # The worker that a state belongs to. The hash is mixed again and the high bits are used, for two
 # reasons: a `hash` defined by the user can leave some bits always equal, and the `Dict` of
@@ -180,40 +187,53 @@ function _send!(pool::ParallelAStarPool, worker::ParallelAStarWorker, receiver)
   @atomic mailbox.full = true
   bed = pool.beds[receiver]
   if @atomic bed.sleeping
-    @lock bed.changed begin
-      if bed.sleeping
-        @atomic bed.sleeping = false
-        @atomic pool.active += 1
-        notify(bed.changed)
-      end
-    end
+    @lock bed.changed _wake!(pool, bed)
   end
   return nothing
 end
 
+# The lock of the bed must be held
+function _wake!(pool::ParallelAStarPool, bed::ParallelAStarBed)
+  if bed.sleeping
+    @atomic bed.sleeping = false
+    @atomic pool.active += 1
+    notify(bed.changed)
+  end
+  return nothing
+end
+
+# Send all the messages, even to the workers that didn't read the previous ones yet.
+# Waiting for them, instead, would take a thread away from the others: if there are more tasks than
+# threads, the ones that have to read the messages might not run for a long time
+function _send_all!(pool::ParallelAStarPool, worker::ParallelAStarWorker)
+  for (receiver, outbox) in enumerate(worker.outboxes)
+    isempty(outbox.messages) && continue
+    bed = pool.beds[receiver]
+    @lock bed.changed begin
+      push!(bed.batches, outbox)
+      @atomic bed.full = true
+      _wake!(pool, bed)
+    end
+    worker.outboxes[receiver] = _emptybatch!(worker)
+  end
+  return nothing
+end
+
+function _emptybatch!(worker::ParallelAStarWorker)
+  return isempty(worker.spare) ? eltype(worker.spare)() : pop!(worker.spare)
+end
+
 # Wait for messages, when there is nothing else to do. Returns whether the search has to go on
 function _wait!(pool::ParallelAStarPool, worker::ParallelAStarWorker)
-  waiting = false
-  for receiver in eachindex(worker.outboxes)
-    if !isempty(worker.outboxes[receiver].messages)
-      _send!(pool, worker, receiver)
-      waiting |= !isempty(worker.outboxes[receiver].messages)
-    end
-  end
-  if waiting
-    # some workers didn't read the previous messages yet, they are going to do it soon
-    yield()
-    return true
-  end
-
+  _send_all!(pool, worker)
   bed = pool.beds[worker.id]
   @lock bed.changed begin
     @atomic bed.sleeping = true
-    if any(mailbox -> (@atomic mailbox.full), view(pool.mailboxes, :, worker.id))
-      @atomic bed.sleeping = false
-      return true
-    end
-    if (@atomic pool.active -= 1) == 0
+    # look for messages again, now that the others know that they have to wake this worker
+    @atomic bed.sleeping =
+      !bed.full &&
+      !any(mailbox -> (@atomic mailbox.full), view(pool.mailboxes, :, worker.id))
+    if bed.sleeping && (@atomic pool.active -= 1) == 0
       # every worker is sleeping
       return false
     end
@@ -313,8 +333,16 @@ function _receive!(pool::ParallelAStarPool, worker::ParallelAStarWorker, params)
     mailbox = pool.mailboxes[sender, worker.id]
     if @atomic :acquire mailbox.full
       heappush!(waiting, mailbox.batch)
-      mailbox.batch = isempty(worker.spare) ? eltype(worker.spare)() : pop!(worker.spare)
+      mailbox.batch = _emptybatch!(worker)
       @atomic :release mailbox.full = false
+    end
+  end
+  bed = pool.beds[worker.id]
+  if @atomic :acquire bed.full
+    @lock bed.changed begin
+      foreach(batch -> heappush!(waiting, batch), bed.batches)
+      empty!(bed.batches)
+      @atomic bed.full = false
     end
   end
 
@@ -355,9 +383,10 @@ function _parallel_astar_worker!(
   nodes = worker.nodes
   openheap = worker.openheap
   addparams = (goal, heuristic, weight, reopen_closedset)
-  lastflush = time_ns()
+  lastflush = lastyield = time_ns()
 
-  while !(@atomic :monotonic pool.stopped)
+  while true
+    (@atomic :monotonic pool.stopped) && return nothing
     # without it, a thread that never allocates would block the others during garbage collection
     GC.safepoint()
 
@@ -451,12 +480,13 @@ function _parallel_astar_worker!(
       end
     end
     if flush
-      yield()
       lastflush = now
     end
+    if now - lastyield >= YIELDINTERVAL
+      yield()
+      lastyield = now
+    end
   end
-
-  return nothing
 end
 
 function _parallel_path(workers::Vector{<:ParallelAStarWorker{TState}}, id) where {TState}
@@ -482,7 +512,9 @@ function _parallel_astar_with_cost_type(
   TWorker = ParallelAStarWorker{TState, TCost, THash}
   pool = ParallelAStarPool{TBatch, TCost}(
     [ParallelAStarMailbox{TBatch}(TBatch(), false) for _ = 1:ntasks, _ = 1:ntasks],
-    [ParallelAStarBed(Threads.Condition(), false) for _ = 1:ntasks],
+    [
+      ParallelAStarBed{TBatch}(Threads.Condition(), false, TBatch[], false) for _ = 1:ntasks
+    ],
     ntasks,
     false,
     false,

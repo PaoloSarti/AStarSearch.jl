@@ -184,6 +184,26 @@ Base.hash(s::WeakHash, ::UInt) = UInt(s.value) << 32
     @test res.cost == 1001
   end
 
+  @testset "a task doesn't wait for the ones that are busy" begin
+    # The first task sends states to the second one, that is busy with a slow one, three times.
+    # Then it has nothing else to do
+    first, second = [findfirst(i -> AStarSearch._owner(i, 2) == task, 1:100) for task = 1:2]
+    expanded = Set{Int}()
+    expanded_lock = ReentrantLock()
+    function neighbours(s)
+      @lock expanded_lock push!(expanded, s.value)
+      s.number == second && s.value == 1 && busywait(0.5)
+      s.number == second && return TaskState[]
+      busywait(0.05)
+      return [TaskState(s.value + i, i == 1 ? first : second) for i = 1:2 if s.value < 6]
+    end
+    res = parallel_astar(neighbours, TaskState(-1, first), TaskState(0, 0); ntasks = 2)
+    @test res.status == :nopath
+    # every state is still expanded: from -1 to 6 for the first task, from 1 to 7 for the other one
+    @test expanded == Set(-1:7)
+    @test res.closedsetsize == 15
+  end
+
   @testset "without the closed set" begin
     # only paths that don't have loops
     next(n) = [n + 1, n + 2]
