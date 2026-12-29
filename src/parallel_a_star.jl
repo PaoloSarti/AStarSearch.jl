@@ -82,6 +82,22 @@ mutable struct ParallelAStarPool{TBatch <: ParallelAStarBatch, TCost <: Number}
   goal_id::Int64
 end
 
+function ParallelAStarPool{TBatch, TCost}(ntasks) where {TBatch, TCost}
+  return ParallelAStarPool{TBatch, TCost}(
+    [ParallelAStarMailbox{TBatch}(TBatch(), false) for _ = 1:ntasks, _ = 1:ntasks],
+    [
+      ParallelAStarBed{TBatch}(Threads.Condition(), false, TBatch[], false) for _ = 1:ntasks
+    ],
+    ntasks,
+    false,
+    false,
+    ReentrantLock(),
+    false,
+    zero(TCost),
+    0,
+  )
+end
+
 # The part of the search of a worker. It is similar to `AStarSearchState`
 mutable struct ParallelAStarWorker{TState, TCost <: Number, THash}
   const id::Int
@@ -112,7 +128,7 @@ function ParallelAStarWorker{TState, TCost, THash}(id, ntasks) where {TState, TC
     UInt8[],
     OpenHeap{OpenEntry{TCost, TCost}}(),
     Dict{THash, Tuple{Int64, TCost}}(),
-    [TBatch() for _ = 1:ntasks],
+    [ParallelAStarBatch{TState, TCost, THash}() for _ = 1:ntasks],
     OpenHeap{TBatch}(),
     TBatch[],
     0,
@@ -218,8 +234,11 @@ function _send_all!(pool::ParallelAStarPool, worker::ParallelAStarWorker)
   return nothing
 end
 
-function _emptybatch!(worker::ParallelAStarWorker)
-  return isempty(worker.spare) ? eltype(worker.spare)() : pop!(worker.spare)
+function _emptybatch!(
+  worker::ParallelAStarWorker{TState, TCost, THash},
+) where {TState, TCost, THash}
+  isempty(worker.spare) || return pop!(worker.spare)
+  return ParallelAStarBatch{TState, TCost, THash}()
 end
 
 # Wait for messages, when there is nothing else to do. Returns whether the search has to go on
@@ -509,19 +528,7 @@ function _parallel_astar_with_cost_type(
 ) where {TCost <: Number, TState, THash}
   TBatch = ParallelAStarBatch{TState, TCost, THash}
   TWorker = ParallelAStarWorker{TState, TCost, THash}
-  pool = ParallelAStarPool{TBatch, TCost}(
-    [ParallelAStarMailbox{TBatch}(TBatch(), false) for _ = 1:ntasks, _ = 1:ntasks],
-    [
-      ParallelAStarBed{TBatch}(Threads.Condition(), false, TBatch[], false) for _ = 1:ntasks
-    ],
-    ntasks,
-    false,
-    false,
-    ReentrantLock(),
-    false,
-    zero(TCost),
-    0,
-  )
+  pool = ParallelAStarPool{TBatch, TCost}(ntasks)
   # no worker uses the mailbox for its own messages
   owner = _owner(start_hash, ntasks)
   mailbox = pool.mailboxes[owner, owner]
@@ -534,7 +541,7 @@ function _parallel_astar_with_cost_type(
     return Threads.@spawn begin
       try
         # allocated by its own thread, so that the workers don't write in the same cache lines
-        worker = workers[id] = TWorker(id, ntasks)
+        worker = workers[id] = eltype(workers)(id, ntasks)
         _parallel_astar_worker!(pool, worker, start_time, params...)
       finally
         # Either the search is over for everyone, or one of the functions of the problem failed:
@@ -552,7 +559,7 @@ function _parallel_astar_with_cost_type(
     map(typeof, params)...,
   )
   results = try
-    Result[fetch(task) for task in tasks]
+    Result[fetch(task)::Result for task in tasks]
   finally
     # in case this task was interrupted
     _stop!(pool)

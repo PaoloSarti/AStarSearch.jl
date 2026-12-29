@@ -130,6 +130,25 @@
     end
   end
 
+  # `@inferred` only checks the type of the result. If Julia has to look for a function at runtime
+  # for each state, it also allocates memory for each one
+  @testset "$search doesn't allocate for each state" for search in (
+    astar,
+    anytime_astar,
+    bidirectional_astar,
+    memory_bounded_astar,
+  )
+    function lazy_neighbours((x, y))
+      steps = ((1, 0), (0, 1), (-1, 0), (0, -1))
+      return ((x + a, y + b) for (a, b) in steps if x + a in 1:200 && y + b in 1:200)
+    end
+    unevencost(a, b) = 1 + (7b[1] + 13b[2]) % 9
+    run() =
+      search(lazy_neighbours, (1, 1), (200, 200); heuristic = manhattan, cost = unevencost)
+    @test run().closedsetsize > 10_000
+    @test (@allocations run()) < 1000
+  end
+
   @testset "$search" for search in (depthfirst, breadthfirst, iterative_deepening)
     res = @inferred search(grid_neighbours, start, goal)
     @test res isa UninformedSearchResult{State}

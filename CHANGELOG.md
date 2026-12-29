@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
       + States that are numbers are as fast as before or slightly faster, small arrays and tuples take 20-40% more time. `hashfn = hash` brings back the previous behaviour
 
   - The torus example makes its tables with `PatternDatabase`
+  - `bidirectional_astar` is 15-30% faster on Julia 1.13 and up to twice as fast on Julia 1.10
 
 ## [0.10.1](https://github.com/PaoloSarti/AStarSearch.jl/compare/v0.10.0...v0.10.1) - 2026-12-29
 

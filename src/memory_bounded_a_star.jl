@@ -297,7 +297,7 @@ function _continue!(
         return res
       elseif res === :success || res === :timeout
         return _result(search_state, res)
-      elseif res === :interrupted
+      elseif res isa Symbol # :interrupted
         heappush!(openheap, entry)
         interrupted = true
       elseif isnothing(res)
