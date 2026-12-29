@@ -1,104 +1,122 @@
+# The example of the documentation. Its main part doesn't run when it's included.
+module TorusExample
+include(joinpath(dirname(@__DIR__), "examples", "torus.jl"))
+end
+
 @testset "Torus Puzzle" begin
-  import Base
-  using Random
+  using .TorusExample:
+    COLS, GOAL_STATE, ROWS, describe_move, down, left, nextstates, pack, random_torus, right
+  using .TorusExample: unpack, up
+  torus_heuristic = TorusExample.heuristic
 
-  TROWS = 4
-  TCOLS = 4
-
-  struct TorusState
-    grid::Matrix{Int8}
+  @testset "Moves" begin
+    grid = [
+      7 2 16 4
+      5 11 1 8
+      9 10 6 12
+      13 3 15 14
+    ]
+    board = pack(grid)
+    @test unpack(board) == grid
+    @test unpack(GOAL_STATE) == [COLS * (r - 1) + c for r = 1:ROWS, c = 1:COLS]
+    # the same moves on the matrix
+    function shifted(i, j, step)
+      g = copy(grid)
+      g[i, j] = circshift(g[i, j], step)
+      return g
+    end
+    for i = 1:ROWS
+      @test unpack(left(board, i)) == shifted(i, :, -1)
+      @test unpack(right(board, i)) == shifted(i, :, 1)
+      @test describe_move(board, left(board, i)) == "Shift row $i LEFT"
+      @test describe_move(board, right(board, i)) == "Shift row $i RIGHT"
+    end
+    for j = 1:COLS
+      @test unpack(up(board, j)) == shifted(:, j, -1)
+      @test unpack(down(board, j)) == shifted(:, j, 1)
+      @test describe_move(board, up(board, j)) == "Shift col $j UP"
+      @test describe_move(board, down(board, j)) == "Shift col $j DOWN"
+    end
+    @test length(unique(nextstates(board))) == 2 * (ROWS + COLS)
   end
 
-  Base.copy(s::TorusState) = TorusState(copy(s.grid))
-  Base.:(==)(a::TorusState, b::TorusState) = a.grid == b.grid
-  Base.hash(s::TorusState) = hash(s.grid)
-
-  TGOAL = TorusState(Matrix{Int8}(reshape(1:(TROWS * TCOLS), TCOLS, TROWS)'))
-
-  function torus_nextstates(s::TorusState)
-    states = Vector{TorusState}(undef, 2 * (TROWS + TCOLS))
-    k = 1
-    for i = 1:TROWS
-      g = copy(s.grid)
-      g[i, :] = circshift(g[i, :], -1)
-      states[k] = TorusState(g)
-      k += 1
-      g = copy(s.grid)
-      g[i, :] = circshift(g[i, :], 1)
-      states[k] = TorusState(g)
-      k += 1
-    end
-    for j = 1:TCOLS
-      g = copy(s.grid)
-      g[:, j] = circshift(g[:, j], -1)
-      states[k] = TorusState(g)
-      k += 1
-      g = copy(s.grid)
-      g[:, j] = circshift(g[:, j], 1)
-      states[k] = TorusState(g)
-      k += 1
-    end
-    return states
-  end
-
-  function torus_heuristic(s::TorusState, goal::TorusState)
-    goal_pos = Vector{CartesianIndex{2}}(undef, TROWS * TCOLS)
-    for r = 1:TROWS, c = 1:TCOLS
-      goal_pos[Int(goal.grid[r, c])] = CartesianIndex(r, c)
-    end
-    total_h = 0
-    total_v = 0
-    for r = 1:TROWS, c = 1:TCOLS
-      t = Int(s.grid[r, c])
-      gpos = goal_pos[t]
-      dr = abs(r - gpos[1])
-      dc = abs(c - gpos[2])
-      total_v += min(dr, TROWS - dr)
-      total_h += min(dc, TCOLS - dc)
-    end
-    return cld(total_h, TCOLS) + cld(total_v, TROWS)
-  end
-
-  function random_torus(n_moves::Int; seed::Union{Int, Nothing} = nothing)
-    seed !== nothing && Random.seed!(seed)
-    g = copy(TGOAL.grid)
-    all_ops = vcat(
-      [(:row, i, d) for i = 1:TROWS for d in (-1, 1)],
-      [(:col, j, d) for j = 1:TCOLS for d in (-1, 1)],
-    )
-    for _ = 1:n_moves
-      (type, idx, dir) = rand(all_ops)
-      if type == :row
-        g[idx, :] = circshift(g[idx, :], dir)
-      else
-        g[:, idx] = circshift(g[:, idx], dir)
+  @testset "The heuristic is optimistic" begin
+    # breadth first search from the goal: the depth is the exact number of moves
+    seen = Set([GOAL_STATE])
+    layer = [GOAL_STATE]
+    @test torus_heuristic(GOAL_STATE, GOAL_STATE) == 0
+    optimistic = true
+    for depth = 1:4
+      next = empty(layer)
+      for board in layer, neighbour in nextstates(board)
+        neighbour in seen && continue
+        push!(seen, neighbour)
+        push!(next, neighbour)
+        optimistic &= torus_heuristic(neighbour, GOAL_STATE) <= depth
       end
+      layer = next
     end
-    return TorusState(g)
+    @test optimistic
+    @test length(seen) > 20_000
+  end
+
+  @testset "The heuristic is consistent and at least as strong as the distances" begin
+    # moves needed to cover the distances of all the tiles, one direction at a time
+    function distances(board)
+      horizontal = vertical = 0
+      for r = 1:ROWS, c = 1:COLS
+        goalrow, goalcol = fldmod1(unpack(board)[r, c], COLS)
+        vertical += min(mod(r - goalrow, ROWS), mod(goalrow - r, ROWS))
+        horizontal += min(mod(c - goalcol, COLS), mod(goalcol - c, COLS))
+      end
+      return cld(horizontal + vertical, COLS)
+    end
+    rng = MersenneTwister(1)
+    consistent = true
+    stronger = true
+    for _ = 1:5_000
+      board = pack(reshape(shuffle(rng, 1:(ROWS * COLS)), ROWS, COLS))
+      estimate = torus_heuristic(board, GOAL_STATE)
+      stronger &= estimate >= distances(board)
+      consistent &= all(
+        abs(estimate - torus_heuristic(neighbour, GOAL_STATE)) <= 1 for
+        neighbour in nextstates(board)
+      )
+    end
+    @test consistent
+    @test stronger
   end
 
   @testset "Already at goal" begin
-    res = astar(torus_nextstates, copy(TGOAL), TGOAL; heuristic = torus_heuristic)
+    res = astar(nextstates, GOAL_STATE, GOAL_STATE; heuristic = torus_heuristic)
     @test res.status == :success
     @test res.cost == 0
     @test length(res.path) == 1
   end
 
   @testset "2-move example (row 1 shifted right ×2)" begin
-    example = TorusState(Int8.([
+    example = pack([
       3 4 1 2
       5 6 7 8
       9 10 11 12
       13 14 15 16
-    ]))
-    res = astar(torus_nextstates, example, TGOAL; heuristic = torus_heuristic)
+    ])
+    res = astar(nextstates, example, GOAL_STATE; heuristic = torus_heuristic)
     @test res.status == :success
     @test res.cost == 2
   end
 
-  @testset "10-move scramble (seed=42)" begin
-    start = random_torus(10; seed = 42)
-    res = astar(torus_nextstates, start, TGOAL; heuristic = torus_heuristic, timeout = 60.0)
-    @test res.status == :success
+  @testset "Best paths of scrambled grids" begin
+    # best costs also found with the distances of the tiles as heuristic
+    for (moves, seed, cost) in ((10, 42, 8), (14, 1, 10), (20, 5, 12)),
+      search in (astar, idastar)
+
+      start = random_torus(moves; seed)
+      res = search(nextstates, start, GOAL_STATE; heuristic = torus_heuristic)
+      @test res.status == :success
+      @test res.cost == cost
+      @test length(res.path) == cost + 1
+      @test all(b in nextstates(a) for (a, b) in zip(res.path, res.path[2:end]))
+    end
   end
 end

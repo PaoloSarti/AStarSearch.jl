@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - The 15-puzzle benchmarks also run `idastar`
   - Linear conflict heuristic in the 15-puzzle example and benchmarks: on boards shuffled with 1000 random moves `astar` is about 7 times faster than with the previous heuristic, and `idastar` about 9 times
   - The comparison with Node and Python uses linear conflict in every language, and has two harder 15 puzzles with 56 and 62 moves
+  - The torus example stores the grid in a single integer and uses pattern tables as heuristic: with a 10 s timeout it solves ten grids out of ten scrambled with 100 moves, instead of two
 
 ## [0.9.0](https://github.com/PaoloSarti/AStarSearch.jl/compare/v0.8.0...v0.9.0) - 2026-12-28
 
