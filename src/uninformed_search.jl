@@ -108,6 +108,9 @@ end
 Execute a depth-first search given the neighbours function, a start and a goal.
 It takes the same parameters as astar, but it ignores those about cost and heuristic.
 Use the `maxdepth` parameter to limit the search to a certain depth.
+
+# References
+- Tarjan, R. (1972). [Depth-First Search and Linear Graph Algorithms](https://doi.org/10.1137/0201010). SIAM Journal on Computing 1(2), 146-160
 """
 function depthfirst(
   neighbours,
@@ -174,6 +177,9 @@ Execute iteratively a depth first search starting from depth 0 to maxdepth.
 The path found has the minimum number of steps. The search ends with `:nopath` as soon as
 increasing the depth can't reach any new state. If `enable_closedset` is false this is only
 guaranteed when the state space has no loops.
+
+# References
+- Korf, R. E. (1985). [Depth-first iterative-deepening: An optimal admissible tree search](https://doi.org/10.1016/0004-3702%2885%2990084-0). Artificial Intelligence 27(1), 97-109
 """
 function iterative_deepening(
   neighbours,
@@ -285,6 +291,9 @@ end
 
 """
 Executes a breadth first search given the neighbours function, the start and goal state.
+
+# References
+- Moore, E. F. (1959). The shortest path through a maze. Proceedings of the International Symposium on the Theory of Switching, Part II, 285-292
 """
 function breadthfirst(
   neighbours,

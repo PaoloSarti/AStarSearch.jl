@@ -6,10 +6,10 @@
 # - With consistent heuristics the order is by 2g + h - hother, where h is the estimated cost to
 #   reach the end of the search and hother the one from its beginning. It is the same as running
 #   Dijkstra's algorithm from both sides, after replacing the cost of a transition from a to b with
-#   cost(a, b) + p(b) - p(a), where p = (h - hother) / 2 (Ikeda et al., 1994; it is also the order
-#   used by DIBBS and BAE*). These costs are never negative, so a state is expanded only when its
-#   best path is known, and a path that wasn't found yet costs at least half of the sum of the
-#   first priorities of the two searches.
+#   cost(a, b) + p(b) - p(a), where p = (h - hother) / 2 (Ikeda et al., 1994). BAE* and DIBBS use
+#   the same order, and the same condition to end the search. These costs are never negative, so a
+#   state is expanded only when its best path is known, and a path that wasn't found yet costs at
+#   least half of the sum of the first priorities of the two searches.
 # - That isn't true if the heuristic is inconsistent or multiplied by a weight. Then each side is a
 #   normal A*, ordered by g + h, and the search ends when one of them would end by itself.
 
@@ -413,6 +413,12 @@ The arguments are the same as `astar`, except for:
 - `cost`: it is always called in the direction of the real move, also by the search from the goal
 - `hashfn`: the searches meet when they find equal states (by `==`) with the same hash, so equal states must always have the same one
 - `reopen_closedset` and `weight`: they give the same guarantees as in `astar`, but if `reopen_closedset` is true or the `weight` is greater than 1 the search ends later, and it's often slower than `astar`
+
+# References
+- Sadhukhan, S. K. (2013). Bidirectional heuristic search based on error estimate. CSI Journal of Computing 2(1-2), S1:57-S1:64
+- Sewell, E. C. and Jacobson, S. H. (2021). [Dynamically improved bounds bidirectional search](https://doi.org/10.1016/j.artint.2020.103405). Artificial Intelligence 291, 103405
+- Ikeda, T. et al. (1994). [A fast algorithm for finding better routes by AI search techniques](https://doi.org/10.1109/VNIS.1994.396824). Vehicle Navigation and Information Systems Conference, 291-296
+- Kwa, J. B. H. (1989). [BS\\*: An admissible bidirectional staged heuristic search algorithm](https://doi.org/10.1016/0004-3702%2889%2990069-6). Artificial Intelligence 38(1), 95-109
 """
 function bidirectional_astar(
   neighbours,

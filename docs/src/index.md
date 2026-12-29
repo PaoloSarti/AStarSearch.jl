@@ -1,6 +1,23 @@
 # AStarSearch.jl
 
-A generic implementation of the [A* search algorithm](https://en.wikipedia.org/wiki/A*_search_algorithm) and several uninformed search algorithms in Julia. The package provides tools for exploring state spaces efficiently using both informed (A*) and uninformed search strategies.
+A collection of [state space search](https://en.wikipedia.org/wiki/State_space_search) algorithms in Julia, with [A\*](https://en.wikipedia.org/wiki/A*_search_algorithm) and its variants at the centre: weighted, anytime, iterative deepening and bidirectional. The goal of the project is to bring state-of-the-art search research to Julia, behind one simple interface.
+
+You describe the problem with a function that returns the neighbours of a state, and optionally a heuristic and a cost. The states can be of any type and are generated during the search, so the state space can be far too large to fit in memory.
+
+## Which Algorithm to Use
+
+| Your problem                                                                   | Algorithm                                                     | Path found                                                           |
+|:-------------------------------------------------------------------------------|:--------------------------------------------------------------|:---------------------------------------------------------------------|
+| You have a heuristic, or costs that aren't all the same: start from here       | [`astar`](@ref)                                               | The best one                                                         |
+| A good path is enough                                                          | [`astar`](@ref) with a `weight` greater than 1                | At most `weight` times the best cost                                 |
+| The time is limited, and any path is better than none                          | [`anytime_astar`](@ref)                                       | The best one found in time, and how far from the best cost it can be |
+| `astar` runs out of memory, and many paths have the same cost, like in puzzles | [`idastar`](@ref)                                             | The best one, but it's usually slower                                |
+| The goal is a known state, and the heuristic is weak or missing                | [`bidirectional_astar`](@ref)                                 | The best one                                                         |
+| All the moves cost the same, and there is no heuristic                         | [`breadthfirst`](@ref)                                        | One with the fewest steps                                            |
+| The same, but `breadthfirst` runs out of memory                                | [`iterative_deepening`](@ref) with `enable_closedset = false` | One with the fewest steps, but it's slower                           |
+| Any path is fine, no matter how long                                           | [`depthfirst`](@ref)                                          | The first one found                                                  |
+
+All of them take the same arguments, so you can start with `astar` and swap it for another one without rewriting the problem. See [Changing the Algorithm](@ref) for the few differences, and [Implementation Details](@ref) for when each variant is a good or a bad fit. The papers behind each algorithm are in the [References](references.md).
 
 ## Understanding A* Search
 
@@ -42,14 +59,9 @@ At each step, A* selects the most promising state (lowest f value) from the open
       + `heuristic` function for search guidance
       + `cost` function for transition costs
   - Memory efficient with optional closed set
-  - IDA\* (`idastar`), for the searches that don't fit in memory
-  - Weighted A\* (the `weight` of `astar`) and anytime A\* (`anytime_astar`), for when there isn't enough time to find the best path
-  - Bidirectional A\* (`bidirectional_astar`), for when the goal is a known state and there isn't a strong heuristic
-  - Additional uninformed search algorithms:
-    
-      + Depth-first search
-      + Breadth-first search
-      + Iterative deepening
+  - A\* and its variants, and uninformed searches, that can be swapped without rewriting the problem
+  - Limits on the time and on the cost of the search
+  - No dependencies
 
 ## Performance
 
@@ -250,7 +262,7 @@ bidirectional_astar(neighbours, 1, 1000; predecessors)
 
   - It estimates the cost from the start with `heuristic(start, state)`, so the heuristic should work for any goal, like the Manhattan distance. If it only works for one goal the path is still the best one, but the second search can only use the estimates towards that goal
 
-The first path found isn't always the best one, so the search goes on until no better path can exist. The states are ordered as in [Ikeda et al. (1994)](https://homes.di.unimi.it/righini/Didattica/OttimizzazioneSuGrafo/MaterialeOG/1994%20Ikeda%20et%20al%20-%20Consistent%20Astar.pdf), so that with a consistent heuristic a state is never expanded twice by the same side.
+The first path found isn't always the best one, so the search goes on until no better path can exist. The states are ordered as in BAE\* and DIBBS (see the [References](references.md)), so that with a consistent heuristic a state is never expanded twice by the same side.
 
 #### Changing the Algorithm
 

@@ -298,6 +298,11 @@ The other fields are:
 - `enable_closedset`: keep track of already visited nodes to avoid visiting them again, you might want to disable this if you know there isn't any loop in the state space graph (by default true)
 - `reopen_closedset`: visit again an already visited node when a cheaper path to it is found (by default false). Enable it to be sure to get the best path when the heuristic is optimistic but not consistent. Avoid it with heuristics that overestimate or a `weight` greater than 1: the search could become much slower
 - `weight`: multiply the heuristic by this number (by default 1). With a weight greater than 1 the algorithm will usually be much faster, and the cost of the path is at most `weight` times the best one, if the heuristic is optimistic and consistent. If the weight isn't an integer the cost is a floating point number
+
+# References
+- Hart, P. E., Nilsson, N. J. and Raphael, B. (1968). [A Formal Basis for the Heuristic Determination of Minimum Cost Paths](https://doi.org/10.1109/TSSC.1968.300136). IEEE Transactions on Systems Science and Cybernetics 4(2), 100-107
+- Pohl, I. (1970). [Heuristic search viewed as path finding in a graph](https://doi.org/10.1016/0004-3702%2870%2990007-X). Artificial Intelligence 1(3-4), 193-204
+- Likhachev, M., Gordon, G. and Thrun, S. (2003). [ARA\\*: Anytime A\\* with Provable Bounds on Sub-Optimality](https://proceedings.neurips.cc/paper/2003/hash/ee8fe9093fbbb687bef15a38facc44d2-Abstract.html). Advances in Neural Information Processing Systems 16, 767-774
 """
 function astar(
   neighbours,

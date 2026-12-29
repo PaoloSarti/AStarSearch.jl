@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
   - `bidirectional_astar`, that searches from the start and from the goal at the same time and finds paths with the same cost as `astar`. Without a good heuristic it expands far fewer states: on 15 puzzles shuffled with 50 random moves and no heuristic it is more than 100 times faster. It needs a goal state instead of a condition and, if the moves can't be undone, a `predecessors` function
+  - Documentation page with the papers behind each algorithm, also cited in the docstrings
+
+### Changed
+
+  - The README and the documentation present the package as a collection of state space search algorithms, with a table of which one to use when
 
 ## [0.10.0](https://github.com/PaoloSarti/AStarSearch.jl/compare/v0.9.1...v0.10.0) - 2026-12-29
 

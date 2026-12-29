@@ -291,6 +291,10 @@ The arguments are the same as `astar`, except for:
 - `heuristic`: `bound` is only right if the heuristic is optimistic (never more than the real cost). It doesn't have to be consistent, even if `reopen_closedset` is false
 - `weight`: the one of the first search, at least 1. With a higher one the first path is usually found sooner, but it is more expensive
 - `reopen_closedset`: when a cheaper path to an already visited node is found, visit it again immediately, instead of waiting for the search with the next weight (by default false). The final path has the same cost in both cases
+
+# References
+- Likhachev, M., Gordon, G. and Thrun, S. (2003). [ARA\\*: Anytime A\\* with Provable Bounds on Sub-Optimality](https://proceedings.neurips.cc/paper/2003/hash/ee8fe9093fbbb687bef15a38facc44d2-Abstract.html). Advances in Neural Information Processing Systems 16, 767-774
+- Hansen, E. A. and Zhou, R. (2007). [Anytime Heuristic Search](https://doi.org/10.1613/jair.2096). Journal of Artificial Intelligence Research 28, 267-297
 """
 function anytime_astar(
   neighbours,

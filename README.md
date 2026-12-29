@@ -5,14 +5,24 @@
 [![Aqua QA](https://raw.githubusercontent.com/JuliaTesting/Aqua.jl/master/badge.svg)](https://github.com/JuliaTesting/Aqua.jl)
 [![Documentation](https://img.shields.io/badge/docs-stable-blue.svg)](https://paolosarti.github.io/AStarSearch.jl)
 
-[A* Algorithm](https://en.wikipedia.org/wiki/A*_search_algorithm) in Julia. Other [State Space Search](https://en.wikipedia.org/wiki/State_space_search) algorithms are also implemented as a baseline.
+A collection of [state space search](https://en.wikipedia.org/wiki/State_space_search) algorithms in Julia, with [A\*](https://en.wikipedia.org/wiki/A*_search_algorithm) and its variants at the centre: weighted, anytime, iterative deepening and bidirectional. The goal of the project is to bring state-of-the-art search research to Julia, behind one simple interface.
 
-This package exports the `astar` function that provides a generic implementation of the algorithm.
-The type of the state is totally unrestricted, just provide the functions that give neighbour states and optionally an heuristic given a state and the goal and the algorithm will find the best path.
+You describe the problem with a function that returns the neighbours of a state, and optionally a heuristic and a cost. The states can be of any type and are generated during the search, so the state space can be far too large to fit in memory.
 
-If `astar` needs too much memory, `idastar` finds paths with the same cost using very little of it, but it's slower. If there isn't enough time to find the best path, `anytime_astar` quickly finds one, and improves it until the time is over. If the goal is a known state and there isn't a good heuristic, `bidirectional_astar` searches from both sides and can be much faster.
+### Which Algorithm to Use
 
-Other implemented and exported functions to explore your state space are also exported: `depthfirst`, `breadthfirst`, `iterative_deepening`. These other functions are intended to be almost a transparent drop in replacement for the `astar` function, but they won't be able to use the heuristic.
+| Your problem                                                                   | Algorithm                                             | Path found                                                           |
+|:-------------------------------------------------------------------------------|:------------------------------------------------------|:---------------------------------------------------------------------|
+| You have a heuristic, or costs that aren't all the same: start from here       | `astar`                                               | The best one                                                         |
+| A good path is enough                                                          | `astar` with a `weight` greater than 1                | At most `weight` times the best cost                                 |
+| The time is limited, and any path is better than none                          | `anytime_astar`                                       | The best one found in time, and how far from the best cost it can be |
+| `astar` runs out of memory, and many paths have the same cost, like in puzzles | `idastar`                                             | The best one, but it's usually slower                                |
+| The goal is a known state, and the heuristic is weak or missing                | `bidirectional_astar`                                 | The best one                                                         |
+| All the moves cost the same, and there is no heuristic                         | `breadthfirst`                                        | One with the fewest steps                                            |
+| The same, but `breadthfirst` runs out of memory                                | `iterative_deepening` with `enable_closedset = false` | One with the fewest steps, but it's slower                           |
+| Any path is fine, no matter how long                                           | `depthfirst`                                          | The first one found                                                  |
+
+All of them take the same arguments, so you can start with `astar` and swap it for another one without rewriting the problem. There are only a few differences, explained in [Usage](#usage). The documentation has [more advice on when each variant is a good fit](https://paolosarti.github.io/AStarSearch.jl/dev/#Implementation-Details), and the [to-do list](TODO.md) has the algorithms that could come next.
 
 ### Why Julia?
 
@@ -126,7 +136,7 @@ The arguments and the result are the same as `astar`, with these differences:
 
 ### Uninformed Search Algorithms
 
-This package exports also some uninformed search algorithms to compare the performance of astar, or to use when you don't have an explicit heuristic or cost. The interface of each function is almost identical, you can use any algorithm as a drop-in replacement for `astar`, but the parameters about cost and heuristic wil be ignored (`heuristic`, `cost`, `maxcost`), they have instead a `maxdepth` parameter to limit the depth of the search.
+Use these algorithms when you don't have a heuristic or a cost. They accept the same arguments as `astar`, but they ignore the ones about cost and heuristic (`heuristic`, `cost`, `maxcost`, `reopen_closedset`, `weight`). They have instead a `maxdepth` parameter to limit the depth of the search.
 
 The exported functions are:
 
@@ -148,7 +158,7 @@ This algorithm iteratively executes depth first search at different levels of `m
 
 ### Examples
 
-It's a very general algorithm so you can solve shortest paths in mazes but also all sorts of puzzles such as the [15 Puzzle](https://en.wikipedia.org/wiki/15_puzzle).
+The interface is very general, so you can find shortest paths in mazes but also solve all sorts of puzzles such as the [15 Puzzle](https://en.wikipedia.org/wiki/15_puzzle).
 The `examples` folder has a maze, a [torus puzzle](https://paolosarti.github.io/AStarSearch.jl/dev/examples/torus/), [pancake sorting](https://paolosarti.github.io/AStarSearch.jl/dev/examples/pancake/) and the [Tower of Hanoi](https://paolosarti.github.io/AStarSearch.jl/dev/examples/hanoi/) with four pegs, and the 15 Puzzle is explained [in the documentation](https://paolosarti.github.io/AStarSearch.jl/dev/examples/15puzzle/).
 
 For grids, maps, graphs in memory or planning languages, see the [related packages](https://paolosarti.github.io/AStarSearch.jl/dev/related/).
@@ -182,7 +192,7 @@ end
 
 function solvemaze(maze, start, goal)
   currentmazeneighbours(state) = mazeneighbours(maze, state)
-  # Here you can use any of the exported search functions, they all share the same interface, but they won't use the heuristic and the cost
+  # Here you can use any of the exported search functions, they all share the same interface. The uninformed ones ignore the heuristic
   return astar(currentmazeneighbours, start, goal, heuristic = manhattan)
 end
 
@@ -214,6 +224,21 @@ res = solvemaze(maze, start, goal)
 ]
 @test res.cost == 10
 ```
+
+### References
+
+These are the papers behind each algorithm. The [documentation](https://paolosarti.github.io/AStarSearch.jl/dev/references/) has the full citations, and explains where the implementation is different from them.
+
+| Algorithm            | Papers                                                                                                                                                                                                                        |
+|:---------------------|:------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| A\*                  | [Hart et al. (1968)](https://doi.org/10.1109/TSSC.1968.300136)                                                                                                                                                                |
+| Weighted A\*         | [Pohl (1970)](https://doi.org/10.1016/0004-3702%2870%2990007-X), [Likhachev et al. (2003)](https://proceedings.neurips.cc/paper/2003/hash/ee8fe9093fbbb687bef15a38facc44d2-Abstract.html)                                     |
+| IDA\*                | [Korf (1985)](https://doi.org/10.1016/0004-3702%2885%2990084-0), [Reinefeld and Marsland (1994)](https://doi.org/10.1109/34.297950)                                                                                           |
+| Anytime A\*          | [Likhachev et al. (2003)](https://proceedings.neurips.cc/paper/2003/hash/ee8fe9093fbbb687bef15a38facc44d2-Abstract.html), [Hansen and Zhou (2007)](https://doi.org/10.1613/jair.2096)                                         |
+| Bidirectional A\*    | Sadhukhan (2013), [Sewell and Jacobson (2021)](https://doi.org/10.1016/j.artint.2020.103405), [Ikeda et al. (1994)](https://doi.org/10.1109/VNIS.1994.396824), [Kwa (1989)](https://doi.org/10.1016/0004-3702%2889%2990069-6) |
+| Breadth first search | Moore (1959)                                                                                                                                                                                                                  |
+| Depth first search   | [Tarjan (1972)](https://doi.org/10.1137/0201010)                                                                                                                                                                              |
+| Iterative deepening  | [Korf (1985)](https://doi.org/10.1016/0004-3702%2885%2990084-0)                                                                                                                                                               |
 
 ### Development
 
