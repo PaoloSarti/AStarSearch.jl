@@ -9,7 +9,7 @@ Used by [`astar`](@ref).
   - Hart, P. E., Nilsson, N. J. and Raphael, B. (1968). [A Formal Basis for the Heuristic Determination of Minimum Cost Paths](https://doi.org/10.1109/TSSC.1968.300136). IEEE Transactions on Systems Science and Cybernetics 4(2), 100-107
   - Dijkstra, E. W. (1959). [A note on two problems in connexion with graphs](https://doi.org/10.1007/BF01386390). Numerische Mathematik 1, 269-271
 
-The original algorithm visits again a closed state when it finds a cheaper path to it, and proves that it never happens if the heuristic is consistent. `astar` relies on that by default, and `reopen_closedset = true` gives the original behaviour. Without a heuristic it is the same as Dijkstra's algorithm, that stops when it reaches the goal.
+The original algorithm visits again a closed state when it finds a cheaper path to it, and the paper proves that it never happens if the heuristic is consistent. `astar` relies on that by default, and `reopen_closedset = true` gives the original behaviour. Without a heuristic it is the same as Dijkstra's algorithm, that stops when it reaches the goal.
 
 ## Weighted A\*
 
