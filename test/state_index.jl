@@ -65,7 +65,7 @@ Base.convert(::Type{Int}, s::Lossy) = s.value
       results = map((identity, s -> s)) do key
         return search(neighbours, State(1), State(n); cost, key)
       end
-      return allequal(res -> (res.status, res.cost), results)
+      return allequal([(res.status, res.cost) for res in results])
     end
     @test all(same)
   end
