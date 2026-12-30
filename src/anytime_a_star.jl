@@ -154,7 +154,7 @@ function _anytime_round!(
       # 0 if the state is not known
       knownindex = get(indexes, neighbourkey, 0)
 
-      g = node.g + cost(node.data, neighbour)
+      g = node.g + _checkcost(cost(node.data, neighbour), node.data, neighbour)
       GCost = promote_type(TCost, typeof(g))
       if GCost !== TCost
         return WidenCost{GCost}()
@@ -176,6 +176,11 @@ function _anytime_round!(
           continue
         end
         h = known.h
+      end
+
+      if isinf(g + h)
+        # the goal can't be reached from here
+        continue
       end
 
       if !_canimprove(search_state, g, h)
@@ -325,7 +330,9 @@ function anytime_astar(
     throw(ArgumentError("the weight has to be at least 1, got $weight"))
   end
   start_time = time()
-  start_heuristic = heuristic(start, goal)
+  # the weight is applied later, because it changes
+  checkedheuristic = _weighted(heuristic, 1)
+  start_heuristic = checkedheuristic(start, goal)
 
   return _anytime_astar_with_cost_type(
     typeof(start_heuristic),
@@ -337,7 +344,7 @@ function anytime_astar(
     (
       neighbours,
       goal,
-      heuristic,
+      checkedheuristic,
       cost,
       isgoal,
       key,

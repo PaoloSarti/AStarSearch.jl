@@ -12,6 +12,10 @@ A common way to find an optimistic heuristic is to ignore some of the rules. For
 
 If more heuristics are optimistic, the highest one is too. Their sum usually isn't, unless each move is counted by only one of them.
 
+### Dead Ends
+
+If you know that the goal can't be reached from a state, return `Inf`: all the variants of A* ignore that state, while the uninformed searches don't use the heuristic. Don't use `typemax(Int)`, because adding a cost to it gives a negative number, and those states would be explored first. The heuristic can return `Inf` for some states and integers for the others, but then the cost of the path is a floating point number.
+
 ### When the Heuristic Isn't Consistent
 
 `astar` explores each state once by default, and if the heuristic is optimistic but not consistent it might not find the best path. Set `reopen_closedset = true` to visit a state again when a cheaper path to it is found. [`memory_bounded_astar`](@ref) and [`bidirectional_astar`](@ref) need it too, while the other variants of A* don't.

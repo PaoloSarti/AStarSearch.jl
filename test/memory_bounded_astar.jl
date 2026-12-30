@@ -164,7 +164,7 @@
     )
     @test res.status == :success
     @test res.cost === 5.0
-    # small integers
+    # small integers become `Int64`, so that the costs don't overflow
     res = memory_bounded_astar(
       next,
       0,
@@ -174,7 +174,7 @@
       weight = Int8(1),
       maxstates = 2,
     )
-    @test res.cost === Int8(80)
+    @test res.cost === 80
   end
 
   @testset "strings as hashes" begin

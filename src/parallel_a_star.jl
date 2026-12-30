@@ -282,6 +282,10 @@ end
     if HCost !== TCost
       return WidenCost{HCost}()
     end
+    if isinf(g + h) && parent != 0
+      # the goal can't be reached from here. The start is always expanded, like in `astar`
+      return nothing
+    end
     h = convert(TCost, h)
     status = PARALLEL_OPEN
   else
@@ -464,7 +468,7 @@ function _parallel_astar_worker!(
     end
 
     for neighbour in neighbours(node.data)
-      g = node.g + cost(node.data, neighbour)
+      g = node.g + _checkcost(cost(node.data, neighbour), node.data, neighbour)
       GCost = promote_type(TCost, typeof(g))
       if GCost !== TCost
         return WidenCost{GCost}()
@@ -638,9 +642,12 @@ function parallel_astar(
   key = _choosekey(key, hashfn)
   ntasks >= 1 || throw(ArgumentError("ntasks must be at least 1, not $ntasks"))
   start_time = time()
+  heuristicweight = _checkweight(weight)
+  # the weight is applied later, because it's different for the states expanded again
+  checkedheuristic = _weighted(heuristic, 1)
 
   return _parallel_astar_with_cost_type(
-    typeof(weight * heuristic(start, goal)),
+    typeof(heuristicweight * checkedheuristic(start, goal)),
     start,
     key(start),
     start_time,
@@ -648,7 +655,7 @@ function parallel_astar(
     (
       neighbours,
       goal,
-      heuristic,
+      checkedheuristic,
       cost,
       isgoal,
       key,
@@ -656,7 +663,7 @@ function parallel_astar(
       maxcost,
       enable_closedset,
       reopen_closedset,
-      weight,
+      heuristicweight,
     ),
   )
 end

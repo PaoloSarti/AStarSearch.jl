@@ -36,6 +36,8 @@ struct SearchSide{TState, TCost <: Number, TPriority <: Number, TKey}
   closed::BitVector
   openheap::OpenHeap{OpenEntry{TPriority, TCost}}
   indexes::Dict{TKey, Int64}
+  # cheaper paths to closed states, like in `astar`
+  ignored::Vector{IgnoredPath{TState, TCost, TKey}}
 end
 
 # The functions of the problem, as seen from one of the two sides
@@ -153,6 +155,41 @@ function _clean!(search_state::BidirectionalSearchState, side::SearchSide)
   return nothing
 end
 
+# Same as the one of `astar`, for one of the two sides
+function _reopen!(
+  search_state::BidirectionalSearchState,
+  side::SearchSide{TState, TCost, TPriority},
+) where {TState, TCost, TPriority}
+  nodes = side.nodes
+  for path in side.ignored
+    knownindex = side.indexes[path.key]
+    known = nodes[knownindex]
+    path.g < known.g || continue
+    node = BidirectionalNode{TState, TCost, TPriority}(
+      path.data,
+      path.g,
+      known.h,
+      known.offset,
+      path.parent,
+    )
+    if side.closed[knownindex]
+      push!(nodes, node)
+      push!(side.closed, false)
+      index = length(nodes)
+      side.indexes[path.key] = index
+      search_state.opensetsize += 1
+      search_state.closedsetsize -= 1
+    else
+      # another ignored path to the same state was already added
+      nodes[knownindex] = node
+      index = knownindex
+    end
+    _pushnode!(search_state, side, index)
+  end
+  empty!(side.ignored)
+  return nothing
+end
+
 # Whether the best path found can't be improved
 function _isover(
   search_state::BidirectionalSearchState{TState, TCost, TPriority},
@@ -216,7 +253,7 @@ function _expand!(
       return MergedStates()
     end
     isclosed = knownindex != 0 && closed[knownindex]
-    if isclosed && !reopen_closedset
+    if isclosed && !reopen_closedset && !(maxcost < Inf)
       continue
     end
 
@@ -243,6 +280,13 @@ function _expand!(
     else
       known = nodes[knownindex]
       if g >= known.g
+        continue
+      end
+      if isclosed && !reopen_closedset
+        push!(
+          side.ignored,
+          IgnoredPath{TState, TCost, TKey}(neighbour, neighbourkey, g, index),
+        )
         continue
       end
       h = known.h
@@ -358,6 +402,10 @@ function _bidirectional_astar!(
   while true
     _clean!(search_state, forward_side)
     _clean!(search_state, backward_side)
+    if !_found(search_state)
+      isempty(forward_side.openheap) && _reopen!(search_state, forward_side)
+      isempty(backward_side.openheap) && _reopen!(search_state, backward_side)
+    end
     # when one of the sides has nothing left, every path was found
     if isempty(forward_side.openheap) || isempty(backward_side.openheap)
       return _result(
@@ -401,6 +449,7 @@ function _searchside(
     falses(1),
     OpenHeap{OpenEntry{TPriority, TCost}}(),
     Dict(statekey => 1),
+    IgnoredPath{TState, TCost, TKey}[],
   )
 end
 
@@ -478,7 +527,7 @@ It returns the same structure as `astar`, with these differences:
 # Arguments
 The arguments are the same as `astar`, except for:
 - `goal`: it has to be a state, of the same type as `start`, because the second search begins from it
-- `isgoal`: it can't be changed, because it can't tell where the second search should begin. Use `astar` if the goal is a condition
+- `isgoal`: it can only be `==`, like the default, because it can't tell where the second search should begin. Use `astar` if the goal is a condition
 - `predecessors`: a function that takes a state and returns the ones that have it as a neighbour. By default it is the same as `neighbours`, that is right when every move can be undone. An `ArgumentError` is thrown if the path has a move that isn't allowed by `neighbours`, but if some predecessors are missing the path might not be the best one
 - `heuristic`: the search from the goal calls it as `heuristic(start, state)`, to estimate the cost from the start to a state. So both its arguments can change, and it should be optimistic and consistent for both. If it only works for one goal, and ignores its second argument, `heuristic(start, start)` isn't 0: in this case the second search only uses `heuristic(state, goal)`, and the path is still the best one
 - `cost`: it is always called in the direction of the real move, also by the search from the goal
@@ -507,7 +556,7 @@ function bidirectional_astar(
   predecessors = neighbours,
   hashfn = nothing,
 )
-  if isgoal !== defaultisgoal
+  if isgoal !== defaultisgoal && isgoal !== ==
     throw(
       ArgumentError(
         "bidirectional_astar searches backwards from the `goal` state, so it can't use a custom `isgoal`. Use `astar` instead",
@@ -520,7 +569,7 @@ function bidirectional_astar(
   goalstate = convert(typeof(start), goal)
   consistent = weight <= 1 && !reopen_closedset
 
-  toend = _weighted(heuristic, weight)
+  toend = _weighted(heuristic, _checkweight(weight))
   start_heuristic = toend(start, goalstate)
   forward_heuristic(state) = toend(state, goalstate)
 
@@ -540,10 +589,15 @@ function bidirectional_astar(
       (statekey(start), statekey(goalstate)),
       heuristics,
       consistent,
-      SideFunctions(neighbours, cost, forward_heuristic, backward_heuristic),
+      SideFunctions(
+        neighbours,
+        (state, neighbour) -> _checkcost(cost(state, neighbour), state, neighbour),
+        forward_heuristic,
+        backward_heuristic,
+      ),
       SideFunctions(
         predecessors,
-        (state, previous) -> cost(previous, state),
+        (state, previous) -> _checkcost(cost(previous, state), previous, state),
         backward_heuristic,
         forward_heuristic,
       ),

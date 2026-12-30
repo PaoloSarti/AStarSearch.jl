@@ -287,7 +287,7 @@ function parallel_idastar(
   key = _choosekey(key, hashfn)
   ntasks >= 1 || throw(ArgumentError("ntasks must be at least 1, not $ntasks"))
   start_time = time()
-  weightedheuristic = _weighted(heuristic, weight)
+  weightedheuristic = _weighted(heuristic, _checkweight(weight))
   start_heuristic = weightedheuristic(start, goal)
 
   return _parallel_idastar_with_cost_type(

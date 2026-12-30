@@ -44,7 +44,7 @@ The search calls it only for the states that it explores, so there is no need to
 
 ## Cost
 
-`cost(state, neighbour)` returns the cost of a move, that can't be negative. By default every move costs 1, and the best path is the one with the fewest moves.
+`cost(state, neighbour)` returns the cost of a move. It can't be negative or `NaN`, otherwise the search throws an `ArgumentError`. By default every move costs 1, and the best path is the one with the fewest moves.
 
 It is faster if `cost` and `heuristic` always return the same type of number, for example both integers.
 
@@ -134,7 +134,7 @@ The search functions return a structure with these fields:
 ## Limiting the Search
 
   - `timeout`: the search ends after this number of seconds. It can take slightly longer
-  - `maxcost`: paths with a higher cost are ignored, except by the uninformed searches, so the result can be `:nopath` even if there is one
+  - `maxcost`: paths with a higher cost are ignored, so the result can be `:nopath` even if there is one
   - `enable_closedset = false`: only the states that are still open are remembered. It uses less memory if states are rarely reached twice, but otherwise they are explored many times. Only consider it if the state space has no loops
 
 If the search is too slow or doesn't fit in memory, see [Choosing an Algorithm](algorithms.md).

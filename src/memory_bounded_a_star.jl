@@ -169,7 +169,7 @@ function _visit!(
         continue
       end
 
-      g = node.g + cost(node.data, neighbour)
+      g = node.g + _checkcost(cost(node.data, neighbour), node.data, neighbour)
       GCost = promote_type(TCost, typeof(g))
       if GCost !== TCost
         return WidenCost{GCost}()
@@ -228,6 +228,10 @@ function _continue!(
   enable_closedset,
   reopen_closedset,
 ) where {TState, TCost <: Number, TKey}
+  # From now on the cheaper paths to closed states can't be stored to use them later: if there is a
+  # `maxcost` they always have to be visited, see `_reopen!`
+  _reopen!(astar_state)
+  reopen_closedset |= maxcost < Inf
   nodes = astar_state.nodes
   openheap = astar_state.openheap
   start = nodes[1].data
@@ -363,7 +367,7 @@ function memory_bounded_astar(
 )
   key = _choosekey(key, hashfn)
   start_time = time()
-  weightedheuristic = _weighted(heuristic, weight)
+  weightedheuristic = _weighted(heuristic, _checkweight(weight))
   start_heuristic = weightedheuristic(start, goal)
 
   return _astar_with_cost_type(
