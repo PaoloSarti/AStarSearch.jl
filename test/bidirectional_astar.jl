@@ -205,7 +205,8 @@
         weight = one(T),
       )
       @test res.status == :success
-      @test res.cost === T(80)
+      # the cost is never a smaller integer than `Int64`, that could overflow
+      @test res.cost === promote_type(T, Int64)(80)
       @test res.path == 0:80
     end
 
