@@ -138,3 +138,25 @@ The search functions return a structure with these fields:
   - `enable_closedset = false`: only the states that are still open are remembered. It uses less memory if states are rarely reached twice, but otherwise they are explored many times. Only consider it if the state space has no loops
 
 If the search is too slow or doesn't fit in memory, see [Choosing an Algorithm](algorithms.md).
+
+## Faster First Call
+
+Julia compiles the search together with your functions the first time that you call it in a session, and this usually takes about a second or less. If your problem is in a package, run a small search at the end of its module: Julia does it while precompiling the package, and saves the compiled code.
+
+```julia
+module MyProblem
+
+using AStarSearch
+
+neighbours((x, y)) = [(x + 1, y), (x, y + 1), (x + 1, y + 1)]
+distance(a, b) = maximum(abs.(a .- b))
+
+solve(start, goal) = astar(neighbours, start, goal; heuristic = distance)
+
+# compiles `solve` when the package is precompiled
+solve((0, 0), (2, 2))
+
+end
+```
+
+The small search needs the same functions, options and types as the real ones, otherwise Julia has to compile again. In a package like this one, the first call went from about 0.5 seconds to less than a millisecond.
