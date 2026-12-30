@@ -97,7 +97,8 @@ function _idastar_iteration!(
   isgoal,
   key,
   timeout,
-  maxcost,
+  limits,
+  weight,
   worker = nothing,
 ) where {TState, TCost <: Number, TKey}
   stack = search_state.stack
@@ -115,7 +116,7 @@ function _idastar_iteration!(
     push!(path, node.data)
     push!(pathkeys, node.statekey)
 
-    if isgoal(node.data, goal)
+    if isgoal(node.data, goal) && node.g < limits.upperbound
       return _result(search_state, :success, path, node.g)
     end
 
@@ -149,11 +150,15 @@ function _idastar_iteration!(
         return WidenCost{GCost}()
       end
 
-      if g > maxcost
+      if g > limits.maxcost
         continue
       end
 
-      neighbourheuristic = heuristic(neighbour, goal)
+      estimate = heuristic(neighbour, goal)
+      if _isuseless(limits, g, estimate)
+        continue
+      end
+      neighbourheuristic = _applyweight(weight, estimate)
       HCost = promote_type(TCost, typeof(neighbourheuristic))
       if HCost !== TCost
         return WidenCost{HCost}()
@@ -246,7 +251,7 @@ end
 
 """
   idastar(neighbours, start, goal;
-          heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, key=identity, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false, weight=1, tablesize=2^16)
+          heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, key=identity, timeout=Inf, maxcost=Inf, upperbound=Inf, enable_closedset=true, reopen_closedset=false, weight=1, tablesize=2^16)
 
 Execute the IDA* (iterative deepening A*) algorithm to get the best path from the start state to reach a goal condition.
 It finds paths with the same cost as `astar`, but it doesn't keep the visited states: the memory it needs only grows with the length of the path.
@@ -284,6 +289,7 @@ function idastar(
   key = identity,
   timeout = Inf,
   maxcost = Inf,
+  upperbound = Inf,
   enable_closedset = true,
   reopen_closedset = false,
   weight = 1,
@@ -292,8 +298,10 @@ function idastar(
 )
   key = _choosekey(key, hashfn)
   start_time = time()
-  weightedheuristic = _weighted(heuristic, _checkweight(weight))
-  start_heuristic = weightedheuristic(start, goal)
+  limits = CostLimits(maxcost, upperbound)
+  heuristicweight = _checkweight(weight)
+  checkedheuristic = _checked(heuristic)
+  start_heuristic = _applyweight(heuristicweight, checkedheuristic(start, goal))
 
   return _idastar_with_cost_type(
     typeof(start_heuristic),
@@ -302,6 +310,16 @@ function idastar(
     start_heuristic,
     start_time,
     enable_closedset ? tablesize : 0,
-    (neighbours, goal, weightedheuristic, cost, isgoal, key, timeout, maxcost),
+    (
+      neighbours,
+      goal,
+      checkedheuristic,
+      cost,
+      isgoal,
+      key,
+      timeout,
+      limits,
+      heuristicweight,
+    ),
   )
 end

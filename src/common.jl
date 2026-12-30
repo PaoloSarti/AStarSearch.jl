@@ -63,14 +63,48 @@ end
   )
 end
 
-# The heuristic multiplied by the weight. The weight comes from `_checkweight`, so the result is
-# never a small integer, that could overflow when the costs are added to it
-_weighted(heuristic, weight) =
-  (state, goal) -> _weightedestimate(heuristic, weight, state, goal)
+# The limits on the cost of the paths to look for
+struct CostLimits{TMax, TUpper}
+  # the paths can cost up to this
+  maxcost::TMax
+  # they have to cost less than this. Unlike `maxcost`, it is also compared with the estimated total
+  # cost, to ignore the states that can only lead to paths that aren't cheaper
+  upperbound::TUpper
 
-@inline function _weightedestimate(heuristic, weight, state, goal)
+  function CostLimits(maxcost, upperbound)
+    isnan(upperbound) && throw(ArgumentError("the upperbound can't be NaN"))
+    return new{typeof(maxcost), typeof(upperbound)}(maxcost, upperbound)
+  end
+end
+
+# Whether a path that already costs `g` is over the limits
+@inline _isover(limits::CostLimits, g) =
+  g > limits.maxcost || (limits.upperbound < Inf && g >= limits.upperbound)
+
+# Whether no path that goes through a state can cost less than the upper bound. `h` must not be
+# multiplied by the weight. If this is false `g` is lower than the bound too, even if `h` is negative.
+# It isn't needed for a cheaper path to a state that already passed this check.
+# The first comparison is only there because it is faster than the other one, that is between
+# different types when the costs are integers and there isn't a bound
+@inline _isuseless(limits::CostLimits, g, h) =
+  limits.upperbound < Inf && g + max(h, zero(h)) >= limits.upperbound
+
+# Whether the limits could have cut the paths that go through a state reached with an expensive path,
+# but not the ones that go through it after a cheaper one
+_islimited(limits::CostLimits) = limits.maxcost < Inf || limits.upperbound < Inf
+
+# The heuristic without the weight. The result is never a small integer, that could overflow when
+# the costs are added to it
+_checked(heuristic) = (state, goal) -> _checkedestimate(heuristic, state, goal)
+
+@inline function _checkedestimate(heuristic, state, goal)
   h = heuristic(state, goal)
   isnan(h) && _invalidheuristic(state)
+  return one(Int64) * h
+end
+
+# The weight comes from `_checkweight`
+@inline function _applyweight(weight, h)
   weighted = weight * h
   # an infinite heuristic with a weight of 0
   return isnan(weighted) ? oftype(weighted, h) : weighted

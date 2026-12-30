@@ -247,7 +247,7 @@ end
 
 """
   parallel_idastar(neighbours, start, goal;
-                   heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, key=identity, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false, weight=1, tablesize=2^16, ntasks=Threads.nthreads())
+                   heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, key=identity, timeout=Inf, maxcost=Inf, upperbound=Inf, enable_closedset=true, reopen_closedset=false, weight=1, tablesize=2^16, ntasks=Threads.nthreads())
 
 Execute the same algorithm as [`idastar`](@ref) with more threads, that split each iteration of the search.
 It finds paths with the same cost if the heuristic is optimistic, but when there is more than one it can return a different one each time.
@@ -277,6 +277,7 @@ function parallel_idastar(
   key = identity,
   timeout = Inf,
   maxcost = Inf,
+  upperbound = Inf,
   enable_closedset = true,
   reopen_closedset = false,
   weight = 1,
@@ -287,8 +288,10 @@ function parallel_idastar(
   key = _choosekey(key, hashfn)
   ntasks >= 1 || throw(ArgumentError("ntasks must be at least 1, not $ntasks"))
   start_time = time()
-  weightedheuristic = _weighted(heuristic, _checkweight(weight))
-  start_heuristic = weightedheuristic(start, goal)
+  limits = CostLimits(maxcost, upperbound)
+  heuristicweight = _checkweight(weight)
+  checkedheuristic = _checked(heuristic)
+  start_heuristic = _applyweight(heuristicweight, checkedheuristic(start, goal))
 
   return _parallel_idastar_with_cost_type(
     typeof(start_heuristic),
@@ -297,7 +300,17 @@ function parallel_idastar(
     start_heuristic,
     start_time,
     enable_closedset ? tablesize : 0,
-    (neighbours, goal, weightedheuristic, cost, isgoal, key, timeout, maxcost),
+    (
+      neighbours,
+      goal,
+      checkedheuristic,
+      cost,
+      isgoal,
+      key,
+      timeout,
+      limits,
+      heuristicweight,
+    ),
     ntasks,
   )
 end

@@ -13,6 +13,7 @@ result = astar(
   key = identity,            # what identifies a state
   timeout = Inf,             # limit on the time, in seconds
   maxcost = Inf,             # limit on the cost of the path
+  upperbound = Inf,          # cost of a path that is already known
   enable_closedset = true,   # avoid visiting states again
   reopen_closedset = false,  # needed with inconsistent heuristics
   weight = 1,                # more than 1 is faster, but less precise
@@ -137,7 +138,24 @@ The REPL only displays a summary, with the first and the last state of the path:
 
   - `timeout`: the search ends after this number of seconds. It can take slightly longer
   - `maxcost`: paths with a higher cost are ignored, so the result can be `:nopath` even if there is one
+  - `upperbound`: only paths that cost less than this are found, see below
   - `enable_closedset = false`: only the states that are still open are remembered. It uses less memory if states are rarely reached twice, but otherwise they are explored many times. Only consider it if the state space has no loops
+
+### Starting from a Known Path
+
+If you already know a path to the goal, for example from a faster algorithm or from a search with a `weight`, pass its cost as the `upperbound`. The search looks only for a cheaper one:
+
+```julia
+known = astar(neighbours, start, goal; heuristic = h, weight = 2)
+better = astar(neighbours, start, goal; heuristic = h, upperbound = known.cost)
+best = better.status == :nopath ? known : better
+```
+
+  - `:success` means that a cheaper path was found, and `:nopath` that there isn't any, so the known one is already the best
+  - The states where `g + h` isn't lower than the bound are never stored, because they can't lead to a cheaper path. `maxcost` instead is only compared with `g`, and also accepts the paths that cost exactly as much as the limit
+  - The heuristic has to be optimistic, otherwise a cheaper path could be missed. The `weight` doesn't matter, because the bound is compared with the heuristic without it. [`bidirectional_astar`](@ref) also needs a consistent heuristic, unless `reopen_closedset` is true
+
+`astar` explores nearly the same states with or without a bound, so the gain is mostly in memory. It is high when each state has many neighbours that are much worse than the best path: in the [sequence alignment example](@ref "Saving Memory") the open set becomes 8 times smaller. It is almost nothing in the 15 puzzle, where the open states are nearly all as good as the best path. The gain in time is higher when the known path is already the best one: `idastar` skips its last iteration, that is the longest one.
 
 If the search is too slow or doesn't fit in memory, see [Choosing an Algorithm](algorithms.md).
 

@@ -271,7 +271,7 @@ end
   key,
   g,
   parent,
-  (goal, heuristic, weight, reopen_closedset),
+  (goal, heuristic, weight, limits, reopen_closedset),
 ) where {TState, TCost}
   nodes = worker.nodes
   # 0 if the state is not known
@@ -282,8 +282,8 @@ end
     if HCost !== TCost
       return WidenCost{HCost}()
     end
-    if isinf(g + h) && parent != 0
-      # the goal can't be reached from here. The start is always expanded, like in `astar`
+    if (isinf(g + h) || _isuseless(limits, g, h)) && parent != 0
+      # the goal can't be reached from here, or not with a cheaper path. The start is always expanded, like in `astar`
       return nothing
     end
     h = convert(TCost, h)
@@ -396,7 +396,7 @@ function _parallel_astar_worker!(
   isgoal,
   key,
   timeout,
-  maxcost,
+  limits,
   enable_closedset,
   reopen_closedset,
   weight,
@@ -404,7 +404,7 @@ function _parallel_astar_worker!(
   ntasks = length(pool.beds)
   nodes = worker.nodes
   openheap = worker.openheap
-  addparams = (goal, heuristic, weight, reopen_closedset)
+  addparams = (goal, heuristic, weight, limits, reopen_closedset)
   lastflush = lastyield = time_ns()
 
   while true
@@ -444,7 +444,7 @@ function _parallel_astar_worker!(
     worker.status[index] = PARALLEL_CLOSED
     id = _nodeid(worker.id, index, ntasks)
 
-    if isgoal(node.data, goal)
+    if isgoal(node.data, goal) && node.g < limits.upperbound
       _foundgoal!(pool, node.g, id)
       continue
     end
@@ -474,7 +474,7 @@ function _parallel_astar_worker!(
         return WidenCost{GCost}()
       end
 
-      if g > maxcost || !_canimprove(pool, g)
+      if _isover(limits, g) || !_canimprove(pool, g)
         continue
       end
 
@@ -600,7 +600,7 @@ end
 
 """
   parallel_astar(neighbours, start, goal;
-                 heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, key=identity, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false, weight=1, ntasks=Threads.nthreads())
+                 heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, key=identity, timeout=Inf, maxcost=Inf, upperbound=Inf, enable_closedset=true, reopen_closedset=false, weight=1, ntasks=Threads.nthreads())
 
 Execute the A* algorithm with more threads: each one stores and expands a part of the states, chosen from their hash (it is the HDA* algorithm).
 It finds paths with the same cost as `astar` if the heuristic is optimistic, but when there is more than one it can return a different one each time.
@@ -633,6 +633,7 @@ function parallel_astar(
   key = identity,
   timeout = Inf,
   maxcost = Inf,
+  upperbound = Inf,
   enable_closedset = true,
   reopen_closedset = false,
   weight = 1,
@@ -644,7 +645,7 @@ function parallel_astar(
   start_time = time()
   heuristicweight = _checkweight(weight)
   # the weight is applied later, because it's different for the states expanded again
-  checkedheuristic = _weighted(heuristic, 1)
+  checkedheuristic = _checked(heuristic)
 
   return _parallel_astar_with_cost_type(
     typeof(heuristicweight * checkedheuristic(start, goal)),
@@ -660,7 +661,7 @@ function parallel_astar(
       isgoal,
       key,
       timeout,
-      maxcost,
+      CostLimits(maxcost, upperbound),
       enable_closedset,
       reopen_closedset,
       heuristicweight,

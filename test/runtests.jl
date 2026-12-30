@@ -35,6 +35,7 @@ julia_files(dir) = filter(endswith(".jl"), readdir(joinpath(ROOT, dir); join = t
   include("parallel_idastar.jl")
   include("memory_bounded_astar.jl")
   include("weighted.jl")
+  include("upperbound.jl")
   include("anytime_astar.jl")
   include("bidirectional_astar.jl")
   include("show.jl")

@@ -276,6 +276,15 @@ align(problem; search = anytime_astar, weight = 1.02)
 | 8        | 4           | 454 MB            | 75 MB                                      |
 | 7        | 3           | 798 MB            | 254 MB                                     |
 
+`astar` can do the same if it already knows an alignment, whose cost is the [`upperbound`](@ref "Starting from a Known Path"). A search with a `weight` finds a good one in a few milliseconds:
+
+```julia
+known = align(problem; heuristic, weight = 1.02)
+better = align(problem; heuristic, upperbound = known.cost)
+```
+
+With 8 proteins and a penalty of 5, this leaves 116,000 states in the open set instead of 913,000.
+
 With 8 proteins and a penalty of 3 the problem is still too hard: `parallel_astar` uses up 15 GB of memory, while `anytime_astar` with `weight = 1.02` immediately finds an alignment and stays under 3 GB, but after 280 seconds it isn't sure that it is the best one.
 
 ## References

@@ -29,6 +29,7 @@
       key = string,
       timeout = 60,
       maxcost = 100,
+      upperbound = 100,
       reopen_closedset = true,
     )
     @test res isa AStarResult{State, Float64}
@@ -62,6 +63,7 @@
       key = string,
       timeout = 60,
       maxcost = 100,
+      upperbound = 100,
       tablesize = 100,
     )
     @test res isa AStarResult{State, Float64}
@@ -89,6 +91,7 @@
         key = string,
         timeout = 60,
         maxcost = 100,
+        upperbound = 100,
         reopen_closedset = true,
         weight = 1.5,
         maxstates,
@@ -113,6 +116,7 @@
       key = string,
       timeout = 60,
       maxcost = 100,
+      upperbound = 100,
       weight = 2.5,
     )
     @test res isa AnytimeAStarResult{State, Float64}

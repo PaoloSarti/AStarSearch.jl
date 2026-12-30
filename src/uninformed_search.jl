@@ -47,11 +47,11 @@ end
 # With a limit on the depth or on the cost, a state already expanded has to be expanded again
 # when it is reached with fewer steps or a lower cost, because more of its descendants are now
 # within the limit
-function _isclosed(search_state::DepthFirstSearchState, statekey, node, maxcost, maxdepth)
+function _isclosed(search_state::DepthFirstSearchState, statekey, node, limits, maxdepth)
   visit = get(search_state.closedset, statekey, nothing)
   return !isnothing(visit) &&
          (maxdepth >= typemax(Int64) || visit.depth <= node.depth) &&
-         (maxcost == Inf || visit.g <= node.g)
+         (!_islimited(limits) || visit.g <= node.g)
 end
 
 # Returns the result, or the wider cost type that is needed, and whether some states were ignored
@@ -65,7 +65,7 @@ function _depthfirst!(
   key,
   start_time,
   timeout,
-  maxcost,
+  limits,
   maxdepth,
   enable_closedset,
 ) where {TState, TCost, TKey}
@@ -76,7 +76,7 @@ function _depthfirst!(
 
   while !isempty(openset)
     node = pop!(openset)
-    if isgoal(node.data, goal)
+    if isgoal(node.data, goal) && node.g < limits.upperbound
       return _uninformedresult(:success, node, search_state), cutoff
     end
 
@@ -87,7 +87,7 @@ function _depthfirst!(
     if enable_closedset
       node_key = key(node.data)
       # the same state can be pushed more than once before being expanded
-      _isclosed(search_state, node_key, node, maxcost, maxdepth) && continue
+      _isclosed(search_state, node_key, node, limits, maxdepth) && continue
       previous = get(closedset, node_key, nothing)
       lowest = isnothing(previous) ? node.g : min(previous.lowest, node.g)
       closedset[node_key] = UninformedVisit{TCost}(node.depth, node.g, lowest)
@@ -101,14 +101,14 @@ function _depthfirst!(
         return WidenCost{GCost}(), cutoff
       end
 
-      if g > maxcost
+      if _isover(limits, g)
         continue
       end
 
       neighbour_node =
         UninformedSearchNode{TState, TCost}(neighbour, g, node.depth + 1, node)
       if enable_closedset &&
-         _isclosed(search_state, key(neighbour), neighbour_node, maxcost, maxdepth)
+         _isclosed(search_state, key(neighbour), neighbour_node, limits, maxdepth)
         continue
       end
       if neighbour_node.depth > maxdepth
@@ -141,7 +141,7 @@ function _depthfirst(
   key,
   start_time,
   timeout,
-  maxcost,
+  limits,
   maxdepth,
   enable_closedset,
 ) where {TCost}
@@ -154,7 +154,7 @@ function _depthfirst(
     key,
     start_time,
     timeout,
-    maxcost,
+    limits,
     maxdepth,
     enable_closedset,
   )
@@ -164,8 +164,8 @@ end
 """
 Execute a depth-first search given the neighbours function, a start and a goal.
 It takes the same arguments as [`astar`](@ref), but `heuristic`, `reopen_closedset` and `weight`
-have no effect, and `cost` is only used for `maxcost` and for the cost of the returned path: the
-search doesn't try to lower it.
+have no effect, and `cost` is only used for `maxcost`, `upperbound` and for the cost of the
+returned path: the search doesn't try to lower it.
 Use the `maxdepth` parameter to limit the search to a certain depth.
 
 # References
@@ -181,6 +181,7 @@ function depthfirst(
   key = identity,
   timeout = Inf,
   maxcost = Inf,
+  upperbound = Inf,
   enable_closedset = true,
   reopen_closedset = false,
   weight = 1,
@@ -199,18 +200,18 @@ function depthfirst(
       _choosekey(key, hashfn),
       time(),
       timeout,
-      maxcost,
+      CostLimits(maxcost, upperbound),
       maxdepth,
       enable_closedset,
     ),
   )
 end
 
-# Whether two searches with different limits on the depth expanded the same states. With a
-# `maxcost` their lowest costs have to be the same too, otherwise the next search could reach more
-function _samestates(closedset, previous, maxcost)
+# Whether two searches with different limits on the depth expanded the same states. With a limit on
+# the cost their lowest costs have to be the same too, otherwise the next search could reach more
+function _samestates(closedset, previous, limits)
   length(closedset) == length(previous) || return false
-  return maxcost == Inf ||
+  return !_islimited(limits) ||
          all(((statekey, visit),) -> previous[statekey].lowest == visit.lowest, closedset)
 end
 
@@ -224,7 +225,7 @@ function _iterative_deepening(
   key,
   start_time,
   timeout,
-  maxcost,
+  limits,
   maxdepth,
   enable_closedset,
 ) where {TCost}
@@ -244,7 +245,7 @@ function _iterative_deepening(
       key,
       start_time,
       timeout,
-      maxcost,
+      limits,
       depth,
       enable_closedset,
     )
@@ -253,7 +254,7 @@ function _iterative_deepening(
     end
     # the closed set contains every state within `depth` steps from the start
     if !cutoff ||
-       (enable_closedset && _samestates(search_state.closedset, previous, maxcost))
+       (enable_closedset && _samestates(search_state.closedset, previous, limits))
       return res
     end
     depth += 1
@@ -268,8 +269,8 @@ increasing the depth can't reach any new state. If `enable_closedset` is false t
 guaranteed when the state space has no loops.
 
 It takes the same arguments as [`astar`](@ref), but `heuristic`, `reopen_closedset` and `weight`
-have no effect, and `cost` is only used for `maxcost` and for the cost of the returned path: with
-costs that aren't all the same, there could be a cheaper path with more steps.
+have no effect, and `cost` is only used for `maxcost`, `upperbound` and for the cost of the
+returned path: with costs that aren't all the same, there could be a cheaper path with more steps.
 
 # References
 - Korf, R. E. (1985). [Depth-first iterative-deepening: An optimal admissible tree search](https://doi.org/10.1016/0004-3702%2885%2990084-0). Artificial Intelligence 27(1), 97-109
@@ -284,6 +285,7 @@ function iterative_deepening(
   key = identity,
   timeout = Inf,
   maxcost = Inf,
+  upperbound = Inf,
   enable_closedset = true,
   reopen_closedset = false,
   weight = 1,
@@ -302,7 +304,7 @@ function iterative_deepening(
       _choosekey(key, hashfn),
       time(),
       timeout,
-      maxcost,
+      CostLimits(maxcost, upperbound),
       maxdepth,
       enable_closedset,
     ),
@@ -316,11 +318,11 @@ struct BreadthFirstSearchState{TState, TCost <: Number, TKey}
   closedset::Dict{TKey, TCost}
 end
 
-# The states are expanded from the closest to the start, so only `maxcost` can require to expand one
-# of them again
-function _isclosed(search_state::BreadthFirstSearchState, statekey, g, maxcost)
+# The states are expanded from the closest to the start, so only a limit on the cost can require to
+# expand one of them again
+function _isclosed(search_state::BreadthFirstSearchState, statekey, g, limits)
   closed_g = get(search_state.closedset, statekey, nothing)
-  return !isnothing(closed_g) && (maxcost == Inf || closed_g <= g)
+  return !isnothing(closed_g) && (!_islimited(limits) || closed_g <= g)
 end
 
 function _breadthfirst(
@@ -333,7 +335,7 @@ function _breadthfirst(
   key,
   start_time,
   timeout,
-  maxcost,
+  limits,
   maxdepth,
   enable_closedset,
 ) where {TCost, TState}
@@ -343,7 +345,7 @@ function _breadthfirst(
 
   while !isempty(openset)
     node = popfirst!(openset)
-    if isgoal(node.data, goal)
+    if isgoal(node.data, goal) && node.g < limits.upperbound
       return _uninformedresult(:success, node, search_state)
     end
 
@@ -354,7 +356,7 @@ function _breadthfirst(
     if enable_closedset
       node_key = key(node.data)
       # the same state can be pushed more than once before being expanded
-      _isclosed(search_state, node_key, node.g, maxcost) && continue
+      _isclosed(search_state, node_key, node.g, limits) && continue
       search_state.closedset[node_key] = node.g
     end
 
@@ -367,8 +369,8 @@ function _breadthfirst(
         return WidenCost{GCost}()
       end
 
-      if g > maxcost ||
-         (enable_closedset && _isclosed(search_state, key(neighbour), g, maxcost))
+      if _isover(limits, g) ||
+         (enable_closedset && _isclosed(search_state, key(neighbour), g, limits))
         continue
       end
       push!(openset, UninformedSearchNode{TState, TCost}(neighbour, g, new_depth, node))
@@ -384,8 +386,8 @@ The path found has the minimum number of steps. Use the `maxdepth` parameter to 
 a certain depth.
 
 It takes the same arguments as [`astar`](@ref), but `heuristic`, `reopen_closedset` and `weight`
-have no effect, and `cost` is only used for `maxcost` and for the cost of the returned path: with
-costs that aren't all the same, there could be a cheaper path with more steps.
+have no effect, and `cost` is only used for `maxcost`, `upperbound` and for the cost of the
+returned path: with costs that aren't all the same, there could be a cheaper path with more steps.
 
 # References
 - Moore, E. F. (1959). The shortest path through a maze. Proceedings of the International Symposium on the Theory of Switching, Part II, 285-292
@@ -400,6 +402,7 @@ function breadthfirst(
   key = identity,
   timeout = Inf,
   maxcost = Inf,
+  upperbound = Inf,
   enable_closedset = true,
   reopen_closedset = false,
   weight = 1,
@@ -418,7 +421,7 @@ function breadthfirst(
       _choosekey(key, hashfn),
       time(),
       timeout,
-      maxcost,
+      CostLimits(maxcost, upperbound),
       maxdepth,
       enable_closedset,
     ),
