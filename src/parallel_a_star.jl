@@ -282,6 +282,10 @@ end
     if HCost !== TCost
       return WidenCost{HCost}()
     end
+    if isinf(g + h) && parent != 0
+      # the goal can't be reached from here. The start is always expanded, like in `astar`
+      return nothing
+    end
     h = convert(TCost, h)
     status = PARALLEL_OPEN
   else

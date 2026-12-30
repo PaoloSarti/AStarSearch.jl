@@ -30,7 +30,8 @@ the patterns that can reach it.
 
 # Usage
 `database(pattern)` returns the cost to reach the goal from a pattern. If the goal can't be reached
-it returns `typemax(type)`. The table is in the `costs` field.
+it returns `typemax(type)`: if `type` is `Int64`, replace it with `Inf` in the heuristic, because
+adding a cost to it would overflow. The table is in the `costs` field.
 
 To combine more databases in a heuristic:
 - The maximum of their costs is always valid

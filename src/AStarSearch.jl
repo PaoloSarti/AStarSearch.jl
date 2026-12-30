@@ -26,8 +26,8 @@ A collection of state space search algorithms, with A* and its variants at the c
 - The best path searched from both sides, when the goal is a known state: `bidirectional_astar`
 - Strong heuristics from a simplified version of the problem: `PatternDatabase`, with
   `permutationindex` and `permutationcount` to number the patterns
-- Helper functions: `defaultheuristic`, `defaultcost`, `defaultisgoal`, `reconstructpath`
-- Types: `AStarNode`, `AStarResult`, `AnytimeAStarResult`, `UninformedSearchResult`
+- Helper functions: `defaultheuristic`, `defaultcost`, `defaultisgoal`
+- Types: `AStarResult`, `AnytimeAStarResult`
 - Uninformed search: `depthfirst`, `breadthfirst`, `iterative_deepening`
 """
 module AStarSearch
@@ -36,8 +36,8 @@ export astar, parallel_astar, idastar, parallel_idastar, anytime_astar, bidirect
 export memory_bounded_astar
 export depthfirst, breadthfirst, iterative_deepening
 export PatternDatabase, permutationindex, permutationcount
-export defaultheuristic, defaultcost, defaultisgoal, reconstructpath
-export AStarNode, AStarResult, AnytimeAStarResult, UninformedSearchResult
+export defaultheuristic, defaultcost, defaultisgoal
+export AStarResult, AnytimeAStarResult
 
 include("common.jl")
 include("uninformed_search.jl")
@@ -50,5 +50,9 @@ include("memory_bounded_a_star.jl")
 include("anytime_a_star.jl")
 include("bidirectional_a_star.jl")
 include("pattern_database.jl")
+
+# until version 0.10 the uninformed searches had their own type for the result
+Base.@deprecate_binding UninformedSearchResult AStarResult
+export UninformedSearchResult
 
 end # module

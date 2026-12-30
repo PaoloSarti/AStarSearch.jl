@@ -264,7 +264,7 @@ It returns the same structure as `astar`, with these differences:
 
 # Arguments
 The arguments are the same as `astar`, except for:
-- `heuristic`: it only has to be optimistic (never more than the real cost) to be sure to get the best path, even if it's not consistent. States with an infinite heuristic are ignored
+- `heuristic`: it only has to be optimistic (never more than the real cost) to be sure to get the best path, even if it's not consistent
 - `tablesize`: how many visited states to remember at most, by default 65536 (2^16), a few MB. It is allocated when the search starts. A bigger table avoids more repeated visits, but it is slower to access and it uses more memory; 0 disables it. The cost of the path doesn't depend on it
 - `enable_closedset`: false is the same as `tablesize = 0`
 - `reopen_closedset`: it has no effect, a state is always visited again when a cheaper path to it is found

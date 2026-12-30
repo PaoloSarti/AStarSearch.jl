@@ -178,6 +178,11 @@ function _anytime_round!(
         h = known.h
       end
 
+      if isinf(g + h)
+        # the goal can't be reached from here
+        continue
+      end
+
       if !_canimprove(search_state, g, h)
         continue
       end
