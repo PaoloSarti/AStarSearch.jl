@@ -120,7 +120,7 @@
         heuristic,
         cost = (a, b) -> 1,
         isgoal,
-        hashfn = string,
+        key = string,
         timeout = 60,
         maxcost = 100,
         enable_closedset,

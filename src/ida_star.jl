@@ -1,7 +1,7 @@
 # A state waiting to be expanded in the current iteration of IDA*
-struct IDAStarNode{TState, TCost <: Number, THash}
+struct IDAStarNode{TState, TCost <: Number, TKey}
   data::TState
-  statehash::THash
+  statekey::TKey
   g::TCost
   f::TCost
   # number of steps from the start
@@ -9,23 +9,23 @@ struct IDAStarNode{TState, TCost <: Number, THash}
 end
 
 # Entry of the bounded table of visited states
-struct VisitedEntry{TCost <: Number, THash}
-  statehash::THash
+struct VisitedEntry{TCost <: Number, TKey}
+  statekey::TKey
   g::TCost
   # iteration of the last visit: the entries of the previous ones are outdated, because now
   # the search can go further from the same state
   iteration::Int64
 end
 
-mutable struct IDAStarSearchState{TState, TCost <: Number, THash}
+mutable struct IDAStarSearchState{TState, TCost <: Number, TKey}
   # states to expand: at most the neighbours of the states in the current path
-  stack::Vector{IDAStarNode{TState, TCost, THash}}
-  # states from the start to the one that is being expanded, and their hashes
+  stack::Vector{IDAStarNode{TState, TCost, TKey}}
+  # states from the start to the one that is being expanded, and their keys
   path::Vector{TState}
-  pathhashes::Vector{THash}
-  # indexed by hash, a state takes the place of another one when the slot is the same.
-  # Empty if the table is disabled
-  visited::Vector{VisitedEntry{TCost, THash}}
+  pathkeys::Vector{TKey}
+  # indexed by the hash of the key, a state takes the place of another one when the slot is the
+  # same. Empty if the table is disabled
+  visited::Vector{VisitedEntry{TCost, TKey}}
   iteration::Int64
   # expanded states in all the iterations
   expanded::Int64
@@ -37,11 +37,11 @@ end
 
 # Whether the state is in the path. The keys are compared with `isequal`, like in a `Dict`, and
 # without stopping at the first match: paths are short and matches are rare,
-# so it is faster to compare many hashes at once
-function _inpath(pathhashes, statehash)
+# so it is faster to compare many keys at once
+function _inpath(pathkeys, statekey)
   found = false
-  @inbounds @simd for i in eachindex(pathhashes)
-    found |= isequal(pathhashes[i], statehash)
+  @inbounds @simd for i in eachindex(pathkeys)
+    found |= isequal(pathkeys[i], statekey)
   end
   return found
 end
@@ -49,19 +49,19 @@ end
 # Whether the state was already visited in this iteration with a path that isn't more
 # expensive. If it wasn't, this visit is stored in the table
 function _isvisited!(
-  search_state::IDAStarSearchState{TState, TCost, THash},
-  statehash,
+  search_state::IDAStarSearchState{TState, TCost, TKey},
+  statekey,
   g,
-) where {TState, TCost, THash}
+) where {TState, TCost, TKey}
   visited = search_state.visited
-  slot = mod1(hash(statehash), length(visited)) % Int
+  slot = mod1(hash(statekey), length(visited)) % Int
   entry = visited[slot]
   if entry.iteration == search_state.iteration &&
-     isequal(entry.statehash, statehash) &&
+     isequal(entry.statekey, statekey) &&
      entry.g <= g
     return true
   end
-  visited[slot] = VisitedEntry{TCost, THash}(statehash, g, search_state.iteration)
+  visited[slot] = VisitedEntry{TCost, TKey}(statekey, g, search_state.iteration)
   return false
 end
 
@@ -87,7 +87,7 @@ end
 # `parallel_idastar` passes a `worker`, to end the search from another thread and to give it some
 # states. Without it the compiler removes the checks
 function _idastar_iteration!(
-  search_state::IDAStarSearchState{TState, TCost, THash},
+  search_state::IDAStarSearchState{TState, TCost, TKey},
   start_node,
   limit::TCost,
   neighbours,
@@ -95,14 +95,14 @@ function _idastar_iteration!(
   heuristic,
   cost,
   isgoal,
-  hashfn,
+  key,
   timeout,
   maxcost,
   worker = nothing,
-) where {TState, TCost <: Number, THash}
+) where {TState, TCost <: Number, TKey}
   stack = search_state.stack
   path = search_state.path
-  pathhashes = search_state.pathhashes
+  pathkeys = search_state.pathkeys
   usetable = !isempty(search_state.visited)
   nextlimit = limit
   push!(stack, start_node)
@@ -111,9 +111,9 @@ function _idastar_iteration!(
     node = pop!(stack)
     # go back to the parent of this node
     resize!(path, node.depth)
-    resize!(pathhashes, node.depth)
+    resize!(pathkeys, node.depth)
     push!(path, node.data)
-    push!(pathhashes, node.statehash)
+    push!(pathkeys, node.statekey)
 
     if isgoal(node.data, goal)
       return _result(search_state, :success, path, node.g)
@@ -123,7 +123,7 @@ function _idastar_iteration!(
       return _result(search_state, :timeout, search_state.best_path, search_state.best_cost)
     end
 
-    if usetable && _isvisited!(search_state, node.statehash, node.g)
+    if usetable && _isvisited!(search_state, node.statekey, node.g)
       continue
     end
 
@@ -138,8 +138,8 @@ function _idastar_iteration!(
 
     firstneighbour = length(stack) + 1
     for neighbour in neighbours(node.data)
-      neighbourhash = hashfn(neighbour)
-      if _inpath(pathhashes, neighbourhash)
+      neighbourkey = key(neighbour)
+      if _inpath(pathkeys, neighbourkey)
         continue
       end
 
@@ -168,7 +168,7 @@ function _idastar_iteration!(
       else
         push!(
           stack,
-          IDAStarNode{TState, TCost, THash}(neighbour, neighbourhash, g, f, node.depth + 1),
+          IDAStarNode{TState, TCost, TKey}(neighbour, neighbourkey, g, f, node.depth + 1),
         )
       end
     end
@@ -184,18 +184,18 @@ end
 function _idastar_start(
   ::Type{TCost},
   start::TState,
-  start_hash::THash,
+  start_key::TKey,
   start_heuristic,
   start_time,
   tablesize,
-) where {TCost <: Number, TState, THash}
+) where {TCost <: Number, TState, TKey}
   start_node =
-    IDAStarNode{TState, TCost, THash}(start, start_hash, zero(TCost), start_heuristic, 0)
-  search_state = IDAStarSearchState{TState, TCost, THash}(
-    IDAStarNode{TState, TCost, THash}[],
+    IDAStarNode{TState, TCost, TKey}(start, start_key, zero(TCost), start_heuristic, 0)
+  search_state = IDAStarSearchState{TState, TCost, TKey}(
+    IDAStarNode{TState, TCost, TKey}[],
     TState[],
-    THash[],
-    fill(VisitedEntry{TCost, THash}(start_hash, zero(TCost), 0), tablesize),
+    TKey[],
+    fill(VisitedEntry{TCost, TKey}(start_key, zero(TCost), 0), tablesize),
     0,
     0,
     start_time,
@@ -211,14 +211,14 @@ end
 function _idastar_with_cost_type(
   ::Type{TCost},
   start,
-  start_hash,
+  start_key,
   start_heuristic,
   start_time,
   tablesize,
   params::Tuple,
 ) where {TCost <: Number}
   start_node, search_state =
-    _idastar_start(TCost, start, start_hash, start_heuristic, start_time, tablesize)
+    _idastar_start(TCost, start, start_key, start_heuristic, start_time, tablesize)
 
   limit = start_node.f
   while true
@@ -230,7 +230,7 @@ function _idastar_with_cost_type(
       return _idastar_with_cost_type(
         _costtype(res),
         start,
-        start_hash,
+        start_key,
         start_heuristic,
         start_time,
         tablesize,
@@ -246,7 +246,7 @@ end
 
 """
   idastar(neighbours, start, goal;
-          heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, hashfn=identity, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false, weight=1, tablesize=2^16)
+          heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, key=identity, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false, weight=1, tablesize=2^16)
 
 Execute the IDA* (iterative deepening A*) algorithm to get the best path from the start state to reach a goal condition.
 It finds paths with the same cost as `astar`, but it doesn't keep the visited states: the memory it needs only grows with the length of the path.
@@ -281,14 +281,16 @@ function idastar(
   heuristic = defaultheuristic,
   cost = defaultcost,
   isgoal = defaultisgoal,
-  hashfn = identity,
+  key = identity,
   timeout = Inf,
   maxcost = Inf,
   enable_closedset = true,
   reopen_closedset = false,
   weight = 1,
   tablesize = 2^16,
+  hashfn = nothing,
 )
+  key = _choosekey(key, hashfn)
   start_time = time()
   weightedheuristic = _weighted(heuristic, weight)
   start_heuristic = weightedheuristic(start, goal)
@@ -296,10 +298,10 @@ function idastar(
   return _idastar_with_cost_type(
     typeof(start_heuristic),
     start,
-    hashfn(start),
+    key(start),
     start_heuristic,
     start_time,
     enable_closedset ? tablesize : 0,
-    (neighbours, goal, weightedheuristic, cost, isgoal, hashfn, timeout, maxcost),
+    (neighbours, goal, weightedheuristic, cost, isgoal, key, timeout, maxcost),
   )
 end

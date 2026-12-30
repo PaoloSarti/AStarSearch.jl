@@ -34,7 +34,7 @@ const OPEN = 0
 # a cheaper path was found to a state already expanded in this round: wait for the next one
 const POSTPONED = -1
 
-mutable struct AnytimeAStarSearchState{TState, TCost <: Number, THash}
+mutable struct AnytimeAStarSearchState{TState, TCost <: Number, TKey}
   # Every node of the search, like in `astar`. The ones that were expanded never change, because
   # they are the parents of others: a cheaper path to them creates a new node
   nodes::Vector{AnytimeAStarNode{TState, TCost}}
@@ -43,7 +43,7 @@ mutable struct AnytimeAStarSearchState{TState, TCost <: Number, THash}
   # ordered by g + weight * h, it can also contain outdated entries
   openheap::OpenHeap{OpenEntry{Float64, TCost}}
   # index of the best node for each state
-  indexes::Dict{THash, Int64}
+  indexes::Dict{TKey, Int64}
   round::Int64
   expanded::Int64
   start_time::Float64
@@ -96,19 +96,19 @@ end
 # Weighted A* on the nodes in the open heap, expanding each state at most once.
 # Returns whether the time is over, or the wider cost type that is needed
 function _anytime_round!(
-  search_state::AnytimeAStarSearchState{TState, TCost, THash},
+  search_state::AnytimeAStarSearchState{TState, TCost, TKey},
   weight,
   neighbours,
   goal,
   heuristic,
   cost,
   isgoal,
-  hashfn,
+  key,
   timeout,
   maxcost,
   enable_closedset,
   reopen_closedset,
-) where {TState, TCost <: Number, THash}
+) where {TState, TCost <: Number, TKey}
   nodes = search_state.nodes
   rounds = search_state.rounds
   openheap = search_state.openheap
@@ -142,7 +142,7 @@ function _anytime_round!(
     rounds[index] = search_state.round
     search_state.expanded += 1
     if !enable_closedset
-      delete!(indexes, hashfn(node.data))
+      delete!(indexes, key(node.data))
     end
 
     if node.h < nodes[search_state.best_index].h
@@ -150,9 +150,9 @@ function _anytime_round!(
     end
 
     for neighbour in neighbours(node.data)
-      neighbourhash = hashfn(neighbour)
+      neighbourkey = key(neighbour)
       # 0 if the state is not known
-      knownindex = get(indexes, neighbourhash, 0)
+      knownindex = get(indexes, neighbourkey, 0)
 
       g = node.g + cost(node.data, neighbour)
       GCost = promote_type(TCost, typeof(g))
@@ -189,7 +189,7 @@ function _anytime_round!(
         push!(nodes, neighbournode)
         push!(rounds, postpone ? POSTPONED : OPEN)
         neighbourindex = length(nodes)
-        indexes[neighbourhash] = neighbourindex
+        indexes[neighbourkey] = neighbourindex
       else
         nodes[knownindex] = neighbournode
         neighbourindex = knownindex
@@ -228,18 +228,18 @@ end
 function _anytime_astar_with_cost_type(
   ::Type{TCost},
   start,
-  start_hash,
+  start_key,
   start_heuristic,
   start_time,
   weight::Float64,
   params::Tuple,
 ) where {TCost <: Number}
   TState = typeof(start)
-  search_state = AnytimeAStarSearchState{TState, TCost, typeof(start_hash)}(
+  search_state = AnytimeAStarSearchState{TState, TCost, typeof(start_key)}(
     [AnytimeAStarNode{TState, TCost}(start, zero(TCost), start_heuristic, 0)],
     Int32[OPEN],
     OpenHeap{OpenEntry{Float64, TCost}}(),
-    Dict(start_hash => 1),
+    Dict(start_key => 1),
     0,
     0,
     start_time,
@@ -267,7 +267,7 @@ function _anytime_astar_with_cost_type(
       return _anytime_astar_with_cost_type(
         _costtype(res),
         start,
-        start_hash,
+        start_key,
         start_heuristic,
         start_time,
         weight,
@@ -281,7 +281,7 @@ end
 
 """
   anytime_astar(neighbours, start, goal;
-                heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, hashfn=identity, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false, weight=3)
+                heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, key=identity, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false, weight=3)
 
 Execute an anytime A* algorithm: it quickly finds a path from the start state to reach a goal condition, then it keeps improving it until it is the best one or the `timeout` is over.
 Use it instead of `astar` when the time is limited and a path that isn't the best is still useful: `astar` only finds a path to the goal when its search is complete.
@@ -312,13 +312,15 @@ function anytime_astar(
   heuristic = defaultheuristic,
   cost = defaultcost,
   isgoal = defaultisgoal,
-  hashfn = identity,
+  key = identity,
   timeout = Inf,
   maxcost = Inf,
   enable_closedset = true,
   reopen_closedset = false,
   weight = 3,
+  hashfn = nothing,
 )
+  key = _choosekey(key, hashfn)
   if !(weight >= 1)
     throw(ArgumentError("the weight has to be at least 1, got $weight"))
   end
@@ -328,7 +330,7 @@ function anytime_astar(
   return _anytime_astar_with_cost_type(
     typeof(start_heuristic),
     start,
-    hashfn(start),
+    key(start),
     start_heuristic,
     start_time,
     Float64(weight),
@@ -338,7 +340,7 @@ function anytime_astar(
       heuristic,
       cost,
       isgoal,
-      hashfn,
+      key,
       timeout,
       maxcost,
       enable_closedset,

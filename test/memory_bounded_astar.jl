@@ -178,7 +178,7 @@
   end
 
   @testset "strings as hashes" begin
-    res = memory_bounded_astar(n -> [n + 1, n - 1], 0, 6; hashfn = string, maxstates = 4)
+    res = memory_bounded_astar(n -> [n + 1, n - 1], 0, 6; key = string, maxstates = 4)
     @test res.path == 0:6
   end
 end

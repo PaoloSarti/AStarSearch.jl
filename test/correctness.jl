@@ -245,7 +245,78 @@ Base.hash(::SameHash, h::UInt) = hash(1, h)
       @test res.path[end] == SameHash(6)
       algorithm == depthfirst || @test length(res.path) == 4
     end
-    @test astar(next, SameHash(0), SameHash(6); hashfn = hash).status == :nopath
+    @test astar(next, SameHash(0), SameHash(6); key = hash).status == :nopath
+  end
+
+  @testset "equivalent states" begin
+    # grids that are the same after swapping the coordinates, with the goal on the diagonal: a cell
+    # and its mirror image have the same remaining cost
+    mirrorkey(p) = minmax(p...)
+    rng = MersenneTwister(1)
+    for _ = 1:50
+      n = rand(rng, 3:6)
+      # 0 is a wall
+      costs = rand(rng, 0:5, n, n)
+      costs = max.(costs, permutedims(costs))
+      goal = (n, n)
+      function next(p)
+        cells = [p .+ d for d in ((1, 0), (0, 1), (-1, 0), (0, -1))]
+        return filter(c -> all(in(1:n), c) && costs[c...] > 0, cells)
+      end
+      cost(a, b) = costs[b...]
+      manhattan(a, b) = sum(abs, a .- b)
+      best = astar(next, (1, 2), goal; cost)
+      for algorithm in [
+        astar,
+        parallel_astar,
+        idastar,
+        parallel_idastar,
+        memory_bounded_astar,
+        anytime_astar,
+      ]
+        res = algorithm(next, (1, 2), goal; cost, heuristic = manhattan, key = mirrorkey)
+        @test res.status == best.status
+        best.status == :success || continue
+        @test res.cost == best.cost
+        @test res.path[end] == goal
+        # the path only has real moves
+        @test all(b in next(a) for (a, b) in zip(res.path, res.path[2:end]))
+        @test res.cost == sum(cost(a, b) for (a, b) in zip(res.path, res.path[2:end]))
+      end
+      steps = breadthfirst(next, (1, 2), goal)
+      for algorithm in [breadthfirst, iterative_deepening, depthfirst]
+        res = algorithm(next, (1, 2), goal; key = mirrorkey)
+        @test res.status == steps.status
+        algorithm == depthfirst || @test length(res.path) == length(steps.path)
+      end
+    end
+  end
+
+  @testset "hashfn is the deprecated name of key" begin
+    next(n) = [n + 1, n - 1]
+    for algorithm in [
+      astar,
+      parallel_astar,
+      idastar,
+      parallel_idastar,
+      memory_bounded_astar,
+      anytime_astar,
+      bidirectional_astar,
+      depthfirst,
+      breadthfirst,
+      iterative_deepening,
+    ]
+      calls = Threads.Atomic{Int}(0)
+      function countedkey(n)
+        Threads.atomic_add!(calls, 1)
+        return string(n)
+      end
+      res = @test_deprecated algorithm(next, 0, 4; hashfn = countedkey)
+      @test res.path == 0:4
+      @test calls[] > 0
+      # the two names can't be used together
+      @test_throws ArgumentError algorithm(next, 0, 4; key = string, hashfn = string)
+    end
   end
 
   @testset "arrays as states" begin

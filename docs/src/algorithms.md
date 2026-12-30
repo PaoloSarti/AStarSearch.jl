@@ -114,6 +114,7 @@ predecessors(n) = iseven(n) ? [n - 1, n ÷ 2] : [n - 1]
 bidirectional_astar(neighbours, 1, 1000; predecessors)
 ```
 
+  - If the `key` merges equivalent states, like in [Custom Keys](@ref), the search restarts the first time that it happens, because then it can only use the estimates towards the goal. The path is still the best one, as long as the moves that arrive in the merged states are equivalent too, like the ones that leave from them. It is always true for a symmetry, but maybe not for a `key` that ignores a field
   - It estimates the cost from the start with `heuristic(start, state)`, so the heuristic should work for any goal, like the Manhattan distance. If it only works for one goal the path is still the best one, but the second search can only use the estimates towards that goal
 
 The first path found isn't always the best one, so the search goes on until no better path can exist. The states are ordered as in BAE\* and DIBBS (see the [References](references.md)), so that with a consistent heuristic a state is never expanded twice by the same side.

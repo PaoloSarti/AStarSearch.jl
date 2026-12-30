@@ -93,7 +93,7 @@ Memory is now the limit on hard 15 puzzles (up to 2.4 GB in 10 s), so the first 
 
   - [x] Decide the requirements first
     
-      + `neighbours`, `heuristic`, `cost` and `hashfn` have to be thread safe: document it, and keep the parallel versions as separate functions
+      + `neighbours`, `heuristic`, `cost` and `key` have to be thread safe: document it, and keep the parallel versions as separate functions
       + The first path found is not always the best: the search has to go on until no open state, or message in transit, can improve it
       + Measure speedup from 1 to N threads against the sequential `astar`, both with a cheap heuristic (15 puzzle) and with an expensive one
 
@@ -119,7 +119,7 @@ Memory is now the limit on hard 15 puzzles (up to 2.4 GB in 10 s), so the first 
 
   - [ ] More processes or machines
     
-      + Port HDA\* to the `Distributed` standard library, to also use the memory of more machines. `hashfn` must return the same value in every process
+      + Port HDA\* to the `Distributed` standard library, to also use the memory of more machines. `key` must return the same value in every process
       + Keep it in a package extension or a separate package, so that the main one stays light
       + The Redis experiment in the `feature/distributed_search` branch is a greedy search with one shared queue, that stops at the first goal and doesn't track costs: compare it with HDA\* before going on, since every state goes through the network and the queue
 
