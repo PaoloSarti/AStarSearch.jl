@@ -143,7 +143,7 @@ function _idastar_iteration!(
         continue
       end
 
-      g = node.g + cost(node.data, neighbour)
+      g = node.g + _checkcost(cost(node.data, neighbour), node.data, neighbour)
       GCost = promote_type(TCost, typeof(g))
       if GCost !== TCost
         return WidenCost{GCost}()
@@ -292,7 +292,7 @@ function idastar(
 )
   key = _choosekey(key, hashfn)
   start_time = time()
-  weightedheuristic = _weighted(heuristic, weight)
+  weightedheuristic = _weighted(heuristic, _checkweight(weight))
   start_heuristic = weightedheuristic(start, goal)
 
   return _idastar_with_cost_type(

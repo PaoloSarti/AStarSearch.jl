@@ -24,6 +24,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `bidirectional_astar` finds the best path also if the `key` merges equivalent states. Before, it could return a worse one
   - The documentation explains when it is safe to merge equivalent states with a `key`
 
+### Fixed
+
+  - `astar`, `memory_bounded_astar` and `bidirectional_astar` could return `:nopath` with a `maxcost` and a `weight` greater than 1, or a heuristic that isn't consistent, even if there was a path within the limit
+  - `anytime_astar` could return a wrong path when both `cost` and `heuristic` returned small integers, like `UInt8` or `Int32`, because their sum overflowed. Now all the variants of A\* use at least `Int64` for the costs, whatever the type of the `weight` is
+  - Costs that are negative or `NaN`, a `NaN` heuristic and a `weight` that is negative or `NaN` throw an `ArgumentError`. Before, the result could be wrong without any warning, or the search could ignore the `timeout` and never end
+
 ### Added
 
   - `parallel_astar`, that splits the states of `astar` among more threads (HDA\*). With 4 threads on 4 cores it is about 2 times faster on hard 15 puzzles, and more when the functions of the problem are slow. They have to be thread safe

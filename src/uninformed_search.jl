@@ -21,7 +21,10 @@ end
 # The costs are only added at the end, because they don't change which path is found
 function _pathcost(cost, path)
   length(path) == 1 && return zero(Int64)
-  return sum(cost(path[i], path[i + 1]) for i = 1:(length(path) - 1))
+  return sum(
+    _checkcost(cost(path[i], path[i + 1]), path[i], path[i + 1]) for
+    i = 1:(length(path) - 1)
+  )
 end
 
 function _uninformedresult(status, path, cost, search_state)

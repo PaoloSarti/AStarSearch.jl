@@ -98,7 +98,8 @@ function _fillcosts!(costs::Vector{T}, predecessors, goal, index, cost) where {T
       costs[index(pattern)] < current && continue
       empty!(moves)
       for previous in predecessors(pattern)
-        newcost = oftype(current, current + cost(previous, pattern))
+        newcost =
+          oftype(current, current + _checkcost(cost(previous, pattern), previous, pattern))
         push!(moves, (previous, index(previous), newcost))
       end
       # Read all the costs together: large tables aren't in the cache of the processor, that can
