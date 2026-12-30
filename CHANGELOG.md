@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   - Sequence alignment example: the best alignment of up to 8 proteins, with a heuristic made of exact alignments of three of them
 
+### Changed
+
+  - The REPL and the notebooks display the result of a search as a short summary, with only the first and the last state of the path. The whole path is still in `result.path` and in the output of `print` and `repr`
+
 ## [0.11.0](https://github.com/PaoloSarti/AStarSearch.jl/compare/v0.10.1...v0.11.0) - 2026-12-30
 
 ### Changed

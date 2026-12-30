@@ -37,7 +37,12 @@ julia> function heuristic((x, y), (goalx, goaly))
          return max(cld(dx, 2), cld(dy, 2), cld(dx + dy, 3))
        end;
 
-julia> result = astar(neighbours, (0, 0), (20, 13); heuristic);
+julia> result = astar(neighbours, (0, 0), (20, 13); heuristic)
+AStarResult: success
+  path: 12 states, from (0, 0) to (20, 13)
+  cost: 11
+  closedsetsize: 11
+  opensetsize: 66
 
 julia> result.status
 :success
@@ -45,8 +50,11 @@ julia> result.status
 julia> result.cost
 11
 
-julia> length(result.path) # the squares, with the first and the last one
-12
+julia> result.path[1:3] # the first squares of the path
+3-element Vector{Tuple{Int64, Int64}}:
+ (0, 0)
+ (1, 2)
+ (2, 4)
 ```
 
 To use another algorithm, change the name of the function:
