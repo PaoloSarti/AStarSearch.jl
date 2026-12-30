@@ -130,6 +130,8 @@ The search functions return a structure with these fields:
   - `closedsetsize`: how many states were explored
   - `opensetsize`: how many states were still open when the search ended
 
+The REPL only displays a summary, with the first and the last state of the path: use `result.path` to see all of them.
+
 [`anytime_astar`](@ref) also has a `bound`. In [`parallel_astar`](@ref), [`memory_bounded_astar`](@ref) and [`bidirectional_astar`](@ref), when the status is `:timeout` the path can already reach the goal, but it isn't sure that it is the best one.
 
 ## Limiting the Search
