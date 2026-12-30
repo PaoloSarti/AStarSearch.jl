@@ -112,7 +112,7 @@ mutable struct ParallelAStarWorker{TState, TCost <: Number, TKey}
   const outboxes::Vector{ParallelAStarBatch{TState, TCost, TKey}}
   # The messages that were received but not added to the open set yet, see `_receive!`
   const waiting::OpenHeap{ParallelAStarBatch{TState, TCost, TKey}}
-  # empty batches to use again
+  # empty batches to use again, at most `MAXSPARE`
   const spare::Vector{ParallelAStarBatch{TState, TCost, TKey}}
   opensetsize::Int64
   closedsetsize::Int64
@@ -140,6 +140,11 @@ end
 # Messages for the same worker are sent together when there are this many, because sending them one
 # by one takes more time
 const MESSAGEBATCH = 32
+
+# How many empty batches a worker keeps, to use them again. A worker that is behind the others can
+# receive thousands of batches, and it doesn't need that many later: keeping them all could take
+# more memory than the states
+const MAXSPARE = 32
 
 # After this time, in nanoseconds, a worker sends all of its messages. If expanding a state takes
 # longer, they are sent after each one
@@ -378,8 +383,10 @@ function _receive!(pool::ParallelAStarPool, worker::ParallelAStarWorker, params)
         return res
       end
     end
-    empty!(batch.messages)
-    push!(worker.spare, batch)
+    if length(worker.spare) < MAXSPARE
+      empty!(batch.messages)
+      push!(worker.spare, batch)
+    end
   end
   return nothing
 end

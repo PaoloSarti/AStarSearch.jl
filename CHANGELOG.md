@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   - The REPL and the notebooks display the result of a search as a short summary, with only the first and the last state of the path. The whole path is still in `result.path` and in the output of `print` and `repr`
 
+### Fixed
+
+  - `parallel_astar` kept all the message buffers that it used until the end of the search, and they could take more memory than the states. On the alignment of 8 proteins with a gap penalty of 3 it used 13 GB after 45 seconds without a result, now it finds the best one in a minute with 4 GB
+
 ## [0.11.0](https://github.com/PaoloSarti/AStarSearch.jl/compare/v0.10.1...v0.11.0) - 2026-12-30
 
 ### Changed

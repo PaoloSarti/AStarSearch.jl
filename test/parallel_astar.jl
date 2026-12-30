@@ -204,6 +204,25 @@ Base.hash(s::WeakHash, ::UInt) = UInt(s.value) << 32
     @test res.closedsetsize == 15
   end
 
+  @testset "the memory of the received messages is released" begin
+    TBatch = AStarSearch.ParallelAStarBatch{Int, Int, Int}
+    pool = AStarSearch.ParallelAStarPool{TBatch, Int}(2)
+    worker = AStarSearch.ParallelAStarWorker{Int, Int, Int}(1, 2)
+    count = 10 * AStarSearch.MAXSPARE
+    for n = 1:count
+      batch = TBatch()
+      push!(batch.messages, AStarSearch.ParallelAStarMessage(n, n, 0, 0))
+      push!(pool.beds[1].batches, batch)
+    end
+    @atomic pool.beds[1].full = true
+    limits = AStarSearch.CostLimits(Inf, Inf)
+    AStarSearch._receive!(pool, worker, (0, (n, goal) -> 0, 1, limits, false))
+    @test worker.opensetsize == count
+    @test isempty(worker.waiting)
+    @test length(worker.spare) == AStarSearch.MAXSPARE
+    @test all(batch -> isempty(batch.messages), worker.spare)
+  end
+
   @testset "without the closed set" begin
     # only paths that don't have loops
     next(n) = [n + 1, n + 2]
