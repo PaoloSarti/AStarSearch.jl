@@ -41,6 +41,9 @@ result.path   # the squares from (0, 0) to (20, 13)
 
 By default each move costs 1: use the `cost` argument to change it, and `isgoal` if the goal is a condition instead of a state. [Defining a Problem](https://paolosarti.github.io/AStarSearch.jl/dev/problem/) explains all the arguments and the result.
 
+> [!IMPORTANT]
+> The search recognizes the states that it has already found with `==` and `hash`, like a `Dict`. Numbers, strings, tuples and arrays work as they are, but **if your state is a struct that contains an array, or a mutable one, define both `==` and `hash` for it**. Otherwise the same states are explored again and again, and the search might never end. See [Choosing the State](https://paolosarti.github.io/AStarSearch.jl/dev/problem/#Choosing-the-State).
+
 ## Which Algorithm to Use
 
 Start with `astar`. It finds the best path, with or without a heuristic, and with any cost. Try another algorithm if it isn't enough:
