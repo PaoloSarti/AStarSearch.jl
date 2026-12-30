@@ -123,6 +123,7 @@
         key = string,
         timeout = 60,
         maxcost = 100,
+        upperbound = 100,
         enable_closedset,
         reopen_closedset = true,
         weight = 1,

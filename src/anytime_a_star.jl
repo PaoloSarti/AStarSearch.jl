@@ -105,7 +105,7 @@ function _anytime_round!(
   isgoal,
   key,
   timeout,
-  maxcost,
+  limits,
   enable_closedset,
   reopen_closedset,
 ) where {TState, TCost <: Number, TKey}
@@ -129,7 +129,7 @@ function _anytime_round!(
       return false
     end
 
-    if isgoal(node.data, goal)
+    if isgoal(node.data, goal) && node.g < limits.upperbound
       search_state.goal_index = index
       rounds[index] = search_state.round
       return false
@@ -160,12 +160,15 @@ function _anytime_round!(
         return WidenCost{GCost}()
       end
 
-      if g > maxcost
+      if g > limits.maxcost
         continue
       end
 
       if knownindex == 0
         h = heuristic(neighbour, goal)
+        if _isuseless(limits, g, h)
+          continue
+        end
         HCost = promote_type(TCost, typeof(h))
         if HCost !== TCost
           return WidenCost{HCost}()
@@ -286,7 +289,7 @@ end
 
 """
   anytime_astar(neighbours, start, goal;
-                heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, key=identity, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false, weight=3)
+                heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, key=identity, timeout=Inf, maxcost=Inf, upperbound=Inf, enable_closedset=true, reopen_closedset=false, weight=3)
 
 Execute an anytime A* algorithm: it quickly finds a path from the start state to reach a goal condition, then it keeps improving it until it is the best one or the `timeout` is over.
 Use it instead of `astar` when the time is limited and a path that isn't the best is still useful: `astar` only finds a path to the goal when its search is complete.
@@ -320,6 +323,7 @@ function anytime_astar(
   key = identity,
   timeout = Inf,
   maxcost = Inf,
+  upperbound = Inf,
   enable_closedset = true,
   reopen_closedset = false,
   weight = 3,
@@ -331,7 +335,7 @@ function anytime_astar(
   end
   start_time = time()
   # the weight is applied later, because it changes
-  checkedheuristic = _weighted(heuristic, 1)
+  checkedheuristic = _checked(heuristic)
   start_heuristic = checkedheuristic(start, goal)
 
   return _anytime_astar_with_cost_type(
@@ -349,7 +353,7 @@ function anytime_astar(
       isgoal,
       key,
       timeout,
-      maxcost,
+      CostLimits(maxcost, upperbound),
       enable_closedset,
       reopen_closedset,
     ),

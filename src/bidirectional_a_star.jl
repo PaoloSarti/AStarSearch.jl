@@ -41,14 +41,15 @@ struct SearchSide{TState, TCost <: Number, TPriority <: Number, TKey}
 end
 
 # The functions of the problem, as seen from one of the two sides
-struct SideFunctions{TNext, TCostFunction, THeuristic, TOther}
+struct SideFunctions{TNext, TCostFunction, THeuristic, TOther, TWeight}
   # the states that can be reached with a step
   next::TNext
   # cost of that step
   cost::TCostFunction
-  # estimated cost to reach the end of this search, and from its beginning
+  # estimated cost to reach the end of this search, and from its beginning, without the weight
   heuristic::THeuristic
   otherheuristic::TOther
+  weight::TWeight
 end
 
 # Returned when two different states have the same key, to restart the search
@@ -91,7 +92,8 @@ function _offset(
 ) where {TState, TCost, TPriority}
   offset = convert(TPriority, h)
   search_state.consistent || return offset
-  return offset - convert(TPriority, functions.otherheuristic(state))
+  return offset -
+         convert(TPriority, _applyweight(functions.weight, functions.otherheuristic(state)))
 end
 
 _found(search_state::BidirectionalSearchState) = search_state.forward_meeting != 0
@@ -120,7 +122,7 @@ function _meet!(
   other::SearchSide,
   index,
   statekey,
-  maxcost,
+  limits,
   differ,
 )
   otherindex = get(other.indexes, statekey, 0)
@@ -128,7 +130,7 @@ function _meet!(
   node = side.nodes[index]
   othernode = other.nodes[otherindex]
   total = node.g + othernode.g
-  if total <= maxcost && (!_found(search_state) || total < search_state.best_cost)
+  if !_isover(limits, total) && (!_found(search_state) || total < search_state.best_cost)
     differ(node.data, othernode.data) && return true
     isforward = side === search_state.forward
     search_state.best_cost = total
@@ -190,11 +192,23 @@ function _reopen!(
   return nothing
 end
 
-# Whether the best path found can't be improved
+# Whether the best path found can't be improved or, if there isn't any, whether no path can cost less
+# than the upper bound
 function _isover(
   search_state::BidirectionalSearchState{TState, TCost, TPriority},
+  limits::CostLimits,
 ) where {TState, TCost, TPriority}
-  _found(search_state) || return false
+  if !_found(search_state)
+    # Without the consistency there is nothing to check: the states that can't lead to a cheaper path
+    # were never added
+    search_state.consistent && limits.upperbound < Inf || return false
+    total =
+      heapfirst(search_state.forward.openheap).f +
+      heapfirst(search_state.backward.openheap).f
+    # half of the sum, rounded up if the costs are integers. Doubling the bound could overflow
+    lowest = TPriority <: Integer ? fld(total + 1, 2) : total / 2
+    return lowest >= limits.upperbound
+  end
   forward = heapfirst(search_state.forward.openheap).f
   backward = heapfirst(search_state.backward.openheap).f
   best_cost = convert(TPriority, search_state.best_cost)
@@ -213,7 +227,7 @@ function _expand!(
   other::SearchSide{TState, TCost, TPriority, TKey},
   functions::SideFunctions,
   key,
-  maxcost,
+  limits,
   differ,
   enable_closedset,
   reopen_closedset,
@@ -253,7 +267,7 @@ function _expand!(
       return MergedStates()
     end
     isclosed = knownindex != 0 && closed[knownindex]
-    if isclosed && !reopen_closedset && !(maxcost < Inf)
+    if isclosed && !reopen_closedset && !_islimited(limits)
       continue
     end
 
@@ -263,12 +277,16 @@ function _expand!(
       return WidenCost{GCost}()
     end
 
-    if g > maxcost
+    if g > limits.maxcost
       continue
     end
 
     if knownindex == 0
-      h = functions.heuristic(neighbour)
+      estimate = functions.heuristic(neighbour)
+      if _isuseless(limits, g, estimate)
+        continue
+      end
+      h = _applyweight(functions.weight, estimate)
       HCost = promote_type(TCost, typeof(h))
       if HCost !== TCost
         return WidenCost{HCost}()
@@ -312,7 +330,7 @@ function _expand!(
       neighbourindex = knownindex
     end
     _pushnode!(search_state, side, neighbourindex)
-    if _meet!(search_state, side, other, neighbourindex, neighbourkey, maxcost, differ)
+    if _meet!(search_state, side, other, neighbourindex, neighbourkey, limits, differ)
       return MergedStates()
     end
   end
@@ -416,8 +434,13 @@ function _bidirectional_astar!(
       )
     end
 
-    if _isover(search_state)
-      return _result(search_state, :success, forward, params[1])
+    if _isover(search_state, params[2])
+      return _result(
+        search_state,
+        _found(search_state) ? :success : :nopath,
+        forward,
+        params[1],
+      )
     end
 
     if timeout < Inf && time() - start_time >= timeout
@@ -468,7 +491,7 @@ function _bidirectional_astar_with_cost_type(
   timeout,
   params::Tuple,
 ) where {TCost <: Number, TState, TKey}
-  key, maxcost, differ = params
+  key, limits, differ = params
   search_state = BidirectionalSearchState{TState, TCost, _prioritytype(TCost), TKey}(
     _searchside(TCost, start, keypair[1], heuristics[1]),
     _searchside(TCost, goal, keypair[2], heuristics[2]),
@@ -488,7 +511,7 @@ function _bidirectional_astar_with_cost_type(
     search_state.backward,
     1,
     keypair[1],
-    maxcost,
+    limits,
     differ,
   )
     return MergedStates()
@@ -515,7 +538,7 @@ end
 
 """
   bidirectional_astar(neighbours, start, goal;
-                      heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, key=identity, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false, weight=1, predecessors=neighbours)
+                      heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, key=identity, timeout=Inf, maxcost=Inf, upperbound=Inf, enable_closedset=true, reopen_closedset=false, weight=1, predecessors=neighbours)
 
 Execute a bidirectional A* algorithm: one search goes from the start towards the goal, another one from the goal towards the start, until they meet and no better path can exist.
 It finds paths with the same cost as `astar`. It usually expands far fewer states when the heuristic is weak or missing, while with a strong one `astar` can be faster.
@@ -532,6 +555,7 @@ The arguments are the same as `astar`, except for:
 - `heuristic`: the search from the goal calls it as `heuristic(start, state)`, to estimate the cost from the start to a state. So both its arguments can change, and it should be optimistic and consistent for both. If it only works for one goal, and ignores its second argument, `heuristic(start, start)` isn't 0: in this case the second search only uses `heuristic(state, goal)`, and the path is still the best one
 - `cost`: it is always called in the direction of the real move, also by the search from the goal
 - `key`: it can merge equivalent states, like in `astar`, but the moves that arrive in them must be equivalent too, not only the ones that leave from them. It is always true for a symmetry, like a mirror image. The first time that two different states have the same key the search restarts, and from then on it doesn't call `heuristic(start, state)`, that could be wrong for the equivalent ones. An `ArgumentError` is thrown if the path can't be completed because the merged states aren't equivalent
+- `upperbound`: the heuristic has to be consistent too, not only optimistic, unless `reopen_closedset` is true
 - `reopen_closedset` and `weight`: they give the same guarantees as in `astar`, but if `reopen_closedset` is true or the `weight` is greater than 1 the search ends later, and it's often slower than `astar`
 
 # References
@@ -550,6 +574,7 @@ function bidirectional_astar(
   key = identity,
   timeout = Inf,
   maxcost = Inf,
+  upperbound = Inf,
   enable_closedset = true,
   reopen_closedset = false,
   weight = 1,
@@ -569,7 +594,9 @@ function bidirectional_astar(
   goalstate = convert(typeof(start), goal)
   consistent = weight <= 1 && !reopen_closedset
 
-  toend = _weighted(heuristic, _checkweight(weight))
+  limits = CostLimits(maxcost, upperbound)
+  heuristicweight = _checkweight(weight)
+  toend = _checked(heuristic)
   start_heuristic = toend(start, goalstate)
   forward_heuristic(state) = toend(state, goalstate)
 
@@ -581,7 +608,10 @@ function bidirectional_astar(
       return consistent && h < start_heuristic ? start_heuristic - h : zero(h)
     end
 
-    heuristics = promote(start_heuristic, backward_heuristic(goalstate))
+    heuristics = promote(
+      _applyweight(heuristicweight, start_heuristic),
+      _applyweight(heuristicweight, backward_heuristic(goalstate)),
+    )
     return _bidirectional_astar_with_cost_type(
       eltype(heuristics),
       start,
@@ -594,16 +624,18 @@ function bidirectional_astar(
         (state, neighbour) -> _checkcost(cost(state, neighbour), state, neighbour),
         forward_heuristic,
         backward_heuristic,
+        heuristicweight,
       ),
       SideFunctions(
         predecessors,
         (state, previous) -> _checkcost(cost(previous, state), previous, state),
         backward_heuristic,
         forward_heuristic,
+        heuristicweight,
       ),
       start_time,
       timeout,
-      (statekey, maxcost, differ, enable_closedset, reopen_closedset),
+      (statekey, limits, differ, enable_closedset, reopen_closedset),
     )
   end
 

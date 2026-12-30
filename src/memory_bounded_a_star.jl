@@ -90,9 +90,10 @@ function _visit!(
   isgoal,
   key,
   timeout,
-  maxcost,
+  limits,
   enable_closedset,
   reopen_closedset,
+  weight,
 ) where {TState, TCost <: Number, TKey}
   stored = search_state.stored
   visits = search_state.visits
@@ -127,7 +128,7 @@ function _visit!(
     push!(path, node.data)
     push!(pathkeys, node.statekey)
 
-    if isgoal(node.data, goal)
+    if isgoal(node.data, goal) && node.g < limits.upperbound
       search_state.found = true
       search_state.goal_path = _currentpath(search_state, entry.index)
       search_state.goal_cost = node.g
@@ -175,11 +176,15 @@ function _visit!(
         return WidenCost{GCost}()
       end
 
-      if g > maxcost
+      if g > limits.maxcost
         continue
       end
 
-      neighbourheuristic = heuristic(neighbour, goal)
+      estimate = heuristic(neighbour, goal)
+      if _isuseless(limits, g, estimate)
+        continue
+      end
+      neighbourheuristic = _applyweight(weight, estimate)
       HCost = promote_type(TCost, typeof(neighbourheuristic))
       if HCost !== TCost
         return WidenCost{HCost}()
@@ -224,14 +229,15 @@ function _continue!(
   isgoal,
   key,
   timeout,
-  maxcost,
+  limits,
   enable_closedset,
   reopen_closedset,
+  weight,
 ) where {TState, TCost <: Number, TKey}
   # From now on the cheaper paths to closed states can't be stored to use them later: if there is a
-  # `maxcost` they always have to be visited, see `_reopen!`
+  # `maxcost` or an `upperbound` they always have to be visited, see `_reopen!`
   _reopen!(astar_state)
-  reopen_closedset |= maxcost < Inf
+  reopen_closedset |= _islimited(limits)
   nodes = astar_state.nodes
   openheap = astar_state.openheap
   start = nodes[1].data
@@ -293,9 +299,10 @@ function _continue!(
         isgoal,
         key,
         timeout,
-        maxcost,
+        limits,
         enable_closedset,
         reopen_closedset,
+        weight,
       )
       if res isa WidenCost
         return res
@@ -325,7 +332,7 @@ end
 
 """
   memory_bounded_astar(neighbours, start, goal;
-                       heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, key=identity, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false, weight=1, maxstates=10^6, tablesize=maxstates)
+                       heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, key=identity, timeout=Inf, maxcost=Inf, upperbound=Inf, enable_closedset=true, reopen_closedset=false, weight=1, maxstates=10^6, tablesize=maxstates)
 
 Execute the A* algorithm until it stores `maxstates` states, then go on without storing new ones, with a depth first search like the one of IDA* from each open state.
 It finds paths with the same cost as `astar`. The memory it needs depends on `maxstates` and on the length of the path, not on how hard the problem is.
@@ -358,6 +365,7 @@ function memory_bounded_astar(
   key = identity,
   timeout = Inf,
   maxcost = Inf,
+  upperbound = Inf,
   enable_closedset = true,
   reopen_closedset = false,
   weight = 1,
@@ -367,8 +375,10 @@ function memory_bounded_astar(
 )
   key = _choosekey(key, hashfn)
   start_time = time()
-  weightedheuristic = _weighted(heuristic, _checkweight(weight))
-  start_heuristic = weightedheuristic(start, goal)
+  limits = CostLimits(maxcost, upperbound)
+  heuristicweight = _checkweight(weight)
+  checkedheuristic = _checked(heuristic)
+  start_heuristic = _applyweight(heuristicweight, checkedheuristic(start, goal))
 
   return _astar_with_cost_type(
     typeof(start_heuristic),
@@ -379,14 +389,15 @@ function memory_bounded_astar(
     (
       neighbours,
       goal,
-      weightedheuristic,
+      checkedheuristic,
       cost,
       isgoal,
       key,
       timeout,
-      maxcost,
+      limits,
       enable_closedset,
       reopen_closedset,
+      heuristicweight,
       MemoryLimit(maxstates, tablesize),
     ),
   )

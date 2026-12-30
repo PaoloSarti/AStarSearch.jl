@@ -17,6 +17,7 @@ This repository is a collection of state space search algorithms in Julia, with 
       + Nodes are stored inline in the `nodes` vector and refer to their parent by index: don't allocate an object for each node, garbage collection would dominate on large searches.
       + `indexes` maps `key(state)` -> index in `nodes`, for both open and closed nodes (`closed` tells them apart).
       + The algorithm tracks `best_index` and `best_heuristic` to return a best-effort path on timeout or no-path.
+      + `maxcost` and `upperbound` are together in `CostLimits` (`src/common.jl`). The bound is compared with `g + h`, where `h` is without the `weight`, only when a state is found for the first time: a cheaper path to a known state is always within it. Like `maxcost`, it needs the ignored paths of `_reopen!`.
   - Tests & developer workflows:
     
       + Run tests with the package environment: `julia --project=. -e "using Pkg; Pkg.test()"` (this runs `test/runtests.jl`). Tests use `Aqua` and `JuliaFormatter` checks; CI runs the same via `.github/workflows/ci.yml`.

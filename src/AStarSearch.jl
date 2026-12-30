@@ -14,7 +14,7 @@ A collection of state space search algorithms, with A* and its variants at the c
 - Bidirectional A*, from the start and from the goal at the same time
 - Uninformed search algorithms (DFS, BFS, iterative deepening)
 - Customizable heuristic, cost, and neighbor functions
-- Support for timeout and maximum cost constraints
+- Support for timeout and maximum cost constraints, and for the cost of an already known path
 
 # Exports
 - Main function: `astar`
