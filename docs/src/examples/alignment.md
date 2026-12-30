@@ -285,7 +285,12 @@ better = align(problem; heuristic, upperbound = known.cost)
 
 With 8 proteins and a penalty of 5, this leaves 116,000 states in the open set instead of 913,000.
 
-With 8 proteins and a penalty of 3 the problem is still too hard: `parallel_astar` uses up 15 GB of memory, while `anytime_astar` with `weight = 1.02` immediately finds an alignment and stays under 3 GB, but after 280 seconds it isn't sure that it is the best one.
+With 8 proteins and a penalty of 3 the same bound also makes the search fit in memory. With 4 threads, `parallel_astar` finds the best alignment, that costs 43,075, in about a minute with less than 4 GB:
+
+```julia
+known = align(problem; heuristic, weight = 1.02)
+best = align(problem; heuristic, search = parallel_astar, upperbound = known.cost)
+```
 
 ## References
 
