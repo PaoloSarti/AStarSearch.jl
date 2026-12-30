@@ -33,9 +33,9 @@ _isfull(limit::MemoryLimit, astar_state) = length(astar_state.nodes) >= limit.ma
 const MAX_GROWTH = 8
 const MIN_GROWTH = 2
 
-mutable struct BoundedSearchState{TState, TCost <: Number, TKey}
+mutable struct BoundedSearchState{TState, TCost <: Number, TKey, TStored}
   # what A* did, its nodes don't change anymore
-  const stored::AStarSearchState{TState, TCost, TKey}
+  const stored::TStored
   # the current depth first search. The path starts from an open state, not from the start
   const visits::IDAStarSearchState{TState, TCost, TKey}
   # the best path to the goal found so far, if `found`
@@ -67,7 +67,7 @@ end
 
 # Whether the search of a stored state already covers a visit to the same state
 function _isstored(stored::AStarSearchState, statekey, g, reopen_closedset)
-  index = get(stored.indexes, statekey, 0)
+  index, _ = _lookup(stored.indexes, stored.nodes, statekey)
   index == 0 && return false
   return stored.nodes[index].g <= g || (stored.closed[index] && !reopen_closedset)
 end
@@ -241,7 +241,7 @@ function _continue!(
   nodes = astar_state.nodes
   openheap = astar_state.openheap
   start = nodes[1].data
-  search_state = BoundedSearchState{TState, TCost, TKey}(
+  search_state = BoundedSearchState{TState, TCost, TKey, typeof(astar_state)}(
     astar_state,
     IDAStarSearchState{TState, TCost, TKey}(
       IDAStarNode{TState, TCost, TKey}[],
@@ -386,6 +386,7 @@ function memory_bounded_astar(
     key(start),
     start_heuristic,
     start_time,
+    key,
     (
       neighbours,
       goal,

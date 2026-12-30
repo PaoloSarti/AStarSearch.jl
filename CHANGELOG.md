@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
   - The REPL and the notebooks display the result of a search as a short summary, with only the first and the last state of the path. The whole path is still in `result.path` and in the output of `print` and `repr`
+  - `astar`, `parallel_astar` and `memory_bounded_astar` recognize the known states with a more compact table, when the states have a fixed size (such as numbers, tuples and structs of them) and there is no custom `key`. The larger the states, the higher the gain: on a hard 15 puzzle with states of 72 bytes `astar` uses 3.2 GB instead of 5.7 GB and is 1.5 times faster. Most of the other searches are 5-20% faster, while on dense graphs, where nearly all the neighbours are already known, they can be 5% slower
 
 ### Fixed
 

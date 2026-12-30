@@ -70,7 +70,7 @@ struct IgnoredPath{TState, TCost <: Number, TKey}
   parent::Int64
 end
 
-mutable struct AStarSearchState{TState, TCost <: Number, TKey}
+mutable struct AStarSearchState{TState, TCost <: Number, TKey, TIndex}
   # Every node of the search. They are stored inline and refer to each other by index, to
   # avoid an allocation for each node: with millions of them most of the time would be spent
   # in garbage collection
@@ -79,9 +79,9 @@ mutable struct AStarSearchState{TState, TCost <: Number, TKey}
   closed::BitVector
   # can also contain outdated entries, see `OpenEntry`
   openheap::OpenHeap{OpenEntry{TCost, TCost}}
-  # index of the best node for each state, either open or closed.
+  # index of the best node for each state, either open or closed, see `_indextype`.
   # The closed ones are only kept if the closed set is enabled
-  indexes::Dict{TKey, Int64}
+  indexes::TIndex
   # Cheaper paths to closed states, that were ignored because `reopen_closedset` is false. Only
   # stored if there is a `maxcost` or an `upperbound`, see `_reopen!`
   ignored::Vector{IgnoredPath{TState, TCost, TKey}}
@@ -96,15 +96,19 @@ mutable struct AStarSearchState{TState, TCost <: Number, TKey}
     start_key::TKey,
     start_heuristic::TCost,
     start_time::Float64,
-  ) where {TState, TCost, TKey}
-    return new{TState, TCost, TKey}(
-      [start_node],
+    indexes::TIndex,
+  ) where {TState, TCost, TKey, TIndex}
+    nodes = [start_node]
+    _, place = _lookup(indexes, nodes, start_key)
+    _store!(indexes, nodes, start_key, place, 1)
+    return new{TState, TCost, TKey, TIndex}(
+      nodes,
       falses(1),
       heappush!(
         OpenHeap{OpenEntry{TCost, TCost}}(),
         OpenEntry(start_node.f, start_node.g, 1),
       ),
-      Dict(start_key => 1),
+      indexes,
       IgnoredPath{TState, TCost, TKey}[],
       1,
       0,
@@ -139,7 +143,7 @@ function _reopen!(
 ) where {TState, TCost, TKey}
   nodes = astar_state.nodes
   for path in astar_state.ignored
-    knownindex = astar_state.indexes[path.key]
+    knownindex, place = _lookup(astar_state.indexes, nodes, path.key)
     known = nodes[knownindex]
     path.g < known.g || continue
     f = path.g + (known.f - known.g)
@@ -148,7 +152,7 @@ function _reopen!(
       push!(nodes, node)
       push!(astar_state.closed, false)
       index = length(nodes)
-      astar_state.indexes[path.key] = index
+      _store!(astar_state.indexes, nodes, path.key, place, index)
       astar_state.opensetsize += 1
       astar_state.closedsetsize -= 1
     else
@@ -223,7 +227,7 @@ function _astar!(
     if enable_closedset
       astar_state.closedsetsize += 1
     else
-      delete!(indexes, key(node.data))
+      _delete!(indexes, nodes, key(node.data))
     end
 
     nodeheuristic = node.f - node.g
@@ -235,7 +239,7 @@ function _astar!(
     for neighbour in neighbours(node.data)
       neighbourkey = key(neighbour)
       # 0 if the state is not known
-      knownindex = get(indexes, neighbourkey, 0)
+      knownindex, place = _lookup(indexes, nodes, neighbourkey)
       isclosed = knownindex != 0 && closed[knownindex]
       if isclosed && !reopen_closedset && !_islimited(limits)
         continue
@@ -287,7 +291,7 @@ function _astar!(
         push!(nodes, neighbournode)
         push!(closed, false)
         neighbourindex = length(nodes)
-        indexes[neighbourkey] = neighbourindex
+        _store!(indexes, nodes, neighbourkey, place, neighbourindex)
         astar_state.opensetsize += 1
         astar_state.closedsetsize -= isclosed
       else
@@ -313,11 +317,17 @@ function _astar_with_cost_type(
   start_key,
   start_heuristic,
   start_time,
+  key,
   params::Tuple,
 ) where {TCost <: Number}
   start_node = AStarNode{typeof(start), TCost}(start, zero(TCost), start_heuristic, 0)
-  astar_state =
-    AStarSearchState(start_node, start_key, convert(TCost, start_heuristic), start_time)
+  astar_state = AStarSearchState(
+    start_node,
+    start_key,
+    convert(TCost, start_heuristic),
+    start_time,
+    _indextype(key, typeof(start_key))(),
+  )
   res = _astar!(astar_state, params...)
   if res isa WidenCost
     return _astar_with_cost_type(
@@ -326,6 +336,7 @@ function _astar_with_cost_type(
       start_key,
       start_heuristic,
       start_time,
+      key,
       params,
     )
   end
@@ -401,6 +412,7 @@ function astar(
     key(start),
     start_heuristic,
     start_time,
+    key,
     (
       neighbours,
       goal,

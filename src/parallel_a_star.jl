@@ -99,15 +99,14 @@ function ParallelAStarPool{TBatch, TCost}(ntasks) where {TBatch, TCost}
 end
 
 # The part of the search of a worker. It is similar to `AStarSearchState`
-mutable struct ParallelAStarWorker{TState, TCost <: Number, TKey}
+mutable struct ParallelAStarWorker{TState, TCost <: Number, TKey, TIndex}
   const id::Int
   const nodes::Vector{ParallelAStarNode{TState, TCost}}
   const status::Vector{UInt8}
   # can also contain outdated entries, see `OpenEntry`
   const openheap::OpenHeap{OpenEntry{TCost, TCost}}
-  # index of the best node for each state
-  # and its cost, that is enough to ignore most of the useless paths without looking up the node
-  const indexes::Dict{TKey, Tuple{Int64, TCost}}
+  # index of the best node for each state, see `_indextype`
+  const indexes::TIndex
   # the messages for each worker, itself included, that weren't sent yet
   const outboxes::Vector{ParallelAStarBatch{TState, TCost, TKey}}
   # The messages that were received but not added to the open set yet, see `_receive!`
@@ -120,14 +119,17 @@ mutable struct ParallelAStarWorker{TState, TCost <: Number, TKey}
   best_index::Int64
 end
 
-function ParallelAStarWorker{TState, TCost, TKey}(id, ntasks) where {TState, TCost, TKey}
+function ParallelAStarWorker{TState, TCost, TKey, TIndex}(
+  id,
+  ntasks,
+) where {TState, TCost, TKey, TIndex}
   TBatch = ParallelAStarBatch{TState, TCost, TKey}
-  return ParallelAStarWorker{TState, TCost, TKey}(
+  return ParallelAStarWorker{TState, TCost, TKey, TIndex}(
     id,
     ParallelAStarNode{TState, TCost}[],
     UInt8[],
     OpenHeap{OpenEntry{TCost, TCost}}(),
-    Dict{TKey, Tuple{Int64, TCost}}(),
+    TIndex(),
     [ParallelAStarBatch{TState, TCost, TKey}() for _ = 1:ntasks],
     OpenHeap{TBatch}(),
     TBatch[],
@@ -155,8 +157,8 @@ const FLUSHINTERVAL = 50_000
 const YIELDINTERVAL = 1_000_000
 
 # The worker that a state belongs to. The hash is mixed again and the high bits are used, for two
-# reasons: a `hash` defined by the user can leave some bits always equal, and the `Dict` of
-# each worker uses the low bits, that shouldn't be the same for all of its states
+# reasons: a `hash` defined by the user can leave some bits always equal, and all the states of a
+# worker have the same bits here, so its index has to use others, see `_spreadhash`
 function _owner(key, ntasks)
   mixed = (hash(key) % UInt64) * 0x9e3779b97f4a7c15
   mixed = (mixed ⊻ (mixed >> 32)) * 0xd6e8feb86659fd93
@@ -280,7 +282,7 @@ end
 ) where {TState, TCost}
   nodes = worker.nodes
   # 0 if the state is not known
-  knownindex, knowng = get(worker.indexes, key, (0, g))
+  knownindex, place = _lookup(worker.indexes, nodes, key)
   if knownindex == 0
     h = heuristic(data, goal)
     HCost = promote_type(TCost, typeof(weight * h))
@@ -294,10 +296,11 @@ end
     h = convert(TCost, h)
     status = PARALLEL_OPEN
   else
-    if g >= knowng
+    known = nodes[knownindex]
+    if g >= known.g
       return nothing
     end
-    h = nodes[knownindex].h
+    h = known.h
     status = worker.status[knownindex]
   end
 
@@ -323,13 +326,13 @@ end
     push!(nodes, node)
     push!(worker.status, status)
     index = length(nodes)
+    _store!(worker.indexes, nodes, key, place, index)
     worker.opensetsize += 1
     worker.closedsetsize -= isclosed
   else
     nodes[knownindex] = node
     index = knownindex
   end
-  worker.indexes[key] = (index, g)
   heappush!(worker.openheap, OpenEntry{TCost, TCost}(f, g, index))
   return nothing
 end
@@ -467,7 +470,7 @@ function _parallel_astar_worker!(
     if enable_closedset
       worker.closedsetsize += 1
     else
-      delete!(worker.indexes, key(node.data))
+      _delete!(worker.indexes, nodes, key(node.data))
     end
 
     if worker.best_index == 0 || node.h < nodes[worker.best_index].h
@@ -535,10 +538,11 @@ function _parallel_astar_with_cost_type(
   start_key::TKey,
   start_time,
   ntasks,
+  ::Type{TIndex},
   params::Tuple,
-) where {TCost <: Number, TState, TKey}
+) where {TCost <: Number, TState, TKey, TIndex}
   TBatch = ParallelAStarBatch{TState, TCost, TKey}
-  TWorker = ParallelAStarWorker{TState, TCost, TKey}
+  TWorker = ParallelAStarWorker{TState, TCost, TKey, TIndex}
   pool = ParallelAStarPool{TBatch, TCost}(ntasks)
   # no worker uses the mailbox for its own messages
   owner = _owner(start_key, ntasks)
@@ -584,6 +588,7 @@ function _parallel_astar_with_cost_type(
         start_key,
         start_time,
         ntasks,
+        TIndex,
         params,
       )
     end
@@ -660,6 +665,7 @@ function parallel_astar(
     key(start),
     start_time,
     ntasks,
+    _indextype(key, typeof(key(start))),
     (
       neighbours,
       goal,
