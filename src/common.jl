@@ -23,18 +23,7 @@ Override this for custom goal conditions or pattern matching.
 """
 defaultisgoal(state, goal) = state == goal
 
-"""
-    reconstructpath(node) -> Vector
-
-Reconstructs the solution path by following parent pointers from the goal node
-back to the start node. Returns a vector of states in start-to-goal order.
-
-# Arguments
-- `node`: The final node (usually goal node) from which to reconstruct the path
-
-# Returns
-- Vector of states representing the path from start to the final node
-"""
+# The states from the start to the one of `node`, following the parents
 function reconstructpath(n)
   res = [n.data]
   # keep the parent in a local variable, so that the compiler knows it isn't `nothing`

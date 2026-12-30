@@ -65,8 +65,11 @@ Base.hash(::SameHash, h::UInt) = hash(1, h)
       # by default it is the number of steps
       res = algorithm(neighbours, 1, 4)
       @test res.cost == length(res.path) - 1
-      # `maxcost` has no effect
-      @test algorithm(neighbours, 1, 4; cost, maxcost = 0).status == :success
+      # the first path is over the limit, but not the other one
+      res = algorithm(neighbours, 1, 4; cost, maxcost = 5)
+      @test res.path == [1, 2, 3, 4]
+      @test res.cost == 3
+      @test algorithm(neighbours, 1, 4; cost, maxcost = 2).status == :nopath
       # the path only has the start
       @test algorithm(neighbours, 1, 1; cost).cost == 0
       @test algorithm(neighbours, 1, 5; cost).cost == 0
@@ -520,5 +523,82 @@ Base.hash(::SameHash, h::UInt) = hash(1, h)
     # an infinite heuristic with a weight of 0 is still infinite
     res = astar(neighbours, 0, 5; heuristic = (a, b) -> a > 5 ? Inf : 0.0, weight = 0)
     @test res.cost == 5
+  end
+
+  @testset "uninformed searches respect maxcost and maxdepth" begin
+    rng = MersenneTwister(9)
+    failures = Dict(f => 0 for f in (breadthfirst, depthfirst, iterative_deepening))
+    for _ = 1:2000
+      n = rand(rng, 2:7)
+      # moves that cost 0 can make loops that don't cost anything
+      moves =
+        Dict((i, j) => rand(rng, 0:4) for i = 1:n, j = 1:n if i != j && rand(rng) < 0.35)
+      neighbours(i) = [j for j = 1:n if haskey(moves, (i, j))]
+      cost(i, j) = moves[i, j]
+      maxcost = rand(rng, (Inf, 0:8...))
+      maxdepth = rand(rng, (Inf, typemax(Int), 0:6...))
+      # lowest cost to reach each state with a number of steps
+      lowest = [i == 1 ? 0.0 : Inf for i = 1:n]
+      steps = nothing
+      for step = 0:min(maxdepth, n * n)
+        if lowest[n] <= maxcost && isfinite(lowest[n])
+          steps = step
+          break
+        end
+        lowest = [
+          minimum((lowest[i] + c for ((i, k), c) in moves if k == j); init = Inf) for
+          j = 1:n
+        ]
+      end
+      for search in keys(failures)
+        # the timeout only avoids blocking the tests in case of regressions
+        res = search(neighbours, 1, n; cost, maxcost, maxdepth, timeout = 30)
+        right = if isnothing(steps)
+          res.status == :nopath
+        else
+          res.status == :success &&
+            res.cost == sum(cost.(res.path[1:(end - 1)], res.path[2:end]); init = 0) &&
+            res.cost <= maxcost &&
+            length(res.path) - 1 <= maxdepth &&
+            (search === depthfirst || length(res.path) - 1 == steps)
+        end
+        failures[search] += !right
+      end
+    end
+    @test all(iszero, values(failures))
+  end
+
+  @testset "states with an infinite heuristic are ignored" begin
+    # the negative numbers are an infinite dead end
+    neighbours(n) = n < 0 ? [n - 1] : n < 3 ? [n - 1, n + 1] : Int[]
+    heuristic(n, goal) = n < 0 ? Inf : 0
+    timeout = 30.0
+    for search in variants
+      extra = search === bidirectional_astar ? (; predecessors = n -> Int[]) : (;)
+      # it can't be reached: the search ends after the states from 0 to 3
+      res = search(neighbours, 0, 99; heuristic, timeout, extra...)
+      @test res.status == :nopath
+      # the start is always expanded
+      res = search(n -> [n + 1], 0, 2; heuristic = (a, b) -> a == 0 ? Inf : 0, timeout)
+      @test search === bidirectional_astar || res.path == 0:2
+    end
+  end
+
+  @testset "the searches can be swapped" begin
+    line(n) = [n - 1, n + 1]
+    for search in (variants..., breadthfirst, iterative_deepening)
+      # the neighbours are converted to the type of the start
+      res = search(n -> [n - 1.0, n + 1.0], 0, 3)
+      @test res.path == 0:3
+      @test res.path isa Vector{Int}
+      @test search(line, 0, 3; isgoal = ==).path == 0:3
+    end
+    @test_throws ArgumentError bidirectional_astar(line, 0, 3; isgoal = >)
+    for search in (depthfirst, breadthfirst, iterative_deepening)
+      @test search(n -> n < 5 ? [n + 1] : Int[], 0, 3; maxdepth = Inf).path == 0:3
+      @test search(line, 0, 3; maxdepth = 3) isa AStarResult{Int, Int}
+    end
+    # the old name of the type
+    @test UninformedSearchResult === AStarResult
   end
 end

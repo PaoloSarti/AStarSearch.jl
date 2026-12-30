@@ -527,7 +527,7 @@ It returns the same structure as `astar`, with these differences:
 # Arguments
 The arguments are the same as `astar`, except for:
 - `goal`: it has to be a state, of the same type as `start`, because the second search begins from it
-- `isgoal`: it can't be changed, because it can't tell where the second search should begin. Use `astar` if the goal is a condition
+- `isgoal`: it can only be `==`, like the default, because it can't tell where the second search should begin. Use `astar` if the goal is a condition
 - `predecessors`: a function that takes a state and returns the ones that have it as a neighbour. By default it is the same as `neighbours`, that is right when every move can be undone. An `ArgumentError` is thrown if the path has a move that isn't allowed by `neighbours`, but if some predecessors are missing the path might not be the best one
 - `heuristic`: the search from the goal calls it as `heuristic(start, state)`, to estimate the cost from the start to a state. So both its arguments can change, and it should be optimistic and consistent for both. If it only works for one goal, and ignores its second argument, `heuristic(start, start)` isn't 0: in this case the second search only uses `heuristic(state, goal)`, and the path is still the best one
 - `cost`: it is always called in the direction of the real move, also by the search from the goal
@@ -556,7 +556,7 @@ function bidirectional_astar(
   predecessors = neighbours,
   hashfn = nothing,
 )
-  if isgoal !== defaultisgoal
+  if isgoal !== defaultisgoal && isgoal !== ==
     throw(
       ArgumentError(
         "bidirectional_astar searches backwards from the `goal` state, so it can't use a custom `isgoal`. Use `astar` instead",

@@ -25,10 +25,10 @@ This repository is a collection of state space search algorithms in Julia, with 
     
       + API-first, generic functions: prefer adding functionality by keeping the same astar signature and adding optional keyword args.
       + Avoid changing exported function signatures; if needed, add new optional keyword args and deprecation warnings.
-      + `enable_closedset` defaults to true in all functions. Depth limited searches also store the depth of the closed states, to expand them again when they are reached at a lower depth. `astar` reopens closed states only with `reopen_closedset = true` (needed with inconsistent heuristics, slow with inflated ones).
+      + `enable_closedset` defaults to true in all functions. The uninformed searches also store the depth and the cost of the closed states, to expand them again when `maxdepth` or `maxcost` could have cut the paths after them. `astar` reopens closed states only with `reopen_closedset = true` (needed with inconsistent heuristics, slow with inflated ones).
       + All the search functions accept the same arguments, so that they can be swapped: keep it so when adding one or an argument, and add them to `test/collatz.jl` ("all algorithms ...").
       + Every search function cites its papers in the docstring, in `docs/src/references.md` and in the README. Check each citation at the source, and write where the implementation is different from the paper.
-      + The exception is `bidirectional_astar`, that throws an error with a custom `isgoal` and has a `predecessors` argument.
+      + The exception is `bidirectional_astar`, that throws an error if `isgoal` is not `==` and has a `predecessors` argument.
   - Common pitfalls and how to fix them:
     
       + Mismatched numeric types: `heuristic` and `cost` can return different numeric types, but type stable functions returning the same type avoid restarting the search (tests assume integer costs by default). If changing defaultcost/defaultheuristic, update tests accordingly.

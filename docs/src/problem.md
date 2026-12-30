@@ -132,7 +132,7 @@ The search functions return a structure with these fields:
 ## Limiting the Search
 
   - `timeout`: the search ends after this number of seconds. It can take slightly longer
-  - `maxcost`: paths with a higher cost are ignored, except by the uninformed searches, so the result can be `:nopath` even if there is one
+  - `maxcost`: paths with a higher cost are ignored, so the result can be `:nopath` even if there is one
   - `enable_closedset = false`: only the states that are still open are remembered. It uses less memory if states are rarely reached twice, but otherwise they are explored many times. Only consider it if the state space has no loops
 
 If the search is too slow or doesn't fit in memory, see [Choosing an Algorithm](algorithms.md).

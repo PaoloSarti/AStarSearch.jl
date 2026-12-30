@@ -17,7 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
       + States that are numbers are as fast as before or slightly faster, small arrays and tuples take 20-40% more time. `key = hash` brings back the previous behaviour
 
   - **Breaking**: `breadthfirst`, `depthfirst` and `iterative_deepening` throw an error if they don't know the name of an argument, like the other search functions. Before, they silently ignored it, even if it was a typo. They still accept all the arguments of `astar`, but not the ones that only other functions have, such as `ntasks`
-  - **Breaking**: `UninformedSearchResult` has a `cost`, after the `path`, and a second type parameter with its type. This only matters if you create one yourself or use `UninformedSearchResult{State}` as the type of a field or of the elements of an array
+  - **Breaking**: `breadthfirst`, `depthfirst` and `iterative_deepening` return an `AStarResult`, like the other search functions, with the `cost` of the path. `UninformedSearchResult` is a deprecated name of the same type. This only matters if you create one yourself or use `UninformedSearchResult{State}` as the type of a field or of the elements of an array
+  - **Breaking**: `breadthfirst`, `depthfirst` and `iterative_deepening` respect `maxcost`, that they used to ignore. They call `cost` for every move that they try, not only for the ones in the path
+  - **Breaking**: states with an infinite heuristic are ignored by all the variants of A\*, not only by some of them. Before, `astar` and `anytime_astar` explored them last, and never ended if they were infinitely many
+  - **Breaking**: `AStarNode` and `reconstructpath` are no longer exported, because they are internal and no function returns a node
   - The torus example makes its tables with `PatternDatabase`
   - `bidirectional_astar` is 15-30% faster on Julia 1.13 and up to twice as fast on Julia 1.10
   - The README is shorter, with a quick start, and the documentation has a guide with separate pages on how to define a problem, choose an algorithm and find a heuristic
@@ -29,13 +32,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `astar`, `memory_bounded_astar` and `bidirectional_astar` could return `:nopath` with a `maxcost` and a `weight` greater than 1, or a heuristic that isn't consistent, even if there was a path within the limit
   - `anytime_astar` could return a wrong path when both `cost` and `heuristic` returned small integers, like `UInt8` or `Int32`, because their sum overflowed. Now all the variants of A\* use at least `Int64` for the costs, whatever the type of the `weight` is
   - Costs that are negative or `NaN`, a `NaN` heuristic and a `weight` that is negative or `NaN` throw an `ArgumentError`. Before, the result could be wrong without any warning, or the search could ignore the `timeout` and never end
+  - `bidirectional_astar` accepts `isgoal = ==`, and `iterative_deepening` accepts `maxdepth = Inf`
+  - The uninformed searches convert the neighbours to the type of the start, like the other search functions, instead of throwing an error
 
 ### Added
 
   - `parallel_astar`, that splits the states of `astar` among more threads (HDA\*). With 4 threads on 4 cores it is about 2 times faster on hard 15 puzzles, and more when the functions of the problem are slow. They have to be thread safe
   - `parallel_idastar`, that splits the search of `idastar` among more threads. With 4 threads on 4 cores it is about 3 times faster on hard 15 puzzles. The functions of the problem have to be thread safe
   - `PatternDatabase`, to compute a strong heuristic from a simplified version of a problem, with `permutationindex` and `permutationcount` for the puzzles where the pieces change place
-  - The result of `breadthfirst`, `depthfirst` and `iterative_deepening` has the `cost` of the path, like the one of the other search functions. It is computed with the `cost` function, but they don't try to lower it
   - 24 puzzle and Rubik's Cube, as examples, tests and benchmarks
 
 ## [0.10.1](https://github.com/PaoloSarti/AStarSearch.jl/compare/v0.10.0...v0.10.1) - 2026-12-29

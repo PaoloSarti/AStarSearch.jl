@@ -1,29 +1,15 @@
 import Base
 
-"""
-    AStarNode{TState, TCost}
-
-A node in the A* search tree, containing the state data and search metadata.
-
-# Fields
-- `data::TState`: The actual state data this node represents
-- `g::TCost`: The cost from start to this node
-- `f::TCost`: The total estimated cost (g + h) through this node to goal
-- `parent::Int64`: The index of the predecessor node in the vector with all the nodes of the search, 0 for the start
-"""
+# A state found by the search, with the cost to reach it (`g`) and the estimated total cost (`f`)
 struct AStarNode{TState, TCost <: Number}
   data::TState
   g::TCost
   f::TCost
+  # index of the predecessor in the vector with all the nodes of the search, 0 for the start
   parent::Int64
 end
 
-"""
-    reconstructpath(nodes::Vector, index) -> Vector
-
-Same as `reconstructpath(node)`, for the node at the given index of a vector of nodes that
-refer to their parent by index.
-"""
+# Same as the one with a node, for a vector of nodes that refer to their parent by index
 function reconstructpath(nodes::Vector, index)
   res = fieldtype(eltype(nodes), :data)[]
   while index != 0
@@ -53,7 +39,8 @@ end
 """
     AStarResult{TState, TCost}
 
-Result of an A* search, containing the solution path and search statistics.
+Result of a search, containing the solution path and search statistics. All the search functions
+return it, except [`anytime_astar`](@ref).
 
 # Fields
 - `status::Symbol`: Search result - `:success`, `:timeout`, or `:nopath`
@@ -284,6 +271,10 @@ function _astar!(
       end
 
       neighbourf = gfromthisnode + neighbourheuristic
+      if isinf(neighbourf)
+        # the goal can't be reached from here
+        continue
+      end
       neighbournode = AStarNode{TState, TCost}(neighbour, gfromthisnode, neighbourf, index)
       if knownindex == 0 || isclosed
         # a closed node can be the parent of others, so it is not updated but replaced
@@ -359,7 +350,7 @@ The other fields are:
 - `neighbours`: a function that takes a state and returns the neighbour states as an array (or iterable)
 - `start`: the starting state, the type of the state is completely unrestricted
 - `goal`: the goal state, the type is unrestricted, usually it's the same as the start
-- `heuristic`: a function that given a state and the goal returns an estimate of the cost to reach goal. This estimate should be optimistic (never more than the real cost) and consistent (it never decreases by more than the cost of a transition) if you want to be sure to get the best path. If it's optimistic but not consistent, see `reopen_closedset`. Notice that the best path could be very expensive to find: if a good but not guaranteed optimal path is enough, see `weight`
+- `heuristic`: a function that given a state and the goal returns an estimate of the cost to reach goal, or `Inf` if it can't be reached from that state, that is then ignored. This estimate should be optimistic (never more than the real cost) and consistent (it never decreases by more than the cost of a transition) if you want to be sure to get the best path. If it's optimistic but not consistent, see `reopen_closedset`. Notice that the best path could be very expensive to find: if a good but not guaranteed optimal path is enough, see `weight`
 - `cost`: a function that takes the current state and a neighbour and returns the cost to do that state transition. By default all transitions cost 1. An `ArgumentError` is thrown if a cost is negative or `NaN`
 - `isgoal`: a function that takes a state and the goal and evaluates if the goal is reached (by default ==)
 - `key`: a function that takes a state and returns the key that identifies it: states with equal keys count as the same one. By default it is `identity`, so the keys are the states themselves, like in a `Dict`. Another function can merge equivalent states, like a board and its mirror image: it is only safe if they have the same remaining cost to the goal and equivalent neighbours. Its old name, `hashfn`, is deprecated. *WARNING* if your states are structs with arrays or other mutable fields, define both `==` and `hash(state, h::UInt)` for them, otherwise equal states are never recognized and the search might not end! With `key=hash` only a number is kept for each state: it can be faster with big states, but different states with the same hash are confused, so the result could be wrong
