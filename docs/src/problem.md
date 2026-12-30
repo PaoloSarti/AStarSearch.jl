@@ -111,8 +111,6 @@ The states in the path are still the real ones, and each one is a neighbour of t
 
 In the 15 puzzle, for example, the left-right mirror image doesn't work, because it moves the empty corner of the goal. The one along the diagonal does, if the tiles are also renumbered so that the solved board doesn't change.
 
-[`bidirectional_astar`](@ref) can't merge different states: its two searches only meet in equal ones, so it could miss the best path. Only give it a `key` that is different for each state.
-
 With `key = hash` the search only keeps the hash of each state. It can be faster with big states, like arrays, and `depthfirst` uses less memory with them, but different states with the same hash are confused, and the result could be wrong. It is extremely unlikely with small states, but some versions of Julia only hash a part of the elements of arrays with 8192 or more: with a grid of 100x100 cells as the state, Julia 1.10 can fail to find a path that exists.
 
 ## Result
