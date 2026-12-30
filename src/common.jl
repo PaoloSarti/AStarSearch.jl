@@ -45,3 +45,14 @@ function reconstructpath(n)
   end
   return reverse!(res)
 end
+
+# `key` was called `hashfn` until version 0.10
+_choosekey(key, ::Nothing) = key
+
+function _choosekey(key, hashfn)
+  if key !== identity
+    throw(ArgumentError("`hashfn` is the old name of `key`, use only `key`"))
+  end
+  Base.depwarn("the `hashfn` argument is deprecated, use `key` instead", :hashfn)
+  return hashfn
+end

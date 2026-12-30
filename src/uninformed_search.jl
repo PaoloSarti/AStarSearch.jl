@@ -40,11 +40,11 @@ struct UninformedSearchNode{TState}
   parent::Union{UninformedSearchNode{TState}, Nothing}
 end
 
-mutable struct DepthFirstSearchState{TState, THash}
+mutable struct DepthFirstSearchState{TState, TKey}
   # last in, first out
   openset::Vector{UninformedSearchNode{TState}}
   # minimum depth at which each state was expanded
-  closedset::Dict{THash, Int64}
+  closedset::Dict{TKey, Int64}
   start_time::Float64
   # true if some states were ignored because they were deeper than maxdepth
   cutoff::Bool
@@ -52,23 +52,23 @@ end
 
 # If the depth is limited, a state already expanded has to be expanded again when it is
 # reached at a lower depth, because more of its descendants are now within the limit
-function _isclosed(search_state::DepthFirstSearchState, statehash, depth, maxdepth)
-  closed_depth = get(search_state.closedset, statehash, nothing)
+function _isclosed(search_state::DepthFirstSearchState, statekey, depth, maxdepth)
+  closed_depth = get(search_state.closedset, statekey, nothing)
   return !isnothing(closed_depth) && (maxdepth >= typemax(Int64) || closed_depth <= depth)
 end
 
 function _depthfirst!(
-  search_state::DepthFirstSearchState{TState, THash},
+  search_state::DepthFirstSearchState{TState, TKey},
   neighbours,
   start,
   goal,
   cost,
   isgoal,
-  hashfn,
+  key,
   timeout,
   maxdepth,
   enable_closedset,
-) where {TState, THash}
+) where {TState, TKey}
   while !isempty(search_state.openset)
     node = pop!(search_state.openset)
     node_data = node.data
@@ -81,10 +81,10 @@ function _depthfirst!(
     end
 
     if enable_closedset
-      node_hash = hashfn(node_data)
+      node_key = key(node_data)
       # the same state can be pushed more than once before being expanded
-      _isclosed(search_state, node_hash, node.depth, maxdepth) && continue
-      search_state.closedset[node_hash] = node.depth
+      _isclosed(search_state, node_key, node.depth, maxdepth) && continue
+      search_state.closedset[node_key] = node.depth
     end
 
     neighbours_data = collect(neighbours(node_data))
@@ -92,7 +92,7 @@ function _depthfirst!(
     reverse!(neighbours_data)
     for neighbour in neighbours_data
       new_depth = node.depth + 1
-      if enable_closedset && _isclosed(search_state, hashfn(neighbour), new_depth, maxdepth)
+      if enable_closedset && _isclosed(search_state, key(neighbour), new_depth, maxdepth)
         continue
       end
       if new_depth > maxdepth
@@ -125,21 +125,23 @@ function depthfirst(
   heuristic = defaultheuristic,
   cost = defaultcost,
   isgoal = defaultisgoal,
-  hashfn = identity,
+  key = identity,
   timeout = Inf,
   maxcost = Inf,
   enable_closedset = true,
   reopen_closedset = false,
   weight = 1,
   maxdepth = typemax(Int64),
+  hashfn = nothing,
 )
+  key = _choosekey(key, hashfn)
   res, _ = _depthfirst(
     neighbours,
     start,
     goal,
     cost,
     isgoal,
-    hashfn,
+    key,
     timeout,
     maxdepth,
     enable_closedset,
@@ -154,21 +156,17 @@ function _depthfirst(
   goal,
   cost,
   isgoal,
-  hashfn,
+  key,
   timeout,
   maxdepth,
   enable_closedset,
 )
   start_time = time()
-  start_hash = hashfn(start)
+  start_key = key(start)
 
   start_node = UninformedSearchNode(start, 0, nothing)
-  search_state = DepthFirstSearchState(
-    [start_node],
-    Dict{typeof(start_hash), Int64}(),
-    start_time,
-    false,
-  )
+  search_state =
+    DepthFirstSearchState([start_node], Dict{typeof(start_key), Int64}(), start_time, false)
 
   res = _depthfirst!(
     search_state,
@@ -177,7 +175,7 @@ function _depthfirst(
     goal,
     cost,
     isgoal,
-    hashfn,
+    key,
     timeout,
     maxdepth,
     enable_closedset,
@@ -205,14 +203,16 @@ function iterative_deepening(
   heuristic = defaultheuristic,
   cost = defaultcost,
   isgoal = defaultisgoal,
-  hashfn = identity,
+  key = identity,
   timeout = Inf,
   maxcost = Inf,
   enable_closedset = true,
   reopen_closedset = false,
   weight = 1,
   maxdepth = typemax(Int64),
+  hashfn = nothing,
 )
+  key = _choosekey(key, hashfn)
   start_time = time()
   end_time = start_time + timeout
   closedsetsize = 0
@@ -226,7 +226,7 @@ function iterative_deepening(
       goal,
       cost,
       isgoal,
-      hashfn,
+      key,
       depth_first_timeout,
       depth,
       enable_closedset,
@@ -245,25 +245,25 @@ function iterative_deepening(
   return UninformedSearchResult(:nopath, [start], zero(Int64), closedsetsize, opensetsize)
 end
 
-mutable struct BreadthFirstSearchState{TState, THash}
+mutable struct BreadthFirstSearchState{TState, TKey}
   # first in, first out. Removing the first element of a vector doesn't move the others
   openset::Vector{UninformedSearchNode{TState}}
-  closedset::Set{THash}
+  closedset::Set{TKey}
   start_time::Float64
 end
 
 function _breadthfirst!(
-  search_state::BreadthFirstSearchState{TState, THash},
+  search_state::BreadthFirstSearchState{TState, TKey},
   neighbours,
   start,
   goal,
   cost,
   isgoal,
-  hashfn,
+  key,
   timeout,
   maxdepth,
   enable_closedset,
-) where {TState, THash}
+) where {TState, TKey}
   while !isempty(search_state.openset)
     node = popfirst!(search_state.openset)
     node_data = node.data
@@ -276,15 +276,15 @@ function _breadthfirst!(
     end
 
     if enable_closedset
-      node_hash = hashfn(node_data)
+      node_key = key(node_data)
       # the same state can be pushed more than once before being expanded
-      node_hash in search_state.closedset && continue
-      push!(search_state.closedset, node_hash)
+      node_key in search_state.closedset && continue
+      push!(search_state.closedset, node_key)
     end
 
     for neighbour in neighbours(node_data)
       new_depth = node.depth + 1
-      if (enable_closedset && hashfn(neighbour) in search_state.closedset) ||
+      if (enable_closedset && key(neighbour) in search_state.closedset) ||
          new_depth > maxdepth
         continue
       end
@@ -316,20 +316,21 @@ function breadthfirst(
   heuristic = defaultheuristic,
   cost = defaultcost,
   isgoal = defaultisgoal,
-  hashfn = identity,
+  key = identity,
   timeout = Inf,
   maxcost = Inf,
   enable_closedset = true,
   reopen_closedset = false,
   weight = 1,
   maxdepth = typemax(Int64),
+  hashfn = nothing,
 )
+  key = _choosekey(key, hashfn)
   start_time = time()
-  start_hash = hashfn(start)
+  start_key = key(start)
 
   start_node = UninformedSearchNode(start, 0, nothing)
-  search_state =
-    BreadthFirstSearchState([start_node], Set{typeof(start_hash)}(), start_time)
+  search_state = BreadthFirstSearchState([start_node], Set{typeof(start_key)}(), start_time)
 
   return _breadthfirst!(
     search_state,
@@ -338,7 +339,7 @@ function breadthfirst(
     goal,
     cost,
     isgoal,
-    hashfn,
+    key,
     timeout,
     maxdepth,
     enable_closedset,

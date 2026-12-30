@@ -11,17 +11,17 @@
 # for two numbers that are nearly always only read.
 
 # A state given to another thread, with the path to reach it
-struct IDAStarWork{TState, TCost <: Number, THash}
-  node::IDAStarNode{TState, TCost, THash}
+struct IDAStarWork{TState, TCost <: Number, TKey}
+  node::IDAStarNode{TState, TCost, TKey}
   path::Vector{TState}
-  pathhashes::Vector{THash}
+  pathkeys::Vector{TKey}
 end
 
 # What the threads share during an iteration. The fields that aren't atomic, and all the changes,
 # are protected by the lock of `changed`
-mutable struct IDAStarPool{TState, TCost <: Number, THash}
+mutable struct IDAStarPool{TState, TCost <: Number, TKey}
   const changed::Threads.Condition
-  const queue::Vector{IDAStarWork{TState, TCost, THash}}
+  const queue::Vector{IDAStarWork{TState, TCost, TKey}}
   # workers that are expanding states
   active::Int
   waiting::Int
@@ -63,8 +63,8 @@ function _share!(worker::IDAStarWorker, search_state::IDAStarSearchState)
       node = popfirst!(stack)
       # every state in the stack is a neighbour of one in the current path
       path = search_state.path[1:(node.depth)]
-      pathhashes = search_state.pathhashes[1:(node.depth)]
-      push!(pool.queue, IDAStarWork(node, path, pathhashes))
+      pathkeys = search_state.pathkeys[1:(node.depth)]
+      push!(pool.queue, IDAStarWork(node, path, pathkeys))
       _updatehungry!(pool)
       notify(pool.changed; all = false)
     end
@@ -127,7 +127,7 @@ function _idastar_worker!(pool::IDAStarPool, search_state, limit, params)
       end
       worker.lastshare = time_ns()
       copy!(search_state.path, work.path)
-      copy!(search_state.pathhashes, work.pathhashes)
+      copy!(search_state.pathkeys, work.pathkeys)
       res = _idastar_iteration!(search_state, work.node, limit, params..., worker)
       if res isa AStarResult || res isa WidenCost
         _stop!(pool)
@@ -144,14 +144,14 @@ function _idastar_worker!(pool::IDAStarPool, search_state, limit, params)
 end
 
 function _parallel_iteration!(
-  search_states::Vector{IDAStarSearchState{TState, TCost, THash}},
+  search_states::Vector{IDAStarSearchState{TState, TCost, TKey}},
   start_node,
   limit,
   params,
-) where {TState, TCost, THash}
-  pool = IDAStarPool{TState, TCost, THash}(
+) where {TState, TCost, TKey}
+  pool = IDAStarPool{TState, TCost, TKey}(
     Threads.Condition(),
-    [IDAStarWork(start_node, TState[], THash[])],
+    [IDAStarWork(start_node, TState[], TKey[])],
     0,
     0,
     0,
@@ -192,7 +192,7 @@ end
 function _parallel_idastar_with_cost_type(
   ::Type{TCost},
   start,
-  start_hash,
+  start_key,
   start_heuristic,
   start_time,
   tablesize,
@@ -200,7 +200,7 @@ function _parallel_idastar_with_cost_type(
   ntasks,
 ) where {TCost <: Number}
   starts = [
-    _idastar_start(TCost, start, start_hash, start_heuristic, start_time, tablesize) for
+    _idastar_start(TCost, start, start_key, start_heuristic, start_time, tablesize) for
     _ = 1:ntasks
   ]
   start_node = first(first(starts))
@@ -229,7 +229,7 @@ function _parallel_idastar_with_cost_type(
       return _parallel_idastar_with_cost_type(
         _costtype(widened),
         start,
-        start_hash,
+        start_key,
         start_heuristic,
         start_time,
         tablesize,
@@ -247,7 +247,7 @@ end
 
 """
   parallel_idastar(neighbours, start, goal;
-                   heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, hashfn=identity, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false, weight=1, tablesize=2^16, ntasks=Threads.nthreads())
+                   heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, key=identity, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false, weight=1, tablesize=2^16, ntasks=Threads.nthreads())
 
 Execute the same algorithm as [`idastar`](@ref) with more threads, that split each iteration of the search.
 It finds paths with the same cost if the heuristic is optimistic, but when there is more than one it can return a different one each time.
@@ -258,7 +258,7 @@ It returns the same structure as `idastar`: `closedsetsize` and `opensetsize` ar
 
 # Arguments
 The arguments are the same as `idastar`, except for:
-- `neighbours`, `heuristic`, `cost`, `isgoal` and `hashfn`: they are called by more threads at the same time, so they have to be thread safe, and so do `==` and `hash` if the states define them. Functions that only read their arguments and constant data always are. The ones that change something outside of them aren't, for example if they save their results in a dictionary, or if they return the same array each time with a different content. States can't be changed after they are returned
+- `neighbours`, `heuristic`, `cost`, `isgoal` and `key`: they are called by more threads at the same time, so they have to be thread safe, and so do `==` and `hash` if the states define them. Functions that only read their arguments and constant data always are. The ones that change something outside of them aren't, for example if they save their results in a dictionary, or if they return the same array each time with a different content. States can't be changed after they are returned
 - `tablesize`: each task has its own table of this size
 - `ntasks`: in how many tasks to split the search, by default one for each thread
 
@@ -274,7 +274,7 @@ function parallel_idastar(
   heuristic = defaultheuristic,
   cost = defaultcost,
   isgoal = defaultisgoal,
-  hashfn = identity,
+  key = identity,
   timeout = Inf,
   maxcost = Inf,
   enable_closedset = true,
@@ -282,7 +282,9 @@ function parallel_idastar(
   weight = 1,
   tablesize = 2^16,
   ntasks = Threads.nthreads(),
+  hashfn = nothing,
 )
+  key = _choosekey(key, hashfn)
   ntasks >= 1 || throw(ArgumentError("ntasks must be at least 1, not $ntasks"))
   start_time = time()
   weightedheuristic = _weighted(heuristic, weight)
@@ -291,11 +293,11 @@ function parallel_idastar(
   return _parallel_idastar_with_cost_type(
     typeof(start_heuristic),
     start,
-    hashfn(start),
+    key(start),
     start_heuristic,
     start_time,
     enable_closedset ? tablesize : 0,
-    (neighbours, goal, weightedheuristic, cost, isgoal, hashfn, timeout, maxcost),
+    (neighbours, goal, weightedheuristic, cost, isgoal, key, timeout, maxcost),
     ntasks,
   )
 end

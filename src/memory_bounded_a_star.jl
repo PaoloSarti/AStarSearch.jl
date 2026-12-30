@@ -33,11 +33,11 @@ _isfull(limit::MemoryLimit, astar_state) = length(astar_state.nodes) >= limit.ma
 const MAX_GROWTH = 8
 const MIN_GROWTH = 2
 
-mutable struct BoundedSearchState{TState, TCost <: Number, THash}
+mutable struct BoundedSearchState{TState, TCost <: Number, TKey}
   # what A* did, its nodes don't change anymore
-  const stored::AStarSearchState{TState, TCost, THash}
+  const stored::AStarSearchState{TState, TCost, TKey}
   # the current depth first search. The path starts from an open state, not from the start
-  const visits::IDAStarSearchState{TState, TCost, THash}
+  const visits::IDAStarSearchState{TState, TCost, TKey}
   # the best path to the goal found so far, if `found`
   found::Bool
   goal_path::Vector{TState}
@@ -66,8 +66,8 @@ function _result(
 end
 
 # Whether the search of a stored state already covers a visit to the same state
-function _isstored(stored::AStarSearchState, statehash, g, reopen_closedset)
-  index = get(stored.indexes, statehash, 0)
+function _isstored(stored::AStarSearchState, statekey, g, reopen_closedset)
+  index = get(stored.indexes, statekey, 0)
   index == 0 && return false
   return stored.nodes[index].g <= g || (stored.closed[index] && !reopen_closedset)
 end
@@ -79,7 +79,7 @@ end
 # - `:interrupted` after expanding more than `maxexpanded` states in total
 # - the wider cost type, if it's needed
 function _visit!(
-  search_state::BoundedSearchState{TState, TCost, THash},
+  search_state::BoundedSearchState{TState, TCost, TKey},
   entry,
   limit::TCost,
   maxexpanded,
@@ -88,17 +88,17 @@ function _visit!(
   heuristic,
   cost,
   isgoal,
-  hashfn,
+  key,
   timeout,
   maxcost,
   enable_closedset,
   reopen_closedset,
-) where {TState, TCost <: Number, THash}
+) where {TState, TCost <: Number, TKey}
   stored = search_state.stored
   visits = search_state.visits
   stack = visits.stack
   path = visits.path
-  pathhashes = visits.pathhashes
+  pathkeys = visits.pathkeys
   usetable = !isempty(visits.visited)
   nextlimit::Union{Nothing, TCost} = nothing
 
@@ -106,9 +106,9 @@ function _visit!(
   empty!(stack)
   push!(
     stack,
-    IDAStarNode{TState, TCost, THash}(
+    IDAStarNode{TState, TCost, TKey}(
       root,
-      hashfn(root),
+      key(root),
       entry.g,
       stored.nodes[entry.index].f,
       0,
@@ -123,9 +123,9 @@ function _visit!(
     end
     # go back to the parent of this node
     resize!(path, node.depth)
-    resize!(pathhashes, node.depth)
+    resize!(pathkeys, node.depth)
     push!(path, node.data)
-    push!(pathhashes, node.statehash)
+    push!(pathkeys, node.statekey)
 
     if isgoal(node.data, goal)
       search_state.found = true
@@ -142,11 +142,11 @@ function _visit!(
 
     # The stored states have to be checked first: the table must only have the visits that go on.
     # The first state is itself a stored one
-    if node.depth > 0 && _isstored(stored, node.statehash, node.g, reopen_closedset)
+    if node.depth > 0 && _isstored(stored, node.statekey, node.g, reopen_closedset)
       continue
     end
 
-    if usetable && _isvisited!(visits, node.statehash, node.g)
+    if usetable && _isvisited!(visits, node.statekey, node.g)
       continue
     end
 
@@ -164,8 +164,8 @@ function _visit!(
 
     firstneighbour = length(stack) + 1
     for neighbour in neighbours(node.data)
-      neighbourhash = hashfn(neighbour)
-      if _inpath(pathhashes, neighbourhash)
+      neighbourkey = key(neighbour)
+      if _inpath(pathkeys, neighbourkey)
         continue
       end
 
@@ -194,7 +194,7 @@ function _visit!(
       else
         push!(
           stack,
-          IDAStarNode{TState, TCost, THash}(neighbour, neighbourhash, g, f, node.depth + 1),
+          IDAStarNode{TState, TCost, TKey}(neighbour, neighbourkey, g, f, node.depth + 1),
         )
       end
     end
@@ -216,29 +216,29 @@ end
 # Go on without storing more states. The arguments after `astar_state` are the ones of `_visit!`
 function _continue!(
   memorylimit::MemoryLimit,
-  astar_state::AStarSearchState{TState, TCost, THash},
+  astar_state::AStarSearchState{TState, TCost, TKey},
   neighbours,
   goal,
   heuristic,
   cost,
   isgoal,
-  hashfn,
+  key,
   timeout,
   maxcost,
   enable_closedset,
   reopen_closedset,
-) where {TState, TCost <: Number, THash}
+) where {TState, TCost <: Number, TKey}
   nodes = astar_state.nodes
   openheap = astar_state.openheap
   start = nodes[1].data
-  search_state = BoundedSearchState{TState, TCost, THash}(
+  search_state = BoundedSearchState{TState, TCost, TKey}(
     astar_state,
-    IDAStarSearchState{TState, TCost, THash}(
-      IDAStarNode{TState, TCost, THash}[],
+    IDAStarSearchState{TState, TCost, TKey}(
+      IDAStarNode{TState, TCost, TKey}[],
       TState[],
-      THash[],
+      TKey[],
       fill(
-        VisitedEntry{TCost, THash}(hashfn(start), zero(TCost), 0),
+        VisitedEntry{TCost, TKey}(key(start), zero(TCost), 0),
         enable_closedset ? memorylimit.tablesize : 0,
       ),
       0,
@@ -287,7 +287,7 @@ function _continue!(
         heuristic,
         cost,
         isgoal,
-        hashfn,
+        key,
         timeout,
         maxcost,
         enable_closedset,
@@ -321,7 +321,7 @@ end
 
 """
   memory_bounded_astar(neighbours, start, goal;
-                       heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, hashfn=identity, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false, weight=1, maxstates=10^6, tablesize=maxstates)
+                       heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, key=identity, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false, weight=1, maxstates=10^6, tablesize=maxstates)
 
 Execute the A* algorithm until it stores `maxstates` states, then go on without storing new ones, with a depth first search like the one of IDA* from each open state.
 It finds paths with the same cost as `astar`. The memory it needs depends on `maxstates` and on the length of the path, not on how hard the problem is.
@@ -337,7 +337,7 @@ It returns the same structure as `astar`, with these differences:
 # Arguments
 The arguments are the same as `astar`, except for:
 - `maxstates`: how many states to store at most, by default a million. They need 100 to 200 MB if a state is a single number, and more if it's bigger. The limit is checked before expanding a state, so its neighbours can exceed it
-- `tablesize`: how many of the states visited after the limit to remember at most, to avoid visiting them again. By default the same as `maxstates`, and 24 bytes for each one are enough if the costs and the hashes have 64 bits. 0 disables it. The cost of the path doesn't depend on it
+- `tablesize`: how many of the states visited after the limit to remember at most, to avoid visiting them again. By default the same as `maxstates`, and 24 bytes for each one are enough if the costs and the keys have 64 bits. 0 disables it. The cost of the path doesn't depend on it
 - `enable_closedset`: false also disables the table
 - `reopen_closedset`: it gives the same guarantees as in `astar`: enable it if the heuristic is optimistic but not consistent
 
@@ -351,7 +351,7 @@ function memory_bounded_astar(
   heuristic = defaultheuristic,
   cost = defaultcost,
   isgoal = defaultisgoal,
-  hashfn = identity,
+  key = identity,
   timeout = Inf,
   maxcost = Inf,
   enable_closedset = true,
@@ -359,7 +359,9 @@ function memory_bounded_astar(
   weight = 1,
   maxstates = 10^6,
   tablesize = maxstates,
+  hashfn = nothing,
 )
+  key = _choosekey(key, hashfn)
   start_time = time()
   weightedheuristic = _weighted(heuristic, weight)
   start_heuristic = weightedheuristic(start, goal)
@@ -367,7 +369,7 @@ function memory_bounded_astar(
   return _astar_with_cost_type(
     typeof(start_heuristic),
     start,
-    hashfn(start),
+    key(start),
     start_heuristic,
     start_time,
     (
@@ -376,7 +378,7 @@ function memory_bounded_astar(
       weightedheuristic,
       cost,
       isgoal,
-      hashfn,
+      key,
       timeout,
       maxcost,
       enable_closedset,

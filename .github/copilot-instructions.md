@@ -5,17 +5,17 @@ This repository is a collection of state space search algorithms in Julia, with 
 
   - Primary entry points: `src/AStarSearch.jl` (module), `src/a_star.jl` (`astar`), `src/parallel_a_star.jl` (`parallel_astar`), `src/ida_star.jl` (`idastar`), `src/parallel_ida_star.jl` (`parallel_idastar`), `src/memory_bounded_a_star.jl` (`memory_bounded_astar`), `src/anytime_a_star.jl` (`anytime_astar`), `src/bidirectional_a_star.jl` (`bidirectional_astar`), and `src/uninformed_search.jl` (`depthfirst`, `breadthfirst`, `iterative_deepening`). Look at `src/common.jl` for default helpers (`defaultheuristic`, `defaultcost`, `reconstructpath`).
 
-  - Big picture: the package exports a single generic API: astar(neighbours, start, goal; ...). The algorithm is state-agnostic — callers pass in `neighbours` (state -> iterable), optional `heuristic(state, goal)`, `cost(state, neighbour)`, and `hashfn(state)`. Tests show composite-state examples (15-puzzle) where custom `==` and `hash(::State, ::UInt)` are important for correctness and performance.
+  - Big picture: the package exports a single generic API: astar(neighbours, start, goal; ...). The algorithm is state-agnostic — callers pass in `neighbours` (state -> iterable), optional `heuristic(state, goal)`, `cost(state, neighbour)`, and `key(state)`. Tests show composite-state examples (15-puzzle) where custom `==` and `hash(::State, ::UInt)` are important for correctness and performance.
   - Data flow and types:
     
       + `neighbours(state)` yields adjacent states (arrays or iterables).
       + `astar` uses `AStarNode{TState, TCost}` where `TCost<:Number`; `TCost` starts as the type of the start heuristic and the search restarts with a wider type (`WidenCost`) if `cost` or `heuristic` return values that don't fit in it.
-      + `hashfn` returns the key of a state, by default the state itself (`identity`). Structs that contain arrays need both `==` and `hash(state, h::UInt)`: see the 15-puzzle board in the tests.
+      + `key` returns the key of a state, by default the state itself (`identity`). Structs that contain arrays need both `==` and `hash(state, h::UInt)`: see the 15-puzzle board in the tests.
   - Important implementation details to preserve when editing code:
     
       + The open set is a heap of `OpenEntry` (`OpenHeap` in `src/heap.jl`), ordered by `f = g + h` and then by higher `g`. When a cheaper path to an open node is found a new entry is pushed, and the outdated one is skipped when popped (its `g` differs from the one of the node).
       + Nodes are stored inline in the `nodes` vector and refer to their parent by index: don't allocate an object for each node, garbage collection would dominate on large searches.
-      + `indexes` maps `hashfn(state)` -> index in `nodes`, for both open and closed nodes (`closed` tells them apart).
+      + `indexes` maps `key(state)` -> index in `nodes`, for both open and closed nodes (`closed` tells them apart).
       + The algorithm tracks `best_index` and `best_heuristic` to return a best-effort path on timeout or no-path.
   - Tests & developer workflows:
     

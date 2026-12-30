@@ -26,7 +26,7 @@
       goal;
       heuristic = euclidean,
       cost = floatcost,
-      hashfn = string,
+      key = string,
       timeout = 60,
       maxcost = 100,
       reopen_closedset = true,
@@ -59,7 +59,7 @@
       goal;
       heuristic = euclidean,
       cost = floatcost,
-      hashfn = string,
+      key = string,
       timeout = 60,
       maxcost = 100,
       tablesize = 100,
@@ -86,7 +86,7 @@
         goal;
         heuristic = euclidean,
         cost = floatcost,
-        hashfn = string,
+        key = string,
         timeout = 60,
         maxcost = 100,
         reopen_closedset = true,
@@ -110,7 +110,7 @@
       goal;
       heuristic = euclidean,
       cost = floatcost,
-      hashfn = string,
+      key = string,
       timeout = 60,
       maxcost = 100,
       weight = 2.5,

@@ -219,8 +219,65 @@
     solve(; kwargs...) =
       bidirectional_astar(next, SameHash(0), SameHash(6); predecessors, kwargs...)
     @test length(solve().path) == 4
-    # with `hash` different states are confused, but never joined in a path that doesn't exist
-    @test solve(hashfn = hash).status == :nopath
+    # with `hash` the start and the goal have the same key, but they aren't equivalent
+    @test_throws "same `key`" solve(key = hash)
+  end
+
+  @testset "a key that merges equivalent states" begin
+    # directed graphs that are the same after swapping the coordinates, with the goal on the diagonal
+    mirrorkey(p) = minmax(p...)
+    mirror((x, y)) = (y, x)
+    distance(a, b) = cld(maximum(abs, a .- b), 2)
+    rng = MersenneTwister(1)
+    # some states have two equivalent neighbours, with different costs: (1, 2) has (2, 3) and (3, 2)
+    steps = ((1, 0), (0, 1), (-1, 0), (0, -1), (1, 1), (2, 0), (0, 2))
+    for _ = 1:500
+      n = rand(rng, 2:6)
+      cells = vec([(x, y) for x = 1:n, y = 1:n])
+      costs = Dict{NTuple{2, Tuple{Int, Int}}, Int}()
+      for a in cells, step in steps
+        b = a .+ step
+        if b in cells && !haskey(costs, (a, b)) && rand(rng) < 0.6
+          costs[a, b] = costs[mirror(a), mirror(b)] = rand(rng, 1:3)
+        end
+      end
+      next(a) = [b for b in cells if haskey(costs, (a, b))]
+      predecessors(b) = [a for a in cells if haskey(costs, (a, b))]
+      cost(a, b) = costs[a, b]
+      start = rand(rng, cells)
+      goal = (rand(rng, 1:n) .* (1, 1))
+      best = astar(next, start, goal; cost)
+      for (weight, kwargs) in [
+        (1, (;)),
+        (1, (; heuristic = distance)),
+        (1, (; heuristic = distance, reopen_closedset = true)),
+        # a heuristic that ignores its second argument
+        (1, (; heuristic = (a, _) -> distance(a, goal))),
+        (2, (; heuristic = distance, weight = 2)),
+      ]
+        res = bidirectional_astar(
+          next,
+          start,
+          goal;
+          cost,
+          predecessors,
+          key = mirrorkey,
+          kwargs...,
+        )
+        @test res.status == best.status
+        best.status == :success || continue
+        @test best.cost <= res.cost <= weight * best.cost
+        @test res.path[1] == start && res.path[end] == goal
+        # the path only has real moves
+        moves = collect(zip(res.path, res.path[2:end]))
+        @test all(move -> haskey(costs, move), moves)
+        @test res.cost == sum(move -> costs[move], moves; init = 0)
+      end
+    end
+
+    # the goal must be different from the other states: here (1, 2) is found instead of it
+    grid(p) = [p .+ d for d in ((1, 0), (0, 1), (-1, 0), (0, -1))]
+    @test_throws "same `key`" bidirectional_astar(grid, (0, 2), (2, 1); key = mirrorkey)
   end
 
   @testset "type stability" begin
@@ -235,7 +292,7 @@
       (5, 5);
       heuristic = (a, b) -> hypot((a .- b)...),
       cost = (a, b) -> 1.5,
-      hashfn = string,
+      key = string,
       timeout = 60,
       maxcost = 100,
       reopen_closedset = true,

@@ -25,22 +25,22 @@ const PARALLEL_CLOSED = 0x01
 const PARALLEL_REOPENED = 0x02
 
 # A path to a state, for the worker that the state belongs to
-struct ParallelAStarMessage{TState, TCost <: Number, THash}
+struct ParallelAStarMessage{TState, TCost <: Number, TKey}
   data::TState
-  key::THash
+  key::TKey
   g::TCost
   parent::Int64
 end
 
 # Some messages for the same worker, that are sent together
-mutable struct ParallelAStarBatch{TState, TCost <: Number, THash}
-  const messages::Vector{ParallelAStarMessage{TState, TCost, THash}}
+mutable struct ParallelAStarBatch{TState, TCost <: Number, TKey}
+  const messages::Vector{ParallelAStarMessage{TState, TCost, TKey}}
   # The lowest estimated total cost of the states that these ones are neighbours of
   f::TCost
 end
 
-ParallelAStarBatch{TState, TCost, THash}() where {TState, TCost, THash} =
-  ParallelAStarBatch(ParallelAStarMessage{TState, TCost, THash}[], zero(TCost))
+ParallelAStarBatch{TState, TCost, TKey}() where {TState, TCost, TKey} =
+  ParallelAStarBatch(ParallelAStarMessage{TState, TCost, TKey}[], zero(TCost))
 
 Base.isless(b1::ParallelAStarBatch, b2::ParallelAStarBatch) = isless(b1.f, b2.f)
 
@@ -99,7 +99,7 @@ function ParallelAStarPool{TBatch, TCost}(ntasks) where {TBatch, TCost}
 end
 
 # The part of the search of a worker. It is similar to `AStarSearchState`
-mutable struct ParallelAStarWorker{TState, TCost <: Number, THash}
+mutable struct ParallelAStarWorker{TState, TCost <: Number, TKey}
   const id::Int
   const nodes::Vector{ParallelAStarNode{TState, TCost}}
   const status::Vector{UInt8}
@@ -107,28 +107,28 @@ mutable struct ParallelAStarWorker{TState, TCost <: Number, THash}
   const openheap::OpenHeap{OpenEntry{TCost, TCost}}
   # index of the best node for each state
   # and its cost, that is enough to ignore most of the useless paths without looking up the node
-  const indexes::Dict{THash, Tuple{Int64, TCost}}
+  const indexes::Dict{TKey, Tuple{Int64, TCost}}
   # the messages for each worker, itself included, that weren't sent yet
-  const outboxes::Vector{ParallelAStarBatch{TState, TCost, THash}}
+  const outboxes::Vector{ParallelAStarBatch{TState, TCost, TKey}}
   # The messages that were received but not added to the open set yet, see `_receive!`
-  const waiting::OpenHeap{ParallelAStarBatch{TState, TCost, THash}}
+  const waiting::OpenHeap{ParallelAStarBatch{TState, TCost, TKey}}
   # empty batches to use again
-  const spare::Vector{ParallelAStarBatch{TState, TCost, THash}}
+  const spare::Vector{ParallelAStarBatch{TState, TCost, TKey}}
   opensetsize::Int64
   closedsetsize::Int64
   # index of the node with the lowest heuristic, 0 if none was expanded
   best_index::Int64
 end
 
-function ParallelAStarWorker{TState, TCost, THash}(id, ntasks) where {TState, TCost, THash}
-  TBatch = ParallelAStarBatch{TState, TCost, THash}
-  return ParallelAStarWorker{TState, TCost, THash}(
+function ParallelAStarWorker{TState, TCost, TKey}(id, ntasks) where {TState, TCost, TKey}
+  TBatch = ParallelAStarBatch{TState, TCost, TKey}
+  return ParallelAStarWorker{TState, TCost, TKey}(
     id,
     ParallelAStarNode{TState, TCost}[],
     UInt8[],
     OpenHeap{OpenEntry{TCost, TCost}}(),
-    Dict{THash, Tuple{Int64, TCost}}(),
-    [ParallelAStarBatch{TState, TCost, THash}() for _ = 1:ntasks],
+    Dict{TKey, Tuple{Int64, TCost}}(),
+    [ParallelAStarBatch{TState, TCost, TKey}() for _ = 1:ntasks],
     OpenHeap{TBatch}(),
     TBatch[],
     0,
@@ -235,10 +235,10 @@ function _send_all!(pool::ParallelAStarPool, worker::ParallelAStarWorker)
 end
 
 function _emptybatch!(
-  worker::ParallelAStarWorker{TState, TCost, THash},
-) where {TState, TCost, THash}
+  worker::ParallelAStarWorker{TState, TCost, TKey},
+) where {TState, TCost, TKey}
   isempty(worker.spare) || return pop!(worker.spare)
-  return ParallelAStarBatch{TState, TCost, THash}()
+  return ParallelAStarBatch{TState, TCost, TKey}()
 end
 
 # Wait for messages, when there is nothing else to do. Returns whether the search has to go on
@@ -390,7 +390,7 @@ function _parallel_astar_worker!(
   heuristic,
   cost,
   isgoal,
-  hashfn,
+  key,
   timeout,
   maxcost,
   enable_closedset,
@@ -456,7 +456,7 @@ function _parallel_astar_worker!(
     if enable_closedset
       worker.closedsetsize += 1
     else
-      delete!(worker.indexes, hashfn(node.data))
+      delete!(worker.indexes, key(node.data))
     end
 
     if worker.best_index == 0 || node.h < nodes[worker.best_index].h
@@ -474,11 +474,11 @@ function _parallel_astar_worker!(
         continue
       end
 
-      key = hashfn(neighbour)
-      owner = _owner(key, ntasks)
+      neighbourkey = key(neighbour)
+      owner = _owner(neighbourkey, ntasks)
       outbox = worker.outboxes[owner]
       outbox.f = isempty(outbox.messages) ? entry.f : min(outbox.f, entry.f)
-      push!(outbox.messages, eltype(outbox.messages)(neighbour, key, g, id))
+      push!(outbox.messages, eltype(outbox.messages)(neighbour, neighbourkey, g, id))
     end
 
     messages = worker.outboxes[worker.id].messages
@@ -521,18 +521,18 @@ end
 function _parallel_astar_with_cost_type(
   ::Type{TCost},
   start::TState,
-  start_hash::THash,
+  start_key::TKey,
   start_time,
   ntasks,
   params::Tuple,
-) where {TCost <: Number, TState, THash}
-  TBatch = ParallelAStarBatch{TState, TCost, THash}
-  TWorker = ParallelAStarWorker{TState, TCost, THash}
+) where {TCost <: Number, TState, TKey}
+  TBatch = ParallelAStarBatch{TState, TCost, TKey}
+  TWorker = ParallelAStarWorker{TState, TCost, TKey}
   pool = ParallelAStarPool{TBatch, TCost}(ntasks)
   # no worker uses the mailbox for its own messages
-  owner = _owner(start_hash, ntasks)
+  owner = _owner(start_key, ntasks)
   mailbox = pool.mailboxes[owner, owner]
-  message = ParallelAStarMessage{TState, TCost, THash}(start, start_hash, zero(TCost), 0)
+  message = ParallelAStarMessage{TState, TCost, TKey}(start, start_key, zero(TCost), 0)
   push!(mailbox.batch.messages, message)
   @atomic mailbox.full = true
 
@@ -570,7 +570,7 @@ function _parallel_astar_with_cost_type(
       return _parallel_astar_with_cost_type(
         _costtype(res),
         start,
-        start_hash,
+        start_key,
         start_time,
         ntasks,
         params,
@@ -596,7 +596,7 @@ end
 
 """
   parallel_astar(neighbours, start, goal;
-                 heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, hashfn=identity, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false, weight=1, ntasks=Threads.nthreads())
+                 heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, key=identity, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false, weight=1, ntasks=Threads.nthreads())
 
 Execute the A* algorithm with more threads: each one stores and expands a part of the states, chosen from their hash (it is the HDA* algorithm).
 It finds paths with the same cost as `astar` if the heuristic is optimistic, but when there is more than one it can return a different one each time.
@@ -607,9 +607,9 @@ It returns the same structure as `astar`: `closedsetsize` and `opensetsize` are 
 
 # Arguments
 The arguments are the same as `astar`, except for:
-- `neighbours`, `heuristic`, `cost`, `isgoal` and `hashfn`: they are called by more threads at the same time, so they have to be thread safe, and so do `==` and `hash` if the states define them. Functions that only read their arguments and constant data always are. The ones that change something outside of them aren't, for example if they save their results in a dictionary, or if they return the same array each time with a different content. States can't be changed after they are returned
+- `neighbours`, `heuristic`, `cost`, `isgoal` and `key`: they are called by more threads at the same time, so they have to be thread safe, and so do `==` and `hash` if the states define them. Functions that only read their arguments and constant data always are. The ones that change something outside of them aren't, for example if they save their results in a dictionary, or if they return the same array each time with a different content. States can't be changed after they are returned
 - `heuristic`: it only has to be optimistic, not consistent, even if `reopen_closedset` is false. If it overestimates there is no limit on the cost of the path, and the search can visit the same states many times: use `weight` instead of multiplying the heuristic
-- `hashfn`: the `hash` of the keys chooses the thread of each state, so if many states have the same hash the threads don't share the work equally
+- `key`: the `hash` of the keys chooses the thread of each state, so if many states have the same hash the threads don't share the work equally
 - `reopen_closedset`: the threads can find a cheaper path to an already visited state even if the heuristic is consistent, and then it is visited again. If this is false (the default) and the `weight` is greater than 1, that only happens when it's needed to find a path that costs at most `weight` times the best one. If it is true it always happens
 - `ntasks`: in how many tasks to split the search, by default one for each thread
 
@@ -626,21 +626,23 @@ function parallel_astar(
   heuristic = defaultheuristic,
   cost = defaultcost,
   isgoal = defaultisgoal,
-  hashfn = identity,
+  key = identity,
   timeout = Inf,
   maxcost = Inf,
   enable_closedset = true,
   reopen_closedset = false,
   weight = 1,
   ntasks = Threads.nthreads(),
+  hashfn = nothing,
 )
+  key = _choosekey(key, hashfn)
   ntasks >= 1 || throw(ArgumentError("ntasks must be at least 1, not $ntasks"))
   start_time = time()
 
   return _parallel_astar_with_cost_type(
     typeof(weight * heuristic(start, goal)),
     start,
-    hashfn(start),
+    key(start),
     start_time,
     ntasks,
     (
@@ -649,7 +651,7 @@ function parallel_astar(
       heuristic,
       cost,
       isgoal,
-      hashfn,
+      key,
       timeout,
       maxcost,
       enable_closedset,

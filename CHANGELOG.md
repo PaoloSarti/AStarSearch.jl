@@ -9,17 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-  - **Breaking**: the default `hashfn` of all the search functions is `identity` instead of `hash`. The keys are the states themselves, like in a `Dict`, so two different states are never confused. Before, states with the same hash counted as the same one: on Julia 1.10, that only hashes a part of the elements of big arrays, `astar` could miss a path on a grid of 100x100 cells. What to check when upgrading:
+  - The `hashfn` argument of all the search functions is now called `key`, because it chooses when two states count as the same one. The old name still works, but it is deprecated
+  - **Breaking**: the default `key` (the old `hashfn`) of all the search functions is `identity` instead of `hash`. The keys are the states themselves, like in a `Dict`, so two different states are never confused. Before, states with the same hash counted as the same one: on Julia 1.10, that only hashes a part of the elements of big arrays, `astar` could miss a path on a grid of 100x100 cells. What to check when upgrading:
     
       + Structs that contain arrays, and mutable structs, need both `==` and `hash`. If they only define `hash`, equal states are no longer recognized and the search might not end
       + A custom `hash` should have two arguments and end with a call to another `hash`, like `hash(value, h)`. The one in the 15-puzzle example didn't, and with the new default it would be extremely slow: if you copied it, update it
-      + States that are numbers are as fast as before or slightly faster, small arrays and tuples take 20-40% more time. `hashfn = hash` brings back the previous behaviour
+      + States that are numbers are as fast as before or slightly faster, small arrays and tuples take 20-40% more time. `key = hash` brings back the previous behaviour
 
   - **Breaking**: `breadthfirst`, `depthfirst` and `iterative_deepening` throw an error if they don't know the name of an argument, like the other search functions. Before, they silently ignored it, even if it was a typo. They still accept all the arguments of `astar`, but not the ones that only other functions have, such as `ntasks`
   - **Breaking**: `UninformedSearchResult` has a `cost`, after the `path`, and a second type parameter with its type. This only matters if you create one yourself or use `UninformedSearchResult{State}` as the type of a field or of the elements of an array
   - The torus example makes its tables with `PatternDatabase`
   - `bidirectional_astar` is 15-30% faster on Julia 1.13 and up to twice as fast on Julia 1.10
   - The README is shorter, with a quick start, and the documentation has a guide with separate pages on how to define a problem, choose an algorithm and find a heuristic
+  - `bidirectional_astar` finds the best path also if the `key` merges equivalent states. Before, it could return a worse one
+  - The documentation explains when it is safe to merge equivalent states with a `key`
 
 ### Added
 
