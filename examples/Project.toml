@@ -1,3 +1,6 @@
 [deps]
 AStarSearch = "e6cbe913-2b79-4cc5-848a-e3bbf8537828"
+CairoMakie = "13f3f980-e62b-5c42-98c6-ff1f3baf88f0"
 GLMakie = "e9467ef8-e4e7-5192-8a1a-b1aee30e663a"
+Metaheuristics = "bcdb8e00-2c21-11e9-3065-2b553b22f898"
+Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
