@@ -204,6 +204,25 @@ function _anytime_round!(
   return false
 end
 
+# Put the candidates in the open heap, ordered for the given weight
+function _startround!(
+  search_state::AnytimeAStarSearchState{TState, TCost},
+  candidates,
+  weight,
+) where {TState, TCost}
+  nodes = search_state.nodes
+  search_state.round += 1
+  search_state.rounds[candidates] .= OPEN
+  resize!(search_state.openheap.entries, length(candidates))
+  map!(search_state.openheap.entries, candidates) do index
+    node = nodes[index]
+    f = Float64(node.g + weight * node.h)
+    return OpenEntry{Float64, TCost}(f, node.g, index)
+  end
+  heapify!(search_state.openheap)
+  return nothing
+end
+
 # Run the search with the given cost type, restarting it with a wider one if needed, like
 # `_astar_with_cost_type`. `params` are the last arguments of `_anytime_round!`
 function _anytime_astar_with_cost_type(
@@ -227,7 +246,6 @@ function _anytime_astar_with_cost_type(
     1,
     0,
   )
-  nodes = search_state.nodes
   roundweight = weight
 
   while true
@@ -242,16 +260,7 @@ function _anytime_astar_with_cost_type(
     if roundweight < 1.02
       roundweight = 1.0
     end
-
-    search_state.round += 1
-    search_state.rounds[candidates] .= OPEN
-    resize!(search_state.openheap.entries, length(candidates))
-    map!(search_state.openheap.entries, candidates) do index
-      node = nodes[index]
-      f = Float64(node.g + roundweight * node.h)
-      return OpenEntry{Float64, TCost}(f, node.g, index)
-    end
-    heapify!(search_state.openheap)
+    _startround!(search_state, candidates, roundweight)
 
     res = _anytime_round!(search_state, roundweight, params...)
     if res isa WidenCost

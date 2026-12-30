@@ -171,7 +171,7 @@ function _parallel_iteration!(
     typeof(params),
   )
   try
-    return Result[fetch(task) for task in tasks], length(pool.queue)
+    return Result[fetch(task)::Result for task in tasks], length(pool.queue)
   finally
     # in case this task was interrupted
     _stop!(pool)

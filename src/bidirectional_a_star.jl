@@ -83,10 +83,14 @@ function _canimprove(search_state::BidirectionalSearchState, g, h)
   return !_found(search_state) || g + h < search_state.best_cost
 end
 
-function _pushnode!(search_state::BidirectionalSearchState, side::SearchSide, index)
+function _pushnode!(
+  search_state::BidirectionalSearchState,
+  side::SearchSide{TState, TCost, TPriority},
+  index,
+) where {TState, TCost, TPriority}
   node = side.nodes[index]
   priority = _priority(search_state, node)
-  heappush!(side.openheap, eltype(side.openheap.entries)(priority, node.g, index))
+  heappush!(side.openheap, OpenEntry{TPriority, TCost}(priority, node.g, index))
   return nothing
 end
 
@@ -287,13 +291,15 @@ function _result(
   )
 end
 
+# `params` are the last arguments of `_expand!`, in a tuple so that Julia specializes on them.
+# Without it, each call of `_expand!` would be dispatched at runtime
 function _bidirectional_astar!(
   search_state::BidirectionalSearchState,
   forward::SideFunctions,
   backward::SideFunctions,
   start_time,
   timeout,
-  params...,
+  params::Tuple,
 )
   forward_side = search_state.forward
   backward_side = search_state.backward
@@ -373,8 +379,7 @@ function _bidirectional_astar_with_cost_type(
   _pushnode!(search_state, search_state.backward, 1)
   _meet!(search_state, search_state.forward, search_state.backward, 1, hashes[1], maxcost)
 
-  res =
-    _bidirectional_astar!(search_state, forward, backward, start_time, timeout, params...)
+  res = _bidirectional_astar!(search_state, forward, backward, start_time, timeout, params)
   if res isa WidenCost
     return _bidirectional_astar_with_cost_type(
       _costtype(res),
