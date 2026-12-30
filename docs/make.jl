@@ -26,6 +26,7 @@ makedocs(
       "Pancake Sorting" => "examples/pancake.md",
       "Four-Peg Tower of Hanoi" => "examples/hanoi.md",
       "Sequence Alignment" => "examples/alignment.md",
+      "Path Smoothing" => "examples/smoothing.md",
     ],
     "API Reference" => "api.md",
     "References" => "references.md",
