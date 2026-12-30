@@ -91,6 +91,8 @@ function Base.hash(s::State, h::UInt)
 end
 ```
 
+The search uses them by itself, without passing a `key`. See [Choosing the State](../problem.md#Choosing-the-State) for what happens without them.
+
 ## Heuristic Function
 
 For efficient pathfinding, we use a combination of Manhattan distance and swap count:

@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
+## [0.11.0](https://github.com/PaoloSarti/AStarSearch.jl/compare/v0.10.1...v0.11.0) - 2026-12-30
 
 ### Changed
 
@@ -24,11 +24,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - The torus example makes its tables with `PatternDatabase`
   - `bidirectional_astar` is 15-30% faster on Julia 1.13 and up to twice as fast on Julia 1.10
   - The README is shorter, with a quick start, and the documentation has a guide with separate pages on how to define a problem, choose an algorithm and find a heuristic
-  - `bidirectional_astar` finds the best path also if the `key` merges equivalent states. Before, it could return a worse one
   - The documentation explains when it is safe to merge equivalent states with a `key`
 
 ### Fixed
 
+  - `bidirectional_astar` finds the best path also if the `key` merges equivalent states. Before, it could return a worse one
   - `astar`, `memory_bounded_astar` and `bidirectional_astar` could return `:nopath` with a `maxcost` and a `weight` greater than 1, or a heuristic that isn't consistent, even if there was a path within the limit
   - `anytime_astar` could return a wrong path when both `cost` and `heuristic` returned small integers, like `UInt8` or `Int32`, because their sum overflowed. Now all the variants of A\* use at least `Int64` for the costs, whatever the type of the `weight` is
   - Costs that are negative or `NaN`, a `NaN` heuristic and a `weight` that is negative or `NaN` throw an `ArgumentError`. Before, the result could be wrong without any warning, or the search could ignore the `timeout` and never end
