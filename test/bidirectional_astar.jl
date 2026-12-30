@@ -220,7 +220,38 @@
       bidirectional_astar(next, SameHash(0), SameHash(6); predecessors, kwargs...)
     @test length(solve().path) == 4
     # with `hash` different states are confused, but never joined in a path that doesn't exist
-    @test solve(hashfn = hash).status == :nopath
+    @test solve(key = hash).status == :nopath
+  end
+
+  @testset "a key can't merge equivalent states" begin
+    # the grids are the same after swapping the coordinates, so `astar` only needs one of (x, y) and
+    # (y, x). Here instead a search can find one of them, and the other search only the other one
+    mirrorkey(p) = minmax(p...)
+    function solve(search, costs, start, goal; kwargs...)
+      steps = ((1, 0), (0, 1), (-1, 0), (0, -1))
+      next(p) = [p .+ d for d in steps if checkbounds(Bool, costs, (p .+ d)...)]
+      return search(next, start, goal; cost = (a, b) -> costs[b...], kwargs...)
+    end
+
+    costs = [1 1 1; 1 2 1; 1 1 1]
+    @test solve(astar, costs, (1, 1), (3, 3); key = mirrorkey).cost == 4
+    @test solve(bidirectional_astar, costs, (1, 1), (3, 3)).cost == 4
+    # documented limit: it returns a path that exists, but not the best one
+    @test_broken solve(bidirectional_astar, costs, (1, 1), (3, 3); key = mirrorkey).cost ==
+                 4
+
+    # the place where the searches met was replaced by its mirror image: it is an error, and not a
+    # path with a move that doesn't exist
+    costs = [1 1 2 3; 1 2 2 3; 2 2 1 3; 3 3 3 2]
+    @test solve(astar, costs, (4, 1), (3, 3); key = mirrorkey).cost == 5
+    @test solve(bidirectional_astar, costs, (4, 1), (3, 3)).cost == 5
+    @test_throws "same `key`" solve(
+      bidirectional_astar,
+      costs,
+      (4, 1),
+      (3, 3);
+      key = mirrorkey,
+    )
   end
 
   @testset "type stability" begin
@@ -235,7 +266,7 @@
       (5, 5);
       heuristic = (a, b) -> hypot((a .- b)...),
       cost = (a, b) -> 1.5,
-      hashfn = string,
+      key = string,
       timeout = 60,
       maxcost = 100,
       reopen_closedset = true,

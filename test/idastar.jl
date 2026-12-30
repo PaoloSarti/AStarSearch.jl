@@ -147,7 +147,7 @@
   end
 
   @testset "strings as hashes" begin
-    res = idastar(n -> [n + 1, n - 1], 0, 4; hashfn = string)
+    res = idastar(n -> [n + 1, n - 1], 0, 4; key = string)
     @test res.path == 0:4
   end
 end

@@ -26,7 +26,7 @@ The arguments that don't make sense for an algorithm are ignored, such as `heuri
 | [`parallel_idastar`](@ref)                                                  | `tablesize`, `ntasks`    | Like `idastar`, and the functions have to be [thread safe](@ref "Thread Safety")                                   |
 | [`memory_bounded_astar`](@ref)                                              | `maxstates`, `tablesize` |                                                                                                                    |
 | [`anytime_astar`](@ref)                                                     |                          | `weight` is the one of the first search, by default 3. The result also has a `bound`                               |
-| [`bidirectional_astar`](@ref)                                               | `predecessors`           | `goal` has to be a state, and `isgoal` can't be changed. It needs the `predecessors` if some moves can't be undone |
+| [`bidirectional_astar`](@ref)                                               | `predecessors`           | `goal` has to be a state, and `isgoal` can't be changed. The `key` can't merge different states. It needs the `predecessors` if some moves can't be undone |
 | [`breadthfirst`](@ref), [`iterative_deepening`](@ref), [`depthfirst`](@ref) | `maxdepth`               | They ignore `heuristic`, `maxcost`, `reopen_closedset` and `weight`. `cost` only measures the path found           |
 
 ## A*
@@ -114,6 +114,7 @@ predecessors(n) = iseven(n) ? [n - 1, n ÷ 2] : [n - 1]
 bidirectional_astar(neighbours, 1, 1000; predecessors)
 ```
 
+  - The `key` has to be different for each state. If it merges equivalent states, like in [Custom Keys](@ref), the two searches can miss each other: the path could cost more than the best one, or the search could throw an error
   - It estimates the cost from the start with `heuristic(start, state)`, so the heuristic should work for any goal, like the Manhattan distance. If it only works for one goal the path is still the best one, but the second search can only use the estimates towards that goal
 
 The first path found isn't always the best one, so the search goes on until no better path can exist. The states are ordered as in BAE\* and DIBBS (see the [References](references.md)), so that with a consistent heuristic a state is never expanded twice by the same side.

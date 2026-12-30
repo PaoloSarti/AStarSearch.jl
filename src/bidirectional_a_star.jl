@@ -24,11 +24,11 @@ struct BidirectionalNode{TState, TCost <: Number, TPriority <: Number}
 end
 
 # One of the two searches. The nodes are stored like in `astar`
-struct SearchSide{TState, TCost <: Number, TPriority <: Number, THash}
+struct SearchSide{TState, TCost <: Number, TPriority <: Number, TKey}
   nodes::Vector{BidirectionalNode{TState, TCost, TPriority}}
   closed::BitVector
   openheap::OpenHeap{OpenEntry{TPriority, TCost}}
-  indexes::Dict{THash, Int64}
+  indexes::Dict{TKey, Int64}
 end
 
 # The functions of the problem, as seen from one of the two sides
@@ -42,9 +42,9 @@ struct SideFunctions{TNext, TCostFunction, THeuristic, TOther}
   otherheuristic::TOther
 end
 
-mutable struct BidirectionalSearchState{TState, TCost <: Number, TPriority <: Number, THash}
-  const forward::SearchSide{TState, TCost, TPriority, THash}
-  const backward::SearchSide{TState, TCost, TPriority, THash}
+mutable struct BidirectionalSearchState{TState, TCost <: Number, TPriority <: Number, TKey}
+  const forward::SearchSide{TState, TCost, TPriority, TKey}
+  const backward::SearchSide{TState, TCost, TPriority, TKey}
   const consistent::Bool
   opensetsize::Int64
   closedsetsize::Int64
@@ -100,15 +100,15 @@ function _meet!(
   side::SearchSide,
   other::SearchSide,
   index,
-  hash,
+  statekey,
   maxcost,
 )
-  otherindex = get(other.indexes, hash, 0)
+  otherindex = get(other.indexes, statekey, 0)
   otherindex == 0 && return nothing
   node = side.nodes[index]
   othernode = other.nodes[otherindex]
   total = node.g + othernode.g
-  # different states can have the same hash: joining them would create a path that doesn't exist
+  # different states can have the same key: joining them would create a path that doesn't exist
   if total <= maxcost &&
      (!_found(search_state) || total < search_state.best_cost) &&
      node.data == othernode.data
@@ -155,15 +155,15 @@ end
 
 # Expand the first state of a side. Returns the wider cost type if it's needed
 function _expand!(
-  search_state::BidirectionalSearchState{TState, TCost, TPriority, THash},
-  side::SearchSide{TState, TCost, TPriority, THash},
-  other::SearchSide{TState, TCost, TPriority, THash},
+  search_state::BidirectionalSearchState{TState, TCost, TPriority, TKey},
+  side::SearchSide{TState, TCost, TPriority, TKey},
+  other::SearchSide{TState, TCost, TPriority, TKey},
   functions::SideFunctions,
-  hashfn,
+  key,
   maxcost,
   enable_closedset,
   reopen_closedset,
-) where {TState, TCost <: Number, TPriority <: Number, THash}
+) where {TState, TCost <: Number, TPriority <: Number, TKey}
   nodes = side.nodes
   closed = side.closed
   indexes = side.indexes
@@ -175,7 +175,7 @@ function _expand!(
   if enable_closedset
     search_state.closedsetsize += 1
   else
-    delete!(indexes, hashfn(node.data))
+    delete!(indexes, key(node.data))
   end
 
   if side === search_state.forward && node.h < nodes[search_state.best_index].h
@@ -183,7 +183,7 @@ function _expand!(
   end
 
   if search_state.consistent && enable_closedset
-    otherindex = get(other.indexes, hashfn(node.data), 0)
+    otherindex = get(other.indexes, key(node.data), 0)
     if otherindex != 0 &&
        other.closed[otherindex] &&
        other.nodes[otherindex].data == node.data
@@ -193,9 +193,9 @@ function _expand!(
   end
 
   for neighbour in functions.next(node.data)
-    neighbourhash = hashfn(neighbour)
+    neighbourkey = key(neighbour)
     # 0 if the state is not known
-    knownindex = get(indexes, neighbourhash, 0)
+    knownindex = get(indexes, neighbourkey, 0)
     isclosed = knownindex != 0 && closed[knownindex]
     if isclosed && !reopen_closedset
       continue
@@ -241,7 +241,7 @@ function _expand!(
       push!(nodes, neighbournode)
       push!(closed, false)
       neighbourindex = length(nodes)
-      indexes[neighbourhash] = neighbourindex
+      indexes[neighbourkey] = neighbourindex
       search_state.opensetsize += 1
       search_state.closedsetsize -= isclosed
     else
@@ -249,7 +249,7 @@ function _expand!(
       neighbourindex = knownindex
     end
     _pushnode!(search_state, side, neighbourindex)
-    _meet!(search_state, side, other, neighbourindex, neighbourhash, maxcost)
+    _meet!(search_state, side, other, neighbourindex, neighbourkey, maxcost)
   end
 
   return nothing
@@ -270,7 +270,7 @@ function _result(
       if !any(==(node.data), neighbours(path[end]))
         throw(
           ArgumentError(
-            "$(path[end]) is a predecessor of $(node.data), but $(node.data) isn't one of its neighbours. If a move can't be undone, `predecessors` has to be different from `neighbours`",
+            "$(path[end]) is a predecessor of $(node.data), but $(node.data) isn't one of its neighbours. If a move can't be undone, `predecessors` has to be different from `neighbours`. This also happens if different states have the same `key`",
           ),
         )
       end
@@ -336,15 +336,15 @@ end
 function _searchside(
   ::Type{TCost},
   state::TState,
-  hash::THash,
+  statekey::TKey,
   h,
-) where {TCost, TState, THash}
+) where {TCost, TState, TKey}
   TPriority = _prioritytype(TCost)
-  return SearchSide{TState, TCost, TPriority, THash}(
+  return SearchSide{TState, TCost, TPriority, TKey}(
     [BidirectionalNode{TState, TCost, TPriority}(state, zero(TCost), h, h, 0)],
     falses(1),
     OpenHeap{OpenEntry{TPriority, TCost}}(),
-    Dict(hash => 1),
+    Dict(statekey => 1),
   )
 end
 
@@ -354,7 +354,7 @@ function _bidirectional_astar_with_cost_type(
   ::Type{TCost},
   start::TState,
   goal::TState,
-  hashes::Tuple{THash, THash},
+  keypair::Tuple{TKey, TKey},
   heuristics,
   consistent,
   forward,
@@ -362,11 +362,11 @@ function _bidirectional_astar_with_cost_type(
   start_time,
   timeout,
   params::Tuple,
-) where {TCost <: Number, TState, THash}
-  hashfn, maxcost = params
-  search_state = BidirectionalSearchState{TState, TCost, _prioritytype(TCost), THash}(
-    _searchside(TCost, start, hashes[1], heuristics[1]),
-    _searchside(TCost, goal, hashes[2], heuristics[2]),
+) where {TCost <: Number, TState, TKey}
+  key, maxcost = params
+  search_state = BidirectionalSearchState{TState, TCost, _prioritytype(TCost), TKey}(
+    _searchside(TCost, start, keypair[1], heuristics[1]),
+    _searchside(TCost, goal, keypair[2], heuristics[2]),
     consistent,
     2,
     0,
@@ -377,7 +377,7 @@ function _bidirectional_astar_with_cost_type(
   )
   _pushnode!(search_state, search_state.forward, 1)
   _pushnode!(search_state, search_state.backward, 1)
-  _meet!(search_state, search_state.forward, search_state.backward, 1, hashes[1], maxcost)
+  _meet!(search_state, search_state.forward, search_state.backward, 1, keypair[1], maxcost)
 
   res = _bidirectional_astar!(search_state, forward, backward, start_time, timeout, params)
   if res isa WidenCost
@@ -385,7 +385,7 @@ function _bidirectional_astar_with_cost_type(
       _costtype(res),
       start,
       goal,
-      hashes,
+      keypair,
       heuristics,
       consistent,
       forward,
@@ -400,7 +400,7 @@ end
 
 """
   bidirectional_astar(neighbours, start, goal;
-                      heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, hashfn=identity, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false, weight=1, predecessors=neighbours)
+                      heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, key=identity, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false, weight=1, predecessors=neighbours)
 
 Execute a bidirectional A* algorithm: one search goes from the start towards the goal, another one from the goal towards the start, until they meet and no better path can exist.
 It finds paths with the same cost as `astar`. It usually expands far fewer states when the heuristic is weak or missing, while with a strong one `astar` can be faster.
@@ -416,7 +416,7 @@ The arguments are the same as `astar`, except for:
 - `predecessors`: a function that takes a state and returns the ones that have it as a neighbour. By default it is the same as `neighbours`, that is right when every move can be undone. An `ArgumentError` is thrown if the path has a move that isn't allowed by `neighbours`, but if some predecessors are missing the path might not be the best one
 - `heuristic`: the search from the goal calls it as `heuristic(start, state)`, to estimate the cost from the start to a state. So both its arguments can change, and it should be optimistic and consistent for both. If it only works for one goal, and ignores its second argument, `heuristic(start, start)` isn't 0: in this case the second search only uses `heuristic(state, goal)`, and the path is still the best one
 - `cost`: it is always called in the direction of the real move, also by the search from the goal
-- `hashfn`: the searches meet when they find equal states (by `==`) with the same key, so equal states must always have the same one
+- `key`: equal states (by `==`) must have the same key, and different states a different one, while in the other functions it can also merge equivalent ones. The searches only meet when they find equal states with the same key: if different states have the same one, the path might not be the best one, or an `ArgumentError` could be thrown
 - `reopen_closedset` and `weight`: they give the same guarantees as in `astar`, but if `reopen_closedset` is true or the `weight` is greater than 1 the search ends later, and it's often slower than `astar`
 
 # References
@@ -432,14 +432,16 @@ function bidirectional_astar(
   heuristic = defaultheuristic,
   cost = defaultcost,
   isgoal = defaultisgoal,
-  hashfn = identity,
+  key = identity,
   timeout = Inf,
   maxcost = Inf,
   enable_closedset = true,
   reopen_closedset = false,
   weight = 1,
   predecessors = neighbours,
+  hashfn = nothing,
 )
+  key = _choosekey(key, hashfn)
   if isgoal !== defaultisgoal
     throw(
       ArgumentError(
@@ -469,7 +471,7 @@ function bidirectional_astar(
     eltype(heuristics),
     start,
     goalstate,
-    (hashfn(start), hashfn(goalstate)),
+    (key(start), key(goalstate)),
     heuristics,
     consistent,
     SideFunctions(neighbours, cost, forward_heuristic, backward_heuristic),
@@ -481,6 +483,6 @@ function bidirectional_astar(
     ),
     start_time,
     timeout,
-    (hashfn, maxcost, enable_closedset, reopen_closedset),
+    (key, maxcost, enable_closedset, reopen_closedset),
   )
 end

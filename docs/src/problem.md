@@ -10,7 +10,7 @@ result = astar(
   heuristic = h,             # estimate of the cost to reach the goal (default: 0)
   cost = c,                  # cost of a move (default: 1)
   isgoal = (==),             # how to know if a state is the goal
-  hashfn = identity,         # key that identifies a state
+  key = identity,            # what identifies a state
   timeout = Inf,             # limit on the time, in seconds
   maxcost = Inf,             # limit on the cost of the path
   enable_closedset = true,   # avoid visiting states again
@@ -63,7 +63,7 @@ astar(neighbours, 1, nothing; isgoal = (n, _) -> n > 1000 && n % 7 == 0)
 
 ## Choosing the State
 
-The search keeps the states that it has already found in a dictionary. `hashfn` takes a state and returns its key: states with equal keys count as the same one. By default it is `identity`, so the keys are the states themselves, and two different states are never confused.
+The search keeps the states that it has already found in a dictionary. `key` takes a state and returns what identifies it: states with equal keys count as the same one. By default it is `identity`, so the keys are the states themselves, and two different states are never confused.
 
 Like the keys of any `Dict`, the states need `==` and `hash` to be consistent. Numbers, strings, tuples, arrays and immutable structs that only contain numbers already work without doing anything.
 
@@ -86,9 +86,34 @@ If the whole state fits in an integer or in a tuple, prefer it to an array: it a
 
 ### Custom Keys
 
-A custom `hashfn` is useful to consider equivalent states as the same one, for example a board and its mirror image.
+`key` chooses when two states count as the same one. The search only continues from the first one that it finds, or from a cheaper one, so a custom `key` is useful to:
 
-With `hashfn = hash` the search only keeps the hash of each state. It can be faster with big states, like arrays, and `depthfirst` uses less memory with them, but different states with the same hash are confused, and the result could be wrong. It is extremely unlikely with small states, but some versions of Julia only hash a part of the elements of arrays with 8192 or more: with a grid of 100x100 cells as the state, Julia 1.10 can fail to find a path that exists.
+  - Merge equivalent states, for example a board and its mirror image
+  - Ignore the fields that don't change what can happen next, for example a value saved to avoid computing it again
+  - Use a compact key, for example a board packed in an integer
+
+For example, a knight that has to go from `(0, 0)` to `(20, 20)` can swap the two coordinates in all of its remaining moves, and still arrive in the same number of moves. So the search only needs one of `(x, y)` and `(y, x)`, and with the `neighbours` of the [Quick Start](index.md) without a heuristic it explores 1336 states instead of 2317:
+
+```julia
+result = astar(neighbours, (0, 0), (20, 20); key = p -> minmax(p...))
+```
+
+The states in the path are still the real ones, and each one is a neighbour of the previous one.
+
+!!! warning "When it is safe to merge states"
+    
+    Two states can have the same key only if they have the same remaining cost to the goal, and equivalent neighbours. For a symmetry, like a mirror image, this means that:
+    
+      + Each move from a state matches a move with the same cost from its mirror image
+      + The mirror image of the goal is the goal itself. With `(20, 13)` as the goal, the example above could find `(13, 20)` first, then ignore the goal and never end
+    
+    The same estimate from the heuristic is not enough: very different states can have it. If the heuristic gives different estimates to equivalent states it might no longer be consistent, so use `reopen_closedset = true`.
+
+In the 15 puzzle, for example, the left-right mirror image doesn't work, because it moves the empty corner of the goal. The one along the diagonal does, if the tiles are also renumbered so that the solved board doesn't change.
+
+[`bidirectional_astar`](@ref) can't merge different states: its two searches only meet in equal ones, so it could miss the best path. Only give it a `key` that is different for each state.
+
+With `key = hash` the search only keeps the hash of each state. It can be faster with big states, like arrays, and `depthfirst` uses less memory with them, but different states with the same hash are confused, and the result could be wrong. It is extremely unlikely with small states, but some versions of Julia only hash a part of the elements of arrays with 8192 or more: with a grid of 100x100 cells as the state, Julia 1.10 can fail to find a path that exists.
 
 ## Result
 

@@ -74,7 +74,7 @@ end
 # the search has to be restarted using `TCost` instead
 struct WidenCost{TCost <: Number} end
 
-mutable struct AStarSearchState{TState, TCost <: Number, THash}
+mutable struct AStarSearchState{TState, TCost <: Number, TKey}
   # Every node of the search. They are stored inline and refer to each other by index, to
   # avoid an allocation for each node: with millions of them most of the time would be spent
   # in garbage collection
@@ -85,7 +85,7 @@ mutable struct AStarSearchState{TState, TCost <: Number, THash}
   openheap::OpenHeap{OpenEntry{TCost, TCost}}
   # index of the best node for each state, either open or closed.
   # The closed ones are only kept if the closed set is enabled
-  indexes::Dict{THash, Int64}
+  indexes::Dict{TKey, Int64}
   opensetsize::Int64
   closedsetsize::Int64
   start_time::Float64
@@ -94,18 +94,18 @@ mutable struct AStarSearchState{TState, TCost <: Number, THash}
 
   function AStarSearchState(
     start_node::AStarNode{TState, TCost},
-    start_hash::THash,
+    start_key::TKey,
     start_heuristic::TCost,
     start_time::Float64,
-  ) where {TState, TCost, THash}
-    return new{TState, TCost, THash}(
+  ) where {TState, TCost, TKey}
+    return new{TState, TCost, TKey}(
       [start_node],
       falses(1),
       heappush!(
         OpenHeap{OpenEntry{TCost, TCost}}(),
         OpenEntry(start_node.f, start_node.g, 1),
       ),
-      Dict(start_hash => 1),
+      Dict(start_key => 1),
       1,
       0,
       start_time,
@@ -130,19 +130,19 @@ function _result(
 end
 
 function _astar!(
-  astar_state::AStarSearchState{TState, TCost, THash},
+  astar_state::AStarSearchState{TState, TCost, TKey},
   neighbours,
   goal,
   heuristic,
   cost,
   isgoal,
-  hashfn,
+  key,
   timeout,
   maxcost,
   enable_closedset,
   reopen_closedset,
   memorylimit = nothing,
-) where {TState, TCost <: Number, THash}
+) where {TState, TCost <: Number, TKey}
   nodes = astar_state.nodes
   closed = astar_state.closed
   openheap = astar_state.openheap
@@ -159,7 +159,7 @@ function _astar!(
         heuristic,
         cost,
         isgoal,
-        hashfn,
+        key,
         timeout,
         maxcost,
         enable_closedset,
@@ -188,7 +188,7 @@ function _astar!(
     if enable_closedset
       astar_state.closedsetsize += 1
     else
-      delete!(indexes, hashfn(node.data))
+      delete!(indexes, key(node.data))
     end
 
     nodeheuristic = node.f - node.g
@@ -198,9 +198,9 @@ function _astar!(
     end
 
     for neighbour in neighbours(node.data)
-      neighbourhash = hashfn(neighbour)
+      neighbourkey = key(neighbour)
       # 0 if the state is not known
-      knownindex = get(indexes, neighbourhash, 0)
+      knownindex = get(indexes, neighbourkey, 0)
       isclosed = knownindex != 0 && closed[knownindex]
       if isclosed && !reopen_closedset
         continue
@@ -237,7 +237,7 @@ function _astar!(
         push!(nodes, neighbournode)
         push!(closed, false)
         neighbourindex = length(nodes)
-        indexes[neighbourhash] = neighbourindex
+        indexes[neighbourkey] = neighbourindex
         astar_state.opensetsize += 1
         astar_state.closedsetsize -= isclosed
       else
@@ -260,20 +260,20 @@ end
 function _astar_with_cost_type(
   ::Type{TCost},
   start,
-  start_hash,
+  start_key,
   start_heuristic,
   start_time,
   params::Tuple,
 ) where {TCost <: Number}
   start_node = AStarNode{typeof(start), TCost}(start, zero(TCost), start_heuristic, 0)
   astar_state =
-    AStarSearchState(start_node, start_hash, convert(TCost, start_heuristic), start_time)
+    AStarSearchState(start_node, start_key, convert(TCost, start_heuristic), start_time)
   res = _astar!(astar_state, params...)
   if res isa WidenCost
     return _astar_with_cost_type(
       _costtype(res),
       start,
-      start_hash,
+      start_key,
       start_heuristic,
       start_time,
       params,
@@ -288,7 +288,7 @@ _weighted(heuristic, weight) = (state, goal) -> weight * heuristic(state, goal)
 
 """
   astar(neighbours, start, goal;
-        heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, hashfn=identity, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false, weight=1)
+        heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, key=identity, timeout=Inf, maxcost=Inf, enable_closedset=true, reopen_closedset=false, weight=1)
 
 Execute the A* algorithm to get the best path from the start state to reach a goal condition.
 Only the first 3 arguments are mandatory, all the others are optional.
@@ -311,7 +311,7 @@ The other fields are:
 - `heuristic`: a function that given a state and the goal returns an estimate of the cost to reach goal. This estimate should be optimistic (never more than the real cost) and consistent (it never decreases by more than the cost of a transition) if you want to be sure to get the best path. If it's optimistic but not consistent, see `reopen_closedset`. Notice that the best path could be very expensive to find: if a good but not guaranteed optimal path is enough, see `weight`
 - `cost`: a function that takes the current state and a neighbour and returns the cost to do that state transition. By default all transitions cost 1. Costs can't be negative
 - `isgoal`: a function that takes a state and the goal and evaluates if the goal is reached (by default ==)
-- `hashfn`: a function that takes a state and returns the key that identifies it: states with equal keys count as the same one. By default it is `identity`, so the keys are the states themselves, like in a `Dict`. *WARNING* if your states are structs with arrays or other mutable fields, define both `==` and `hash(state, h::UInt)` for them, otherwise equal states are never recognized and the search might not end! With `hashfn=hash` only a number is kept for each state: it can be faster with big states, but different states with the same hash are confused, so the result could be wrong
+- `key`: a function that takes a state and returns the key that identifies it: states with equal keys count as the same one. By default it is `identity`, so the keys are the states themselves, like in a `Dict`. Another function can merge equivalent states, like a board and its mirror image: it is only safe if they have the same remaining cost to the goal and equivalent neighbours. Its old name, `hashfn`, is deprecated. *WARNING* if your states are structs with arrays or other mutable fields, define both `==` and `hash(state, h::UInt)` for them, otherwise equal states are never recognized and the search might not end! With `key=hash` only a number is kept for each state: it can be faster with big states, but different states with the same hash are confused, so the result could be wrong
 - `timeout`: timeout in number of seconds after which the algorithm stops returning the best partial path to the state with the lowest heuristic, by default it is unrestricted. Please notice that the algorithm will run _AT LEAST_ the specified time.
 - `maxcost`: a maximum bound of the accumulated cost of the path, this can result in a :nopath result even if a path to the goal (with a greater cost) exists. By default it is Inf
 - `enable_closedset`: keep track of already visited nodes to avoid visiting them again, you might want to disable this if you know there isn't any loop in the state space graph (by default true)
@@ -330,13 +330,15 @@ function astar(
   heuristic = defaultheuristic,
   cost = defaultcost,
   isgoal = defaultisgoal,
-  hashfn = identity,
+  key = identity,
   timeout = Inf,
   maxcost = Inf,
   enable_closedset = true,
   reopen_closedset = false,
   weight = 1,
+  hashfn = nothing,
 )
+  key = _choosekey(key, hashfn)
   start_time = time()
   weightedheuristic = _weighted(heuristic, weight)
   start_heuristic = weightedheuristic(start, goal)
@@ -344,7 +346,7 @@ function astar(
   return _astar_with_cost_type(
     typeof(start_heuristic),
     start,
-    hashfn(start),
+    key(start),
     start_heuristic,
     start_time,
     (
@@ -353,7 +355,7 @@ function astar(
       weightedheuristic,
       cost,
       isgoal,
-      hashfn,
+      key,
       timeout,
       maxcost,
       enable_closedset,
