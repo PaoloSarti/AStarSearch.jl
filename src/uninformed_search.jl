@@ -1,19 +1,37 @@
 """
-    UninformedSearchResult{TState}
+    UninformedSearchResult{TState, TCost}
 
 Result of an uninformed search algorithm (depth-first, breadth-first, or iterative deepening).
 
 # Fields
 - `status::Symbol`: Search result - `:success`, `:timeout`, or `:nopath`
 - `path::Vector{TState}`: Sequence of states from start to goal (or best found)
+- `cost::TCost`: Total cost of the path. These searches don't try to lower it, so there could be a cheaper path
 - `closedsetsize::Int64`: Number of states explored (size of closed set)
 - `opensetsize::Int64`: Number of states still to explore when search ended
 """
-struct UninformedSearchResult{TState}
+struct UninformedSearchResult{TState, TCost <: Number}
   status::Symbol
   path::Vector{TState}
+  cost::TCost
   closedsetsize::Int64
   opensetsize::Int64
+end
+
+# The costs are only added at the end, because they don't change which path is found
+function _pathcost(cost, path)
+  length(path) == 1 && return zero(Int64)
+  return sum(cost(path[i], path[i + 1]) for i = 1:(length(path) - 1))
+end
+
+function _uninformedresult(status, path, cost, search_state)
+  return UninformedSearchResult(
+    status,
+    path,
+    _pathcost(cost, path),
+    length(search_state.closedset),
+    length(search_state.openset),
+  )
 end
 
 struct UninformedSearchNode{TState}
@@ -44,6 +62,7 @@ function _depthfirst!(
   neighbours,
   start,
   goal,
+  cost,
   isgoal,
   hashfn,
   timeout,
@@ -54,21 +73,11 @@ function _depthfirst!(
     node = pop!(search_state.openset)
     node_data = node.data
     if isgoal(node_data, goal)
-      return UninformedSearchResult(
-        :success,
-        reconstructpath(node),
-        length(search_state.closedset),
-        length(search_state.openset),
-      )
+      return _uninformedresult(:success, reconstructpath(node), cost, search_state)
     end
 
     if timeout < Inf && time() - search_state.start_time >= timeout
-      return UninformedSearchResult(
-        :timeout,
-        reconstructpath(node),
-        length(search_state.closedset),
-        length(search_state.openset),
-      )
+      return _uninformedresult(:timeout, reconstructpath(node), cost, search_state)
     end
 
     if enable_closedset
@@ -96,17 +105,14 @@ function _depthfirst!(
     end
   end
 
-  return UninformedSearchResult(
-    :nopath,
-    [start],
-    length(search_state.closedset),
-    length(search_state.openset),
-  )
+  return _uninformedresult(:nopath, [start], cost, search_state)
 end
 
 """
 Execute a depth-first search given the neighbours function, a start and a goal.
-It takes the same parameters as astar, but it ignores those about cost and heuristic.
+It takes the same arguments as [`astar`](@ref), but `heuristic`, `maxcost`, `reopen_closedset` and
+`weight` have no effect, and `cost` is only used for the cost of the returned path: the
+search doesn't try to lower it.
 Use the `maxdepth` parameter to limit the search to a certain depth.
 
 # References
@@ -116,17 +122,22 @@ function depthfirst(
   neighbours,
   start,
   goal;
+  heuristic = defaultheuristic,
+  cost = defaultcost,
   isgoal = defaultisgoal,
   hashfn = identity,
   timeout = Inf,
-  maxdepth = typemax(Int64),
+  maxcost = Inf,
   enable_closedset = true,
-  kwargs...,
+  reopen_closedset = false,
+  weight = 1,
+  maxdepth = typemax(Int64),
 )
   res, _ = _depthfirst(
     neighbours,
     start,
     goal,
+    cost,
     isgoal,
     hashfn,
     timeout,
@@ -141,6 +152,7 @@ function _depthfirst(
   neighbours,
   start,
   goal,
+  cost,
   isgoal,
   hashfn,
   timeout,
@@ -163,6 +175,7 @@ function _depthfirst(
     neighbours,
     start,
     goal,
+    cost,
     isgoal,
     hashfn,
     timeout,
@@ -178,6 +191,10 @@ The path found has the minimum number of steps. The search ends with `:nopath` a
 increasing the depth can't reach any new state. If `enable_closedset` is false this is only
 guaranteed when the state space has no loops.
 
+It takes the same arguments as [`astar`](@ref), but `heuristic`, `maxcost`, `reopen_closedset` and
+`weight` have no effect, and `cost` is only used for the cost of the returned path: with
+costs that aren't all the same, there could be a cheaper path with more steps.
+
 # References
 - Korf, R. E. (1985). [Depth-first iterative-deepening: An optimal admissible tree search](https://doi.org/10.1016/0004-3702%2885%2990084-0). Artificial Intelligence 27(1), 97-109
 """
@@ -185,12 +202,16 @@ function iterative_deepening(
   neighbours,
   start,
   goal;
+  heuristic = defaultheuristic,
+  cost = defaultcost,
   isgoal = defaultisgoal,
   hashfn = identity,
   timeout = Inf,
-  maxdepth = typemax(Int64),
+  maxcost = Inf,
   enable_closedset = true,
-  kwargs...,
+  reopen_closedset = false,
+  weight = 1,
+  maxdepth = typemax(Int64),
 )
   start_time = time()
   end_time = start_time + timeout
@@ -203,6 +224,7 @@ function iterative_deepening(
       neighbours,
       start,
       goal,
+      cost,
       isgoal,
       hashfn,
       depth_first_timeout,
@@ -220,7 +242,7 @@ function iterative_deepening(
       break
     end
   end
-  return UninformedSearchResult(:nopath, [start], closedsetsize, opensetsize)
+  return UninformedSearchResult(:nopath, [start], zero(Int64), closedsetsize, opensetsize)
 end
 
 mutable struct BreadthFirstSearchState{TState, THash}
@@ -235,6 +257,7 @@ function _breadthfirst!(
   neighbours,
   start,
   goal,
+  cost,
   isgoal,
   hashfn,
   timeout,
@@ -245,21 +268,11 @@ function _breadthfirst!(
     node = popfirst!(search_state.openset)
     node_data = node.data
     if isgoal(node_data, goal)
-      return UninformedSearchResult(
-        :success,
-        reconstructpath(node),
-        length(search_state.closedset),
-        length(search_state.openset),
-      )
+      return _uninformedresult(:success, reconstructpath(node), cost, search_state)
     end
 
     if timeout < Inf && time() - search_state.start_time >= timeout
-      return UninformedSearchResult(
-        :timeout,
-        reconstructpath(node),
-        length(search_state.closedset),
-        length(search_state.openset),
-      )
+      return _uninformedresult(:timeout, reconstructpath(node), cost, search_state)
     end
 
     if enable_closedset
@@ -281,16 +294,17 @@ function _breadthfirst!(
     end
   end
 
-  return UninformedSearchResult(
-    :nopath,
-    [start],
-    length(search_state.closedset),
-    length(search_state.openset),
-  )
+  return _uninformedresult(:nopath, [start], cost, search_state)
 end
 
 """
 Executes a breadth first search given the neighbours function, the start and goal state.
+The path found has the minimum number of steps. Use the `maxdepth` parameter to limit the search to
+a certain depth.
+
+It takes the same arguments as [`astar`](@ref), but `heuristic`, `maxcost`, `reopen_closedset` and
+`weight` have no effect, and `cost` is only used for the cost of the returned path: with
+costs that aren't all the same, there could be a cheaper path with more steps.
 
 # References
 - Moore, E. F. (1959). The shortest path through a maze. Proceedings of the International Symposium on the Theory of Switching, Part II, 285-292
@@ -299,12 +313,16 @@ function breadthfirst(
   neighbours,
   start,
   goal;
+  heuristic = defaultheuristic,
+  cost = defaultcost,
   isgoal = defaultisgoal,
   hashfn = identity,
   timeout = Inf,
-  maxdepth = typemax(Int64),
+  maxcost = Inf,
   enable_closedset = true,
-  kwargs...,
+  reopen_closedset = false,
+  weight = 1,
+  maxdepth = typemax(Int64),
 )
   start_time = time()
   start_hash = hashfn(start)
@@ -318,6 +336,7 @@ function breadthfirst(
     neighbours,
     start,
     goal,
+    cost,
     isgoal,
     hashfn,
     timeout,

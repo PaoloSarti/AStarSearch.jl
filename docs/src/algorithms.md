@@ -17,7 +17,7 @@ for search in searches
 end
 ```
 
-The arguments that don't make sense for an algorithm are ignored, such as `heuristic` in `breadthfirst`. These are the exceptions, and the arguments that only some functions have:
+The arguments that don't make sense for an algorithm are ignored, such as `heuristic` in `breadthfirst`, while a name that the function doesn't know is an error. These are the exceptions, and the arguments that only some functions have:
 
 | Function                                                                    | Its own arguments        | Differences from `astar`                                                                                           |
 |:----------------------------------------------------------------------------|:-------------------------|:-------------------------------------------------------------------------------------------------------------------|
@@ -27,7 +27,7 @@ The arguments that don't make sense for an algorithm are ignored, such as `heuri
 | [`memory_bounded_astar`](@ref)                                              | `maxstates`, `tablesize` |                                                                                                                    |
 | [`anytime_astar`](@ref)                                                     |                          | `weight` is the one of the first search, by default 3. The result also has a `bound`                               |
 | [`bidirectional_astar`](@ref)                                               | `predecessors`           | `goal` has to be a state, and `isgoal` can't be changed. It needs the `predecessors` if some moves can't be undone |
-| [`breadthfirst`](@ref), [`iterative_deepening`](@ref), [`depthfirst`](@ref) | `maxdepth`               | They ignore `heuristic`, `cost`, `maxcost`, `reopen_closedset` and `weight`. The result has no `cost`              |
+| [`breadthfirst`](@ref), [`iterative_deepening`](@ref), [`depthfirst`](@ref) | `maxdepth`               | They ignore `heuristic`, `maxcost`, `reopen_closedset` and `weight`. `cost` only measures the path found           |
 
 ## A*
 
@@ -166,7 +166,7 @@ The cost of the path is the same each time, if the heuristic is optimistic. The 
 
 ## Uninformed Searches
 
-They ignore the costs and the heuristic, and have a `maxdepth` argument to limit the number of steps of the path:
+They don't use the costs and the heuristic to choose the path, and have a `maxdepth` argument to limit the number of steps of the path. The `cost` of the result is the total one of the path that they found, computed with your `cost` function: by default it is the number of steps, while with costs that aren't all the same a cheaper path could exist.
 
   - [`breadthfirst`](@ref) explores all the states at the same depth before going further, so the path has the fewest steps. It has to store all the states that it finds
   - [`iterative_deepening`](@ref) repeats a depth first search with a higher and higher `maxdepth`. The path also has the fewest steps, but it visits the states near the start many times. With `enable_closedset = false` it needs very little memory, but if the goal can't be reached and the state space has loops it never ends

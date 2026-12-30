@@ -100,7 +100,7 @@ The search functions return a structure with these fields:
       + `:timeout`: the time was over before the end of the search
       + `:nopath`: the search ended without finding a path to the goal
   - `path`: the states from the start to the goal. If the goal wasn't reached, the variants of A* return the path to the state with the lowest heuristic
-  - `cost`: the cost of `path`. The uninformed searches don't have it, because they ignore the costs
+  - `cost`: the cost of `path`. The uninformed searches compute it with your `cost` function too, but they don't try to lower it
   - `closedsetsize`: how many states were explored
   - `opensetsize`: how many states were still open when the search ended
 
@@ -109,7 +109,7 @@ The search functions return a structure with these fields:
 ## Limiting the Search
 
   - `timeout`: the search ends after this number of seconds. It can take slightly longer
-  - `maxcost`: paths with a higher cost are ignored, so the result can be `:nopath` even if there is one
+  - `maxcost`: paths with a higher cost are ignored, except by the uninformed searches, so the result can be `:nopath` even if there is one
   - `enable_closedset = false`: only the states that are still open are remembered. It uses less memory if states are rarely reached twice, but otherwise they are explored many times. Only consider it if the state space has no loops
 
 If the search is too slow or doesn't fit in memory, see [Choosing an Algorithm](algorithms.md).
