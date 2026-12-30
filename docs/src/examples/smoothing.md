@@ -144,27 +144,29 @@ end
 
 ![The path on the grid, the one that starts from it and the one that starts from random points](./smoothing.png)
 
-These are the travel times with 5 different random seeds. Each optimization takes about 2 seconds:
+These are the results with 5 different random seeds. The run time is with a single thread, without the time that Julia needs to compile the code:
 
-| Method                                   | Travel time    | Valid paths |
-|:---------------------------------------- |:-------------- |:----------- |
-| `astar`, a point every 50 cm             | 39.2 s         | always      |
-| Optimizer that starts from `astar`       | 35.1 to 35.6 s | 5 of 5      |
-| Optimizer that starts from random points | 38.5 to 40.9 s | 3 of 5      |
+| Method                                   | Travel time    | Valid paths | Run time |
+|:---------------------------------------- |:-------------- |:----------- |:-------- |
+| `astar`, a point every 50 cm             | 39.2 s         | always      | 1.5 ms   |
+| Optimizer that starts from `astar`       | 35.1 to 35.6 s | 5 of 5      | 2.4 s    |
+| Optimizer that starts from random points | 38.5 to 40.9 s | 3 of 5      | 2.9 s    |
 
-The random start only finds longer ways around, or paths that go through the rocks. A different optimizer, or more time, could do better, but the path of `astar` takes a few milliseconds.
+The optimizer needs 0.1 to 0.3 seconds to do better than the path on the grid, and about 1 second to get within 1% of its final result.
+
+The random start only finds longer ways around, or paths that go through the rocks. A different optimizer, or more time, could do better, but the path of `astar` is almost free.
 
 ## When to Use It
 
 First try a finer grid, that is simpler and keeps the guarantee of the best path on that grid. Here `astar` is so fast that it goes a long way:
 
-| Distance between the points | Travel time | Cells explored |
-|:--------------------------- |:----------- |:-------------- |
-| 50 cm                       | 39.2 s      | 441            |
-| 25 cm                       | 37.8 s      | 1,579          |
-| 12.5 cm                     | 37.3 s      | 6,175          |
-| 6.25 cm                     | 36.8 s      | 24,193         |
-| 3.1 cm                      | 36.5 s      | 96,168         |
+| Distance between the points | Travel time | Cells explored | Run time |
+|:--------------------------- |:----------- |:-------------- |:-------- |
+| 50 cm                       | 39.2 s      | 441            | 1.5 ms   |
+| 25 cm                       | 37.8 s      | 1,579          | 4.7 ms   |
+| 12.5 cm                     | 37.3 s      | 6,175          | 17 ms    |
+| 6.25 cm                     | 36.8 s      | 24,193         | 66 ms    |
+| 3.1 cm                      | 36.5 s      | 96,168         | 280 ms   |
 
 It gets closer, but slowly: the moves only have 8 directions, so a line at any other angle is always longer. The optimizer is worth it when:
 

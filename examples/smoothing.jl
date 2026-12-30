@@ -62,6 +62,16 @@ const SMOOTHCOLOR = :dodgerblue
 const RANDOMCOLOR = :crimson
 
 seconds(time) = "$(round(time, digits = 1)) s"
+milliseconds(
+  time,
+) = "$(time < 0.01 ? round(1000time, digits = 1) : round(Int, 1000time)) ms"
+
+# How long a function takes, without the time to compile it. The median of more runs, because the
+# garbage collector can slow down some of them
+function runtime(f; runs = 21)
+  f()
+  return sort([@elapsed(f()) for _ = 1:runs])[(runs + 1) ÷ 2]
+end
 
 function drawfield(field, title)
   figure = Figure(; size = (900, 600))
@@ -130,18 +140,22 @@ function saveimage(filename; field = FIELD, start = START, goal = GOAL)
   return save(filename, figure)
 end
 
-# First the cells explored by A*, then the path while the optimizer moves it
+# First the cells explored by A*, then the path while the optimizer moves it, with the time that each
+# of them takes to run
 function saveanimation(filename; field = FIELD, start = START, goal = GOAL, step = 0.5)
   explored = Cell[]
   _, path = gridpath(field, start, goal; step, visit = cell -> push!(explored, cell))
-  steps = Vector{Position}[]
-  smooth(
-    field,
-    start,
-    goal,
-    path;
-    logger = state -> push!(steps, curve([start; topoints(minimizer(state)); goal])),
-  )
+  searchtime = runtime(() -> gridpath(field, start, goal; step))
+
+  # the path at each iteration, and the time since the optimizer started
+  steps = Tuple{Vector{Position}, Float64}[]
+  smooth(field, start, goal, path) # to compile it
+  starttime = time()
+  function logger(state)
+    points = curve([start; topoints(minimizer(state)); goal])
+    return push!(steps, (points, time() - starttime))
+  end
+  smooth(field, start, goal, path; logger)
 
   title = Observable("")
   figure, axis = drawfield(field, title)
@@ -170,12 +184,12 @@ function saveanimation(filename; field = FIELD, start = START, goal = GOAL, step
       title[] = "A* explores the grid: $count cells"
     elseif frame <= searchframes + pause
       gridline[] = Point2f.(path)
-      title[] = "The fastest path on the grid: $gridtime"
+      title[] = "Path on the grid: $gridtime of travel, found in $(milliseconds(searchtime))"
     else
       cells[] = Point2f[]
-      points = steps[shown[min(frame - searchframes - pause, end)]]
+      points, elapsed = steps[shown[min(frame - searchframes - pause, end)]]
       smoothline[] = Point2f.(points)
-      title[] = "The optimizer moves the path: $(seconds(traveltime(field, points)))"
+      title[] = "Optimizer: $(seconds(traveltime(field, points))) of travel, after $(milliseconds(elapsed))"
     end
   end
 end
@@ -184,6 +198,9 @@ end
 if abspath(PROGRAM_FILE) == @__FILE__
   _, path = gridpath(FIELD, START, GOAL)
   println("A* on the grid: ", seconds(traveltime(FIELD, path)))
+  println("run time of A*: ", milliseconds(runtime(() -> gridpath(FIELD, START, GOAL))))
+  smoothtime = runtime(() -> smooth(FIELD, START, GOAL, path); runs = 5)
+  println("run time of the optimizer: ", seconds(smoothtime))
   for (name, origin) in (("from A*", path), ("from random points", nothing)), seed = 1:5
     points, isvalid = smooth(FIELD, START, GOAL, origin; seed)
     outcome = isvalid ? seconds(traveltime(FIELD, points)) : "goes through the rocks"
