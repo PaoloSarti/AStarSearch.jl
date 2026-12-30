@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="referrer" content="no-referrer"/><title>24-Puzzle · AStarSearch.jl</title><meta name="title" content="24-Puzzle · AStarSearch.jl"/><meta property="og:title" content="24-Puzzle · AStarSearch.jl"/><meta property="twitter:title" content="24-Puzzle · AStarSearch.jl"/><meta name="description" content="Documentation for AStarSearch.jl."/><meta property="og:description" content="Documentation for AStarSearch.jl."/><meta property="twitter:description" content="Documentation for AStarSearch.jl."/><script data-outdated-warner src="../../assets/warner.js"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/lato-font/3.0.0/css/lato-font.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/juliamono/0.63.2/juliamono.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/fontawesome.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/solid.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/brands.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.css" rel="stylesheet" type="text/css"/><script>documenterBaseURL="../.."</script><script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" data-main="../../assets/documenter.js"></script><script src="../../search_index.js"></script><script src="../../siteinfo.js"></script><script src="../../../versions.js"></script><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-mocha.css" data-theme-name="catppuccin-mocha"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-macchiato.css" data-theme-name="catppuccin-macchiato"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-frappe.css" data-theme-name="catppuccin-frappe"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-latte.css" data-theme-name="catppuccin-latte"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-dark.css" data-theme-name="documenter-dark" data-theme-primary-dark/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-light.css" data-theme-name="documenter-light" data-theme-primary/><script src="../../assets/themeswap.js"></script></head><body><div id="documenter"><nav class="docs-sidebar"><div class="docs-package-name"><span class="docs-autofit"><a href="../../">AStarSearch.jl</a></span></div><button class="docs-search-query input is-rounded is-small is-clickable my-2 mx-auto py-1 px-2" id="documenter-search-query">Search docs (Ctrl + /)</button><ul class="docs-menu"><li><a class="tocitem" href="../../">Home</a></li><li><span class="tocitem">Guide</span><ul><li><a class="tocitem" href="../../problem/">Defining a Problem</a></li><li><a class="tocitem" href="../../algorithms/">Choosing an Algorithm</a></li><li><a class="tocitem" href="../../heuristics/">Heuristics</a></li></ul></li><li><span class="tocitem">Examples</span><ul><li><a class="tocitem" href="../maze/">Maze Pathfinding</a></li><li><a class="tocitem" href="../15puzzle/">15-Puzzle</a></li><li class="is-active"><a class="tocitem" href>24-Puzzle</a><ul class="internal"><li><a class="tocitem" href="#State-Representation"><span>State Representation</span></a></li><li><a class="tocitem" href="#Moves"><span>Moves</span></a></li><li><a class="tocitem" href="#Pattern-Databases"><span>Pattern Databases</span></a></li><li><a class="tocitem" href="#Solving-the-Puzzle"><span>Solving the Puzzle</span></a></li></ul></li><li><a class="tocitem" href="../rubik/">Rubik&#39;s Cube</a></li><li><a class="tocitem" href="../torus/">Torus Puzzle</a></li><li><a class="tocitem" href="../pancake/">Pancake Sorting</a></li><li><a class="tocitem" href="../hanoi/">Four-Peg Tower of Hanoi</a></li></ul></li><li><a class="tocitem" href="../../api/">API Reference</a></li><li><a class="tocitem" href="../../references/">References</a></li><li><a class="tocitem" href="../../comparison/">Comparison with Node and Python</a></li><li><a class="tocitem" href="../../related/">Related Packages</a></li></ul><div class="docs-version-selector field has-addons"><div class="control"><span class="docs-label button is-static is-size-7">Version</span></div><div class="docs-selector control is-expanded"><div class="select is-fullwidth is-size-7"><select id="documenter-version-selector"></select></div></div></div></nav><div class="docs-main"><header class="docs-navbar"><a class="docs-sidebar-button docs-navbar-link fa-solid fa-bars is-hidden-desktop" id="documenter-sidebar-button" href="#"></a><nav class="breadcrumb"><ul class="is-hidden-mobile"><li><a class="is-disabled">Examples</a></li><li class="is-active"><a href>24-Puzzle</a></li></ul><ul class="is-hidden-tablet"><li class="is-active"><a href>24-Puzzle</a></li></ul></nav><div class="docs-right"><a class="docs-navbar-link" href="https://github.com/PaoloSarti/AStarSearch.jl" title="View the repository on GitHub"><span class="docs-icon fa-brands"></span><span class="docs-label is-hidden-touch">GitHub</span></a><a class="docs-navbar-link" href="https://github.com/PaoloSarti/AStarSearch.jl/blob/main/docs/src/examples/24puzzle.md" title="Edit source on GitHub"><span class="docs-icon fa-solid"></span></a><a class="docs-settings-button docs-navbar-link fa-solid fa-gear" id="documenter-settings-button" href="#" title="Settings"></a><a class="docs-article-toggle-button fa-solid fa-chevron-up" id="documenter-article-toggle-button" href="javascript:;" title="Collapse all docstrings"></a></div></header><article class="content" id="documenter-page"><h1 id="24-Puzzle-Example"><a class="docs-heading-anchor" href="#24-Puzzle-Example">24-Puzzle Example</a><a id="24-Puzzle-Example-1"></a><a class="docs-heading-anchor-permalink" href="#24-Puzzle-Example" title="Permalink"></a></h1><p>The 24 puzzle is the 5×5 version of the <a href="../15puzzle/">15 puzzle</a>: 24 tiles and an empty cell, and the only move is to slide a tile into the empty cell. It is much harder, because there are about 8·10²⁴ boards that can be solved, against 10¹³ of the 15 puzzle, and the best solution of a random one has about 100 moves. This example shows how to make a strong heuristic with a <a href="../../api/#AStarSearch.PatternDatabase"><code>PatternDatabase</code></a>.</p><p>The complete, runnable code can be found in <a href="https://github.com/PaoloSarti/AStarSearch.jl/blob/main/examples/24puzzle.jl"><code>examples/24puzzle.jl</code></a>.</p><h2 id="State-Representation"><a class="docs-heading-anchor" href="#State-Representation">State Representation</a><a id="State-Representation-1"></a><a class="docs-heading-anchor-permalink" href="#State-Representation" title="Permalink"></a></h2><p>Each cell needs 5 bits, so the whole board fits in a <code>UInt128</code>:</p><pre><code class="language-julia hljs"># The whole board in a single integer, 5 bits for each cell. Cells are numbered by row from 0 to
+# 24, and the empty one contains 0
+const Board = UInt128
+
+const SIDE = 5
+const CELLS = SIDE^2
+
+tile(board::Board, cell) = (board &gt;&gt; 5cell) % Int &amp; 0x1f
+
+pack(table) = sum(
+  Board(table[row, col]) &lt;&lt; 5(SIDE * (row - 1) + col - 1) for row = 1:SIDE, col = 1:SIDE
+)
+
+unpack(board::Board) =
+  [tile(board, SIDE * (row - 1) + col - 1) for row = 1:SIDE, col = 1:SIDE]
+
+# tile t goes in cell t - 1, and the empty cell is the last one
+const GOAL = pack(permutedims(reshape([1:(CELLS - 1); 0], SIDE, SIDE)))</code></pre><h2 id="Moves"><a class="docs-heading-anchor" href="#Moves">Moves</a><a id="Moves-1"></a><a class="docs-heading-anchor-permalink" href="#Moves" title="Permalink"></a></h2><pre><code class="language-julia hljs"># The cells next to each one
+const ADJACENT = map(0:(CELLS - 1)) do cell
+  row, col = divrem(cell, SIDE)
+  adjacent = Int[]
+  row &gt; 0 &amp;&amp; push!(adjacent, cell - SIDE)
+  row &lt; SIDE - 1 &amp;&amp; push!(adjacent, cell + SIDE)
+  col &gt; 0 &amp;&amp; push!(adjacent, cell - 1)
+  col &lt; SIDE - 1 &amp;&amp; push!(adjacent, cell + 1)
+  return adjacent
+end
+
+function emptycell(board::Board)
+  cell = 0
+  while tile(board, cell) != 0
+    cell += 1
+  end
+  return cell
+end
+
+function neighbours(board::Board)
+  empty = emptycell(board)
+  # the tile in `cell` goes to the empty cell, whose bits are all 0
+  function move(cell)
+    moved = Board(tile(board, cell))
+    return board - (moved &lt;&lt; 5cell) + (moved &lt;&lt; 5empty)
+  end
+  return map(move, ADJACENT[empty + 1])
+end</code></pre><h2 id="Pattern-Databases"><a class="docs-heading-anchor" href="#Pattern-Databases">Pattern Databases</a><a id="Pattern-Databases-1"></a><a class="docs-heading-anchor-permalink" href="#Pattern-Databases" title="Permalink"></a></h2><p>The Manhattan distance looks at one tile at a time, as if the others weren&#39;t there. A pattern database looks instead at a group of tiles, and ignores the others: the patterns are few enough to compute the exact number of moves for all of them, once, with a search that starts from the goal.</p><p>The pattern contains the cells of the tiles of the group, and the region where the empty cell can go without moving them. Most of the times all the free cells are connected, but the tiles can also split them:</p><pre><code class="language-julia hljs"># The pattern of a group of tiles is the cells where they are, and where the empty cell can go
+# without moving them, ignoring all the other tiles. Sets of cells have a bit for each one
+const ALLCELLS = UInt32(2^CELLS - 1)
+const FIRSTCOLUMN = reduce(|, UInt32(1) &lt;&lt; (SIDE * row) for row = 0:(SIDE - 1))
+const LASTCOLUMN = FIRSTCOLUMN &lt;&lt; (SIDE - 1)
+
+cellbit(cell) = UInt32(1) &lt;&lt; cell
+freecells(cells) = ALLCELLS &amp; ~reduce(|, map(cellbit, cells))
+
+# All the cells of `free` that can be reached from the ones in `region`
+function expandregion(region, free)
+  while true
+    larger = region | region &lt;&lt; SIDE | region &gt;&gt; SIDE
+    larger |= (region &amp; ~LASTCOLUMN) &lt;&lt; 1 | (region &amp; ~FIRSTCOLUMN) &gt;&gt; 1
+    larger &amp;= free
+    larger == region &amp;&amp; return region
+    region = larger
+  end
+end
+
+struct Pattern{N}
+  cells::NTuple{N, Int8}
+  region::UInt32
+end
+
+makepattern(cells, empty) =
+  Pattern(Int8.(cells), expandregion(cellbit(empty), freecells(cells)))
+
+# A tile can move to any adjacent cell that the empty one can reach
+patternmoves(pattern::Pattern) = (
+  makepattern(Base.setindex(pattern.cells, next % Int8, i), cell) for
+  (i, cell) in pairs(pattern.cells) for
+  next in ADJACENT[cell + 1] if pattern.region &amp; cellbit(next) != 0
+)
+
+# The free cells are usually all connected, but the tiles can also split them in more regions,
+# that are numbered from 0
+function regionindex(pattern::Pattern)
+  free = freecells(pattern.cells)
+  index = 0
+  while true
+    lowest = free &amp; -free
+    pattern.region &amp; lowest != 0 &amp;&amp; return index
+    free &amp;= ~expandregion(lowest, free)
+    index += 1
+  end
+end
+
+# The most regions that a group can make: 2 tiles can cut off a corner, and after the third each
+# one adds at most a region (checked up to 7 tiles)
+maxregions(tiles) = max(tiles - 1, 2)
+
+patternindex(pattern::Pattern{N}) where {N} =
+  maxregions(N) * (permutationindex(pattern.cells, CELLS) - 1) + regionindex(pattern) + 1
+
+# The cost only counts the moves of the tiles of the group, so the costs of groups without tiles in
+# common can be added
+groupdatabase(tiles::Tuple) = PatternDatabase(
+  patternmoves,
+  makepattern(tiles .- 1, CELLS - 1); # the goal cells
+  index = patternindex,
+  size = maxregions(length(tiles)) * permutationcount(length(tiles), CELLS),
+)</code></pre><p><a href="../../api/#AStarSearch.permutationindex-Tuple{Any, Any}"><code>permutationindex</code></a> gives a position in the table to each way to place the tiles, without unused entries.</p><p>Each database only counts the moves of the tiles of its group. If the groups have no tiles in common a move is never counted twice, so the costs can be added:</p><pre><code class="language-julia hljs"># The more tiles are in a group the better is the estimate, but there are about 20 times more
+# patterns for each tile added. These databases take about 100 MB
+const GROUPS = (
+  (1, 2, 3, 6, 7),
+  (4, 5, 9, 10, 15),
+  (8, 12, 13, 14, 18),
+  (11, 16, 17, 21, 22),
+  (19, 20, 23, 24),
+)
+
+# Swapping the rows and the columns of a board gives another one that needs the same moves
+const MIRROREDCELL = [SIDE * col + row for row = 0:(SIDE - 1) for col = 0:(SIDE - 1)]
+mirroredtile(tile) = MIRROREDCELL[tile] + 1
+
+&quot;&quot;&quot;
+The sum of the databases of some groups, that must have all the tiles exactly once. The same
+databases also estimate the mirrored board, and the result is the highest of the two sums.
+&quot;&quot;&quot;
+struct TileHeuristic{TGroups, TDatabases}
+  groups::TGroups
+  mirrored::TGroups
+  databases::TDatabases
+end
+
+function TileHeuristic(groups = GROUPS)
+  tasks = map(tiles -&gt; Threads.@spawn(groupdatabase(tiles)), groups)
+  return TileHeuristic(groups, map(tiles -&gt; mirroredtile.(tiles), groups), fetch.(tasks))
+end
+
+# The opposite of the board: the cell of each tile
+function tilecells(board::Board)
+  cells = zero(Board)
+  for cell = 0:(CELLS - 1)
+    cells |= Board(cell) &lt;&lt; 5tile(board, cell)
+  end
+  return cells
+end
+
+# The goal is always GOAL, that the databases are made for
+function (heuristic::TileHeuristic)(board::Board, goal::Board = GOAL)
+  cells = tilecells(board)
+  function total(groups, cellof)
+    empty = cellof(0)
+    costs = map(groups, heuristic.databases) do tiles, database
+      return database(makepattern(map(cellof, tiles), empty))
+    end
+    return sum(costs)
+  end
+  direct = total(heuristic.groups, t -&gt; tile(cells, t))
+  mirrored = total(heuristic.mirrored, t -&gt; MIRROREDCELL[tile(cells, t) + 1])
+  return max(direct, mirrored)
+end</code></pre><p>The estimate is optimistic and consistent, so <code>astar</code> finds the shortest solution. The two sums for the board and its mirror image use the same tables, so the second one doesn&#39;t need more memory.</p><h3 id="Why-the-Empty-Cell-Matters"><a class="docs-heading-anchor" href="#Why-the-Empty-Cell-Matters">Why the Empty Cell Matters</a><a id="Why-the-Empty-Cell-Matters-1"></a><a class="docs-heading-anchor-permalink" href="#Why-the-Empty-Cell-Matters" title="Permalink"></a></h3><p>It is simpler to ignore the empty cell too, but the heuristic is weaker: on 20000 random boards the average estimate goes from 77.7 to 80.6 moves, and <code>astar</code> expands 2 to 4 times fewer states on the boards of this page.</p><p>Korf and Felner, who introduced these additive databases (see the <a href="../../references/#Pattern-databases">References</a>), also follow the empty cell while they fill the tables, but then they only keep the lowest cost among all its positions. Their tables are smaller, but that estimate can be inconsistent, and <code>astar</code> would need <code>reopen_closedset = true</code>.</p><h2 id="Solving-the-Puzzle"><a class="docs-heading-anchor" href="#Solving-the-Puzzle">Solving the Puzzle</a><a id="Solving-the-Puzzle-1"></a><a class="docs-heading-anchor-permalink" href="#Solving-the-Puzzle" title="Permalink"></a></h2><pre><code class="language-julia hljs">heuristic = TileHeuristic()
+start = pack([
+  1 3 5 10 15
+  6 8 4 0 9
+  7 18 11 13 20
+  17 2 21 14 19
+  16 12 22 23 24
+])
+
+result = astar(neighbours, start, GOAL; heuristic)
+result.cost # 48</code></pre><p>Making the databases takes about 10 seconds with 4 threads, or 30 with one. These are the results of <code>astar</code> on ten boards for each number of random moves, with a timeout of 5 seconds for each board:</p><table><tr><th style="text-align: left">Random moves</th><th style="text-align: left">Solved, Manhattan distance</th><th style="text-align: left">Solved, pattern databases</th><th style="text-align: left">Time, Manhattan distance</th><th style="text-align: left">Time, pattern databases</th></tr><tr><td style="text-align: left">60</td><td style="text-align: left">8</td><td style="text-align: left">10</td><td style="text-align: left">19.7 s</td><td style="text-align: left">1.2 s</td></tr><tr><td style="text-align: left">80</td><td style="text-align: left">1</td><td style="text-align: left">10</td><td style="text-align: left">46.6 s</td><td style="text-align: left">4.1 s</td></tr><tr><td style="text-align: left">100</td><td style="text-align: left">0</td><td style="text-align: left">6</td><td style="text-align: left">50.3 s</td><td style="text-align: left">23.5 s</td></tr></table><p>A random board is still out of reach. In the paper by Felner, Korf and Hanan the ones solved with this kind of heuristic needed hundreds of billions of boards on average, that is days of search. A good solution is instead quick to find with <a href="../../api/#AStarSearch.anytime_astar-Tuple{Any, Any, Any}"><code>anytime_astar</code></a>. On a board shuffled with 10000 moves:</p><pre><code class="language-julia hljs">result = anytime_astar(neighbours, start, GOAL; heuristic, timeout = 10)
+result.cost  # 130 moves, after 1 second it was 208
+result.bound # 1.41: the best solution has at least 130 / 1.41 moves</code></pre></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../15puzzle/">« 15-Puzzle</a><a class="docs-footer-nextpage" href="../rubik/">Rubik&#39;s Cube »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Wednesday 30 December 2026 15:17">Wednesday 30 December 2026</span>. Using Julia version 1.13.6.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
