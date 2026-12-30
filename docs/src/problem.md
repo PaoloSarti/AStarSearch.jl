@@ -80,7 +80,7 @@ Base.:(==)(a::PuzzleState, b::PuzzleState) = a.board == b.board
 Base.hash(state::PuzzleState, h::UInt) = hash(state.board, h)
 ```
 
-There is nothing to pass to the search: with the default `hashfn` the dictionary calls these functions by itself. They make a big difference: six 15 puzzles stored like this are solved in 0.1 seconds in total, while without `==` and `hash` the hardest one isn't solved in 20 seconds.
+There is nothing to pass to the search: with the default `key` the dictionary calls these functions by itself. They make a big difference: six 15 puzzles stored like this are solved in 0.1 seconds in total, while without `==` and `hash` the hardest one isn't solved in 20 seconds.
 
 Always define `hash` with two arguments and end it with a call to another `hash`, like here. If it returns a number that isn't mixed, like a board packed in an integer, the dictionary can become extremely slow.
 

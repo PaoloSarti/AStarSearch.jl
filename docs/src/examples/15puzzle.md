@@ -91,7 +91,7 @@ function Base.hash(s::State, h::UInt)
 end
 ```
 
-The search uses them by itself, without passing a `hashfn`. See [Choosing the State](../problem.md#Choosing-the-State) for what happens without them.
+The search uses them by itself, without passing a `key`. See [Choosing the State](../problem.md#Choosing-the-State) for what happens without them.
 
 ## Heuristic Function
 
