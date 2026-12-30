@@ -9,6 +9,15 @@
       + Buckets of states with the same cost only work with small integer costs, and aren't much faster than the new heap
       + The uninformed searches use a `Vector` both as a stack and as a queue, the searches are as fast as with `Stack` and `Deque`
 
+## Memory
+
+  - [x] Compact index of the known states
+    
+      + Result: a table with 8 bytes for each slot in `src/state_index.jl`, instead of a `Dict` that also contains the states. `astar`, `parallel_astar` and `memory_bounded_astar` use it when the states have a fixed size and there is no custom `key`
+      + The states are compared with the ones of the nodes, so different states with the same hash are never confused
+      + Computing many hashes before using them, and skipping the empty slots, makes the growth of the table several times faster. Without this it was slower than the `Dict`
+      + Next: the same in `anytime_astar` and `bidirectional_astar`
+
 ## Performance comparisons
 
   - [x] Dense graph benchmark

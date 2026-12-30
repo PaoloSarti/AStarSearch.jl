@@ -42,6 +42,7 @@ export AStarResult, AnytimeAStarResult
 include("common.jl")
 include("uninformed_search.jl")
 include("heap.jl")
+include("state_index.jl")
 include("a_star.jl")
 include("parallel_a_star.jl")
 include("ida_star.jl")
