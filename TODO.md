@@ -133,5 +133,5 @@ Each one should come with an example, tests and a documentation page, like the m
   - [ ] Rush Hour: sliding cars on a grid, where good heuristics are less obvious
   - [ ] Sokoban: detecting deadlocks (boxes that can't be moved to a goal anymore) matters as much as the heuristic
   - [x] Four-peg Tower of Hanoi: many paths lead to the same state, a hard case for IDA\* and a good one for bidirectional search
-  - [ ] A problem with different costs, such as the travelling salesman or sequence alignment: for now only the pancakes have a version with moves that don't cost 1
+  - [x] A problem with different costs: the alignment of up to 8 proteins. With 8 globins and a gap penalty of 3 it doesn't fit in 15 GB, so it is a good test for a search that uses the disk
   - [ ] Planning, such as blocks world: states described by facts and actions, to show that the interface isn't only for puzzles

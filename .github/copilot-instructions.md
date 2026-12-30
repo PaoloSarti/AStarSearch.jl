@@ -47,6 +47,7 @@ This repository is a collection of state space search algorithms in Julia, with 
       + `src/parallel_ida_star.jl` — `parallel_idastar`, that runs the same `_idastar_iteration!` in more tasks. In `idastar` the `worker` is `nothing`, so the compiler removes the code that shares the states: keep it so. Its tests call `yield()` in the functions of the problem, so that the tasks also alternate with only one thread.
       + `src/anytime_a_star.jl` — `anytime_astar`, based on ARA*: rounds of weighted A* with lower and lower weights. A node that was expanded is never changed, a cheaper path to it creates a new one, so that the cost of each node is always the one of its path.
       + `src/bidirectional_a_star.jl` — `bidirectional_astar`. The order of the states and when the search can end are explained at the top of the file: they depend on each other, so don't change only one of them.
+      + `examples/alignment.jl` — sequence alignment, with tables of the exact costs of three sequences as the heuristic. It is also used by the tests and the benchmarks, and its docs page has a copy of the code.
       + `examples/torus.jl`, `examples/pancake.jl`, `examples/hanoi.jl` — runnable examples, also included by the tests and explained in `docs/src/examples`. Keep the three of them aligned.
   - Editing guidance for PRs produced by AI agents:
     

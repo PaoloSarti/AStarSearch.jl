@@ -47,4 +47,6 @@ heuristic(state, goal) = database(pattern(state))
   - More databases are better than one: take the highest of their costs or, if each move is counted by only one of them, their sum
   - Larger patterns give better estimates, but the table grows quickly. It is filled once, so it pays off when there are many or hard problems to solve
 
+If the cost is a sum of parts, solving some of the parts alone can also give a heuristic, without a `PatternDatabase`: the [sequence alignment](examples/alignment.md) uses the exact costs of three sequences at a time.
+
 See the [24 puzzle](examples/24puzzle.md) for databases that can be added, and the [Rubik's Cube](examples/rubik.md) for ones that can't.

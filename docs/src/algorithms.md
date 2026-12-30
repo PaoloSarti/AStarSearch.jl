@@ -68,6 +68,7 @@ For example, on ten 15 puzzles shuffled with 1000 random moves:
 | 1 s     | 7 of 10           | 10 of 10                  | 1.00                                          |
 
   - **Good fit**: problems with a limited time, where it is easy to find a path but hard to find the best one. See the [Pancake example](examples/pancake.md)
+  - **Less memory**: once it has found a path it doesn't store the states that can't improve it. When there are many neighbours and the heuristic is strong, starting from a `weight` just over 1 can save most of the memory: see the [Sequence Alignment example](examples/alignment.md)
   - **Bad fit**: problems without paths much easier to find than the best one, such as the [Tower of Hanoi](examples/hanoi.md), or with a heuristic that is often more than the real cost, because then `bound` is not valid
 
 Without a `timeout` it finds paths with the same cost as `astar`. In our examples it took from a third less time than `astar` to three times more.
