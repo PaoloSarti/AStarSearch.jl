@@ -50,6 +50,7 @@ include("memory_bounded_a_star.jl")
 include("anytime_a_star.jl")
 include("bidirectional_a_star.jl")
 include("pattern_database.jl")
+include("show.jl")
 
 # until version 0.10 the uninformed searches had their own type for the result
 Base.@deprecate_binding UninformedSearchResult AStarResult
