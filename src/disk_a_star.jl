@@ -193,8 +193,9 @@ mutable struct DiskAStarWorker{TState, TCost <: Number}
   # The states of the bucket that are closed, or open within the limit
   const nodes::Vector{DiskAStarNode{TState, TCost}}
   const index::CompactIndex
-  # how many nodes there can be, see `_loadclosed!`
+  # how many nodes there can be, and how many entries in the open heap, see `_loadclosed!`
   maxnodes::Int
+  maxentries::Int
   # The nodes to expand. As in `astar`, there can also be outdated entries of the ones reached again
   # with a cheaper path
   const openheap::OpenHeap{OpenEntry{TCost, TCost}}
@@ -233,6 +234,7 @@ function DiskAStarWorker{TState, TCost}(id, folder, memory, start) where {TState
     memory,
     _emptywith(TNode, memory.nodes),
     CompactIndex(_emptywith(UInt64, memory.slots), 0),
+    0,
     0,
     OpenHeap{OpenEntry{TCost, TCost}}(
       _emptywith(OpenEntry{TCost, TCost}, memory.heap),
@@ -644,10 +646,10 @@ end
   keyed = KeyedNodes(nodes, key)
   index = worker.index
   heap = worker.openheap
-  maxentries = worker.memory.heap
+  maxentries = worker.maxentries
   if length(heap.entries) >= maxentries
     # only when there are many of them, because this reads the whole heap
-    2 * worker.outdated > maxentries && _removeoutdated!(worker)
+    worker.outdated > maxentries ÷ 2 && _removeoutdated!(worker)
     length(heap.entries) >= maxentries && return false
   end
   knownindex, place = _lookup(index, keyed, nodekey)
@@ -685,9 +687,12 @@ function _loadclosed!(worker::DiskAStarWorker, bucket::DiskBucket, count, key)
   fill!(index.slots, 0)
   index.used = 0
   # if many states have the same hash a bucket can't be split forever, and it has to use more memory
-  worker.maxnodes =
-    bucket.depth >= DISKMAXDEPTH ? typemax(Int) :
-    min(worker.memory.nodes, floor(Int, MAXLOAD * length(index.slots)))
+  if bucket.depth >= DISKMAXDEPTH
+    worker.maxnodes = worker.maxentries = typemax(Int)
+  else
+    worker.maxnodes = min(worker.memory.nodes, floor(Int, MAXLOAD * length(index.slots)))
+    worker.maxentries = worker.memory.heap
+  end
 
   _foreach(bucket.closedpath, bucket.closed, worker.closedinput) do state
     statekey = key(state.data)
@@ -905,7 +910,7 @@ function _expand!(
 
   _append!(bucket.closedpath, worker.closedoutput)
   _flush!(pool, worker, key, weight)
-  if full[] && length(nodes) >= worker.memory.nodes
+  if full[] && length(nodes) >= worker.memory.nodes && bucket.depth < DISKMAXDEPTH
     _split!(pool, worker, bucket, key, weight)
   else
     _removeuseless!(pool, worker, bucket, key, weight)
@@ -944,6 +949,8 @@ function _disk_astar_worker!(
   key = params[6]
   weight = params[end]
   while true
+    # if there are more tasks than threads, the others might be waiting for one
+    yield()
     bucket = _nextbucket!(pool)
     if isnothing(bucket)
       _append!(worker.historypath, worker.historyoutput)

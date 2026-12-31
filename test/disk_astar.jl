@@ -88,10 +88,11 @@
 
   @testset "hash functions that aren't good" begin
     next(s::T) where {T} = [T(m) for m in (s.value - 1, s.value + 1, 2s.value) if m > 0]
-    for T in (TaskState, WeakHash), maxmemory in (tiny, 10^6)
-      res = disk_astar(next, T(1), T(1000); folder, maxmemory, ntasks = 2)
+    for T in (TaskState, WeakHash), maxmemory in (tiny, 10^6), ntasks in (1, 3)
+      # With `TaskState` all the states are in the same bucket, that can't be split
+      res = disk_astar(next, T(1), T(3000); folder, maxmemory, ntasks, timeout = 60)
       @test res.status == :success
-      @test res.cost == astar(next, T(1), T(1000)).cost
+      @test res.cost == astar(next, T(1), T(3000)).cost
     end
   end
 
