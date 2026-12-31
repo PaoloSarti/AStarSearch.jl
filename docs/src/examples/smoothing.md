@@ -9,7 +9,7 @@ A\* needs separate states, but many problems have continuous positions: a robot 
 
 A rover has to cross a field in the shortest time. It can't touch the rocks, in gray, and it is slower on the sand, that is darker where it is softer.
 
-The optimizer comes from [Metaheuristics.jl](https://github.com/jmejia8/Metaheuristics.jl). AStarSearch.jl doesn't depend on it, only the example does. The complete code is in two files: [`examples/rover.jl`](https://github.com/PaoloSarti/AStarSearch.jl/blob/main/examples/rover.jl) has the field and the search on the grid, and [`examples/smoothing.jl`](https://github.com/PaoloSarti/AStarSearch.jl/blob/main/examples/smoothing.jl) the optimization and the images.
+The optimizer comes from [Metaheuristics.jl](https://github.com/jmejia8/Metaheuristics.jl). AStarSearch.jl doesn't depend on it, only the example does. The complete code is in two files: [`rover.jl`](https://github.com/PaoloSarti/AStarSearch.jl/blob/main/lib/AStarSearchPuzzles/src/rover.jl), in the [puzzles package](../puzzles.md), has the field and the search on the grid, as the puzzle `Rover`, and [`examples/smoothing.jl`](https://github.com/PaoloSarti/AStarSearch.jl/blob/main/examples/smoothing.jl) the optimization and the images.
 
 ## Travel Time
 
@@ -62,16 +62,25 @@ end
 The heuristic is the time in a straight line without sand, that is never more than the real one:
 
 ```julia
-result = astar(
-  cell -> gridneighbours(field, step, cell),
-  start,
-  goal;
-  heuristic = (a, b) -> step * distance(a, b),
-  cost = (a, b) -> traveltime(field, step .* a, step .* b),
-)
+neighbours(puzzle::Rover, cell) = gridneighbours(puzzle.field, puzzle.step, cell)
+
+heuristic(puzzle::Rover) = (a, b) -> puzzle.step * distance(a, b)
+
+function options(puzzle::Rover)
+  (; field, step) = puzzle
+  return (; cost = (a, b) -> traveltime(field, step .* a, step .* b))
+end
 ```
 
-To draw the animation, the complete code also saves the cells in the order in which `astar` calls `neighbours`: it calls it once for each state that it explores.
+```julia
+using AStarSearch, AStarSearchPuzzles
+
+puzzle = Rover(; step = 0.25) # on the field of the images
+result = solve(puzzle)
+AStarSearchPuzzles.RoverPuzzle.positions(puzzle, result.path) # in meters
+```
+
+To draw the animation, the complete code also saves the cells in the order in which `astar` calls `neighbours`: it calls it once for each state that it explores. The second argument of `solve` can be any function with the same arguments as `astar`, so it is a small one that saves the cell and then calls `astar`.
 
 ## Smooth Path
 

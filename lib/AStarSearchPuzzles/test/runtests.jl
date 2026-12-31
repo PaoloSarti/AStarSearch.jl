@@ -6,6 +6,9 @@ import CommonSolve
 import JuliaFormatter
 using Random
 
+# How a state is displayed
+shown(puzzle, state) = sprint(showstate, puzzle, state)
+
 @testset "AStarSearchPuzzles" begin
   root = dirname(@__DIR__)
   files = [
@@ -27,7 +30,15 @@ using Random
   Aqua.test_all(AStarSearchPuzzles)
 
   include("puzzle.jl")
+  include("alignment.jl")
   include("hanoi.jl")
-  include("sokoban.jl")
+  include("maze.jl")
+  include("pancake.jl")
+  include("planning.jl")
   include("puzzle15.jl")
+  include("puzzle24.jl")
+  include("rover.jl")
+  include("rubik.jl")
+  include("sokoban.jl")
+  include("torus.jl")
 end

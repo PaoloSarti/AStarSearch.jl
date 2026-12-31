@@ -1,7 +1,8 @@
 module FifteenPuzzle
 
 using Random
-import ..AStarSearchPuzzles: Puzzle, goal, heuristic, moves, neighbours, start
+import ..AStarSearchPuzzles: Puzzle, printtable
+import ..AStarSearchPuzzles: goal, heuristic, moves, neighbours, showstate, start
 import ..PackedBoard
 
 const GOAL = PackedBoard.pack([1 2 3 4; 5 6 7 8; 9 10 11 12; 13 14 15 0])
@@ -65,16 +66,7 @@ heuristic(::Puzzle15) = PackedBoard.linearconflict
 moves(::Puzzle15, path) =
   [PackedBoard.tile(b, PackedBoard.emptycell(a)) for (a, b) in zip(path, path[2:end])]
 
-function Base.show(io::IO, ::MIME"text/plain", puzzle::Puzzle15)
-  print(io, "15 puzzle:")
-  for row = 0:3
-    print(io, "\n")
-    for col = 0:3
-      tile = PackedBoard.tile(puzzle.board, 4row + col)
-      print(io, lpad(tile == 0 ? "" : tile, 3))
-    end
-  end
-  return nothing
-end
+showstate(io::IO, ::Puzzle15, board) =
+  printtable(io, [PackedBoard.tile(board, 4row + col) for row = 0:3, col = 0:3])
 
 end # module

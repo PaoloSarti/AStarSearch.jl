@@ -11,7 +11,10 @@
 # The best alignment of two sequences is easy to find with a table. With more of them the table is
 # too large, but it is also a shortest path problem, where A* only visits a small part of it.
 
-using AStarSearch
+module AlignmentPuzzle
+
+import ..AStarSearchPuzzles: Puzzle
+import ..AStarSearchPuzzles: goal, heuristic, moves, neighbours, options, showstate, start
 
 # ---- Scores ----
 
@@ -58,27 +61,55 @@ aligned(cell::Cell, i) = (cell >> 8(i - 1)) % Int & 0xff
 
 pack(counts) = foldr((count, cell) -> cell << 8 | Cell(count), counts; init = zero(Cell))
 
-struct Problem
+"""
+    Alignment(sequences; gap = 8)
+
+The best alignment of 2 to 8 proteins, with up to 255 residues each: write them in rows, adding gaps so
+that the residues in the same column match as well as possible. The score of each pair of residues is
+from the BLOSUM62 table, and `gap` is the penalty of a residue next to a gap: the lower it is, the
+harder is the problem. There are some proteins in `AStarSearchPuzzles.AlignmentPuzzle.GLOBINS`, as
+pairs of names and sequences.
+
+A state is how many residues of each sequence are already aligned, in a `UInt64`. The heuristic is made
+of the exact costs to align the sequences in groups of three and two. A move is a string with a column
+of the alignment, and these functions of `AStarSearchPuzzles.AlignmentPuzzle` read the whole solution:
+
+  - `score(puzzle, result.cost)`: the usual score, that is better when it is higher
+  - `rows(puzzle, result.path)`: a string for each sequence, with a `-` for each gap
+  - `showalignment(puzzle, result.path; names)`: prints them
+
+`bidirectional_astar` also needs `predecessors = cell -> previouscolumns(puzzle, cell)`.
+
+```julia
+puzzle = Alignment(["VLSPADKTNVKTAW", "VHLSGGEKSAVTNL", "VDWEKVNSVWSAV"])
+moves(puzzle, solve(puzzle).path)
+```
+"""
+struct Alignment <: Puzzle
   sequences::Vector{Vector{Int}} # the residues as their positions in RESIDUES
   gapcost::Int32
   start::Cell
   goal::Cell
 end
 
-function Problem(sequences; gap = 8)
+function Alignment(sequences; gap = 8)
   2 <= length(sequences) <= 8 || throw(ArgumentError("expected from 2 to 8 sequences"))
   all(s -> length(s) <= 255, sequences) ||
     throw(ArgumentError("a sequence has more than 255 residues"))
   numbers = map(sequences) do sequence
-    return [something(findfirst(residue, RESIDUES)) for residue in sequence]
+    return map(collect(sequence)) do residue
+      number = findfirst(residue, RESIDUES)
+      isnothing(number) && throw(ArgumentError("unknown residue '$residue'"))
+      return number
+    end
   end
-  return Problem(numbers, gap + OFFSET ÷ 2, 0, pack(length.(sequences)))
+  return Alignment(numbers, gap + OFFSET ÷ 2, 0, pack(length.(sequences)))
 end
 
 # ---- Moves ----
 
 # A 1 for each sequence that satisfies the condition
-flags(condition, problem::Problem) =
+flags(condition, problem::Alignment) =
   sum(i -> Cell(condition(i)) << 8(i - 1), eachindex(problem.sequences))
 
 # All the ways to choose at least one of the sequences that have a 1 in `available`
@@ -94,7 +125,7 @@ end
 
 # A move adds a column: each sequence puts there either its next residue or a gap, but at least one
 # has a residue
-function columns(problem::Problem, cell::Cell)
+function columns(problem::Alignment, cell::Cell)
   unfinished = flags(i -> aligned(cell, i) < aligned(problem.goal, i), problem)
   next = choices(unfinished)
   next .+= cell
@@ -102,13 +133,13 @@ function columns(problem::Problem, cell::Cell)
 end
 
 # The opposite, that is only needed to search from the goal
-function previouscolumns(problem::Problem, cell::Cell)
+function previouscolumns(problem::Alignment, cell::Cell)
   started = flags(i -> aligned(cell, i) > 0, problem)
   return cell .- choices(started)
 end
 
 # The sum of the costs of all the pairs of sequences. Two gaps cost nothing
-function columncost(problem::Problem, from::Cell, to::Cell)
+function columncost(problem::Alignment, from::Cell, to::Cell)
   sequences = problem.sequences
   moved = to - from
   residues = count_ones(moved)
@@ -165,7 +196,7 @@ function costtable(a, b, c, gapcost)
         costs[i, j + 1, k] + gaps,
         costs[i, j, k + 1] + gaps,
       )
-    end
+    end # COV_EXCL_LINE: Julia 1.10 counts it as a line that is never run
     if j == length(b) && k == length(c)
       costs[end - 1, j, k] = 0
     end
@@ -181,7 +212,7 @@ struct Group{N}
   costs::Array{Int32, N}
 end
 
-function Group(problem::Problem, members)
+function Group(problem::Alignment, members)
   return Group(members, costtable(problem.sequences[collect(members)]..., problem.gapcost))
 end
 
@@ -209,19 +240,19 @@ end
 makegroups(problem, groups) =
   fetch.([Threads.@spawn(Group(problem, members)) for members in groups])
 
-function allpairs(problem::Problem)
+function allpairs(problem::Alignment)
   n = length(problem.sequences)
   return makegroups(problem, [(i, j) for i = 1:n for j = (i + 1):n])
 end
 
-pairheuristic(problem::Problem) = AlignmentHeuristic(allpairs(problem), [])
+pairheuristic(problem::Alignment) = AlignmentHeuristic(allpairs(problem), [])
 
 pairsof((i, j, k)) = ((i, j), (i, k), (j, k))
 
 # Three sequences together cost at least as much as their three pairs: this difference is what a
 # triple adds to the estimate. Choose the triples that add the most at the start, without using a
 # pair twice
-function tripleheuristic(problem::Problem)
+function tripleheuristic(problem::Alignment)
   n = length(problem.sequences)
   pairs = allpairs(problem)
   paircost = Dict(group.members => group(problem.start) for group in pairs)
@@ -253,33 +284,17 @@ function tripleheuristic(problem::Problem)
   )
 end
 
-# ---- Solver ----
-
-function align(
-  problem::Problem;
-  heuristic = tripleheuristic(problem),
-  search = astar,
-  kwargs...,
-)
-  return search(
-    cell -> columns(problem, cell),
-    problem.start,
-    problem.goal;
-    heuristic,
-    cost = (from, to) -> columncost(problem, from, to),
-    kwargs...,
-  )
-end
+# ---- Results ----
 
 # The usual score of an alignment, higher is better: the sum of the scores of all the pairs of
 # residues minus the penalties of the gaps
-function score(problem::Problem, cost)
+function score(problem::Alignment, cost)
   residues = sum(length, problem.sequences)
   return OFFSET ÷ 2 * (length(problem.sequences) - 1) * residues - cost
 end
 
 # A string for each sequence, with a - for each gap
-function rows(problem::Problem, path)
+function rows(problem::Alignment, path)
   return map(eachindex(problem.sequences)) do i
     return join(
       aligned(from, i) == aligned(to, i) ? '-' :
@@ -289,7 +304,7 @@ function rows(problem::Problem, path)
   end
 end
 
-function showalignment(problem::Problem, path; names, width = 80)
+function showalignment(problem::Alignment, path; names, width = 80)
   lines = rows(problem, path)
   for first = 1:width:length(lines[1])
     for (name, line) in zip(names, lines)
@@ -332,18 +347,26 @@ const GLOBINS = [
     "KSIDNVAGALAKLSELHAYILRVDPVNFKFLSHCLLVTLASRLPADFTADAHAAWDKFLSIVSSVLTEKYR",
 ]
 
-# julia --threads=auto alignment.jl
-if abspath(PROGRAM_FILE) == @__FILE__
-  for (count, gap) in ((4, 8), (8, 8), (8, 5), (6, 3))
-    names, sequences = first.(GLOBINS[1:count]), last.(GLOBINS[1:count])
-    problem = Problem(sequences; gap)
-    println("$count proteins, a gap costs $gap")
-    tables = @elapsed heuristic = tripleheuristic(problem)
-    time = @elapsed result = align(problem; heuristic)
-    println(
-      "score $(score(problem, result.cost)), $(result.closedsetsize) states explored in ",
-      "$(round(time, digits = 2)) s, after $(round(tables, digits = 2)) s for the tables\n",
+# ---- Puzzle ----
+
+start(problem::Alignment) = problem.start
+goal(problem::Alignment) = problem.goal
+neighbours(problem::Alignment, cell) = columns(problem, cell)
+heuristic(problem::Alignment) = tripleheuristic(problem)
+options(problem::Alignment) = (; cost = (from, to) -> columncost(problem, from, to))
+moves(problem::Alignment, path) = map(join, zip(rows(problem, path)...))
+
+# The residues before the | are already aligned
+function showstate(io::IO, problem::Alignment, cell)
+  lines = map(enumerate(problem.sequences)) do (i, sequence)
+    residues = join(RESIDUES[residue] for residue in sequence)
+    return string(
+      first(residues, aligned(cell, i)),
+      '|',
+      residues[(aligned(cell, i) + 1):end],
     )
-    showalignment(problem, result.path; names)
   end
+  return print(io, join(lines, "\n"))
 end
+
+end # module

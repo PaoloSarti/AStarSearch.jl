@@ -158,6 +158,9 @@
     end
     text = "#####\n#+\$*#\n#####"
     @test repr("text/plain", Sokoban(text)) == "Sokoban:\n" * text
+    # after a push
+    level = Sokoban("#######\n#@ \$ .#\n#######")
+    @test shown(level, only(neighbours(level, level.start))) == "#######\n#@  \$.#\n#######"
   end
 
   @testset "Wrong levels" begin

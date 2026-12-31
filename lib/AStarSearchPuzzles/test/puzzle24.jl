@@ -1,18 +1,11 @@
-# The example of the documentation. Its main part doesn't run when it's included.
-module Puzzle24Example
-include(joinpath(dirname(@__DIR__), "examples", "24puzzle.jl"))
-end
+@testset "24 puzzle" begin
+  using AStarSearchPuzzles.TwentyFourPuzzle: ADJACENT, adjacentcells
+  using AStarSearchPuzzles.TwentyFourPuzzle: ALLCELLS, CELLS, GOAL, GROUPS, TileHeuristic
+  using AStarSearchPuzzles.TwentyFourPuzzle:
+    expandregion, makepattern, maxregions, mirroredtile, nextboards
+  (; pack, tile, unpack) = AStarSearchPuzzles.TwentyFourPuzzle
 
-@testset "24 Puzzle" begin
-  using .Puzzle24Example: ALLCELLS, CELLS, GOAL, GROUPS, MIRROREDCELL, TileHeuristic
-  using .Puzzle24Example: expandregion, makepattern, maxregions, mirroredtile
-  using .Puzzle24Example: random_board
-  neighbours = Puzzle24Example.neighbours
-  pack = Puzzle24Example.pack
-  tile = Puzzle24Example.tile
-  unpack = Puzzle24Example.unpack
-
-  # smaller groups than the ones of the example, to make the databases in a short time
+  # smaller groups than the default ones, to make the databases in a short time
   groups = (
     (1, 2, 6, 7),
     (3, 4, 5, 10),
@@ -39,9 +32,12 @@ end
       t[3, 3], t[row, col] = t[row, col], t[3, 3]
       return t
     end
-    @test Set(unpack.(neighbours(board))) ==
+    @test Set(unpack.(nextboards(board))) ==
           Set([moved(2, 3), moved(4, 3), moved(3, 2), moved(3, 4)])
-    @test length(neighbours(GOAL)) == 2
+    @test length(nextboards(GOAL)) == 2
+    # the table is filled when the package is compiled
+    @test adjacentcells.(0:(CELLS - 1)) == ADJACENT
+    @test (adjacentcells(0), adjacentcells(12)) == ([5, 1], [7, 17, 11, 13])
   end
 
   @testset "Every group has different tiles" begin
@@ -82,7 +78,7 @@ end
     optimistic = true
     for depth = 1:14
       next = empty(layer)
-      for board in layer, neighbour in neighbours(board)
+      for board in layer, neighbour in nextboards(board)
         neighbour in seen && continue
         push!(seen, neighbour)
         push!(next, neighbour)
@@ -110,7 +106,7 @@ end
       stronger &= estimate >= distances(board)
       symmetric &= estimate == heuristic(mirrored(board), GOAL)
       consistent &=
-        all(abs(estimate - heuristic(next, GOAL)) <= 1 for next in neighbours(board))
+        all(abs(estimate - heuristic(next, GOAL)) <= 1 for next in nextboards(board))
     end
     @test consistent
     @test stronger
@@ -119,17 +115,27 @@ end
   end
 
   @testset "Random boards" begin
-    @test random_board(0) == GOAL
-    @test random_board(1) in neighbours(GOAL)
+    @test Puzzle24(0).board == GOAL
+    @test Puzzle24(1).board in nextboards(GOAL)
     # an even number of moves, and the last one is never undone
-    @test random_board(2; seed = 1) != GOAL
-    @test random_board(50; seed = 1) == random_board(50; seed = 1)
+    @test Puzzle24(2).board != GOAL
+    @test Puzzle24(50; rng = MersenneTwister(1)) == Puzzle24(50; rng = MersenneTwister(1))
+    # the ones shuffled with moves can always be solved, and swapping two tiles never
+    rng = MersenneTwister(1)
+    for shuffles in [0:20; 1000:1020]
+      board = Puzzle24(shuffles; rng).board
+      table = unpack(board)
+      @test Puzzle24(table).board == board
+      a, b = findall(!=(0), table)[1:2]
+      table[a], table[b] = table[b], table[a]
+      @test_throws ArgumentError Puzzle24(table)
+    end
+    @test_throws ArgumentError Puzzle24(zeros(Int, 5, 5))
+    @test_throws ArgumentError Puzzle24([1 2 3; 4 5 6; 7 8 0])
   end
 
   @testset "Best paths" begin
     # best costs also found with larger groups
-    bounded(args...; kwargs...) =
-      memory_bounded_astar(args...; maxstates = 10_000, kwargs...)
     # fixed boards, because the random numbers change with the version of Julia
     boards = [
       46 => [
@@ -154,13 +160,39 @@ end
         23 17 24 19 15
       ],
     ]
-    for (cost, table) in boards, search in (astar, idastar, bounded, anytime_astar)
-      start = pack(table)
-      res = search(neighbours, start, GOAL; heuristic)
+    for (cost, table) in boards,
+      (search, kwargs) in (
+        (astar, (;)),
+        (idastar, (;)),
+        (memory_bounded_astar, (; maxstates = 10_000)),
+        (anytime_astar, (;)),
+      )
+
+      puzzle = Puzzle24(table)
+      res = solve(puzzle, search; heuristic, kwargs...)
       @test res.status == :success
       @test res.cost == cost
-      @test length(res.path) == cost + 1
-      @test all(b in neighbours(a) for (a, b) in zip(res.path, res.path[2:end]))
+
+      # play the moves on the table
+      table = copy(table)
+      for tile in moves(puzzle, res.path)
+        from, to = findfirst(==(tile), table), findfirst(==(0), table)
+        @test sum(abs, Tuple(from - to)) == 1
+        table[from], table[to] = 0, tile
+      end
+      @test table == unpack(GOAL)
     end
+
+    # the default databases take several minutes while the coverage is measured, so use these ones
+    AStarSearchPuzzles.TwentyFourPuzzle.DEFAULTHEURISTIC.value[] = heuristic
+    cost, table = boards[1]
+    @test solve(Puzzle24(table)).cost == cost
+  end
+
+  @testset "Display" begin
+    puzzle = Puzzle24(0)
+    text = "  1  2  3  4  5\n  6  7  8  9 10\n 11 12 13 14 15\n 16 17 18 19 20\n 21 22 23 24   "
+    @test repr("text/plain", puzzle) == "Puzzle24:\n" * text
+    @test shown(puzzle, GOAL) == text
   end
 end

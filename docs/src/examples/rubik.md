@@ -2,7 +2,7 @@
 
 The [Rubik's Cube](https://en.wikipedia.org/wiki/Rubik%27s_Cube) has about 4.3·10¹⁹ positions. Turning a face by 90 degrees in either direction, or by 180, counts as one turn, so there are 18 of them from every position. [Every cube can be solved in at most 20 turns](https://www.cube20.org), and the goal of this example is to find the fewest.
 
-The complete, runnable code can be found in [`examples/rubik.jl`](https://github.com/PaoloSarti/AStarSearch.jl/blob/main/examples/rubik.jl).
+This puzzle is in the [puzzles package](../puzzles.md), as `RubiksCube`. The complete code can be found in [`rubik.jl`](https://github.com/PaoloSarti/AStarSearch.jl/blob/main/lib/AStarSearchPuzzles/src/rubik.jl).
 
 ## Stickers and Turns
 
@@ -95,12 +95,18 @@ turn(cube::Cube, t) = Cube(
   turnpieces(cube.edges, EDGETURNS, t, 12),
 )
 
-neighbours(cube::Cube) = [turn(cube, t) for t in eachindex(TURNS)]
+nextcubes(cube::Cube) = [turn(cube, t) for t in eachindex(TURNS)]
 
 # "R U2 F'": turn the right face clockwise, the upper one by 180 degrees and the front one
 # counterclockwise
-apply(cube::Cube, turns::AbstractString) =
-  foldl((c, name) -> turn(c, findfirst(==(name), TURNNAMES)), split(turns); init = cube)
+function apply(cube::Cube, turns::AbstractString)
+  for name in split(turns)
+    t = findfirst(==(name), TURNNAMES)
+    isnothing(t) && throw(ArgumentError("\"$name\" isn't one of $(join(TURNNAMES, ", "))"))
+    cube = turn(cube, t)
+  end
+  return cube
+end
 ```
 
 ## Pattern Databases
@@ -139,7 +145,7 @@ struct CubeHeuristic{TCorners, TEdges}
   edges::Int # in each group
 end
 
-function CubeHeuristic(corners, edges)
+function CubeHeuristic(corners = 5, edges = 5)
   tasks = (
     Threads.@spawn(piecesdatabase(CORNERTURNS, 1, Val(3), Val(corners))),
     Threads.@spawn(piecesdatabase(EDGETURNS, 1, Val(2), Val(edges))),
@@ -188,11 +194,36 @@ end
 ## Solving the Cube
 
 ```julia
-heuristic = CubeHeuristic(5, 5)
-start = apply(SOLVED, "L2 U L F' L2 U B' F D' B F' U'")
+using AStarSearch, AStarSearchPuzzles
 
-result = astar(neighbours, start, SOLVED; heuristic)
-describe(result.path) # "U B' F D B F' U' L2 F L' U' L2"
+puzzle = RubiksCube("L2 U L F' L2 U B' F D' B F' U'")
+result = solve(puzzle)
+join(moves(puzzle, result.path), " ") # "U B' F D B F' U' L2 F L' U' L2"
+```
+
+The cube is displayed unfolded, with the upper face at the top and the front one below it:
+
+```
+julia> RubiksCube("R")
+RubiksCube:
+      U U F
+      U U F
+      U U F
+L L L F F D R R R U B B
+L L L F F D R R R U B B
+L L L F F D R R R U B B
+      D D B
+      D D B
+      D D B
+```
+
+The first time `solve` makes the databases, with 5 corners and two groups of 5 edges, then all the cubes use the same ones. Larger databases solve harder cubes:
+
+```julia
+using AStarSearchPuzzles.RubikPuzzle: CubeHeuristic
+
+heuristic = CubeHeuristic(7, 6)
+solve(RubiksCube(14); heuristic)
 ```
 
 Two sizes of the databases, on the same scrambled cubes. The times to make them are with 2 threads:

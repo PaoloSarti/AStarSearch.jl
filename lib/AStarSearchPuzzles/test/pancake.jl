@@ -1,12 +1,8 @@
-# The example of the documentation. Its main part doesn't run when it's included.
-module PancakeExample
-include(joinpath(dirname(@__DIR__), "examples", "pancake.jl"))
-end
-
 @testset "Pancake sorting" begin
-  using .PancakeExample: effort, flip, flips, flipsize, gaps, random_stack, sortedstack
-  # the torus example has functions with the same names
-  pack, unpack = PancakeExample.pack, PancakeExample.unpack
+  using AStarSearchPuzzles.PancakePuzzle: effort, flip, flips, flipsize, gaps, sortedstack
+  # other puzzles have functions with the same names
+  pack, unpack =
+    AStarSearchPuzzles.PancakePuzzle.pack, AStarSearchPuzzles.PancakePuzzle.unpack
 
   @testset "Moves" begin
     sizes = [3, 1, 5, 2, 4]
@@ -51,41 +47,46 @@ end
 
   @testset "Best paths" begin
     for n in (6, 8), seed = 1:3
-      start = random_stack(n; seed)
-      goal = sortedstack(n)
-      fewest = length(breadthfirst(flips, start, goal).path) - 1
-      least = astar(flips, start, goal; cost = flipsize).cost
+      few = Pancakes(n; rng = MersenneTwister(seed))
+      light = Pancakes(n; effort = true, rng = MersenneTwister(seed))
+      @test few.stack == light.stack
+      fewest = solve(few, breadthfirst).cost
+      least = solve(light; heuristic = defaultheuristic).cost
       for search in
           (astar, idastar, memory_bounded_astar, anytime_astar, bidirectional_astar)
-        res = search(flips, start, goal; heuristic = gaps)
+        res = solve(few, search)
         @test res.status == :success
-        @test res.cost == fewest == length(res.path) - 1
+        @test res.cost == fewest == length(moves(few, res.path))
 
-        res = search(flips, start, goal; heuristic = effort, cost = flipsize)
+        res = solve(light, search)
         @test res.status == :success
-        @test res.cost ==
-              least ==
-              sum(flipsize(a, b) for (a, b) in zip(res.path, res.path[2:end]))
+        @test res.cost == least == sum(moves(light, res.path))
       end
     end
   end
 
   @testset "Weighted and anytime" begin
-    start = pack([4, 7, 10, 2, 3, 5, 6, 9, 1, 8])
-    goal = sortedstack(10)
+    puzzle = Pancakes([4, 7, 10, 2, 3, 5, 6, 9, 1, 8]; effort = true)
     best = 51
-    @test astar(flips, start, goal; heuristic = effort, cost = flipsize).cost == best
-    weighted = astar(flips, start, goal; heuristic = effort, cost = flipsize, weight = 2)
-    @test best <= weighted.cost <= 2best
+    @test solve(puzzle).cost == best
+    @test best <= solve(puzzle; weight = 2).cost <= 2best
 
     # much harder: a solution is found, even if there isn't enough time to be sure it's the best
-    start = random_stack(15; seed = 1)
-    goal = sortedstack(15)
-    res =
-      anytime_astar(flips, start, goal; heuristic = effort, cost = flipsize, timeout = 1)
+    puzzle = Pancakes(15; effort = true, rng = MersenneTwister(1))
+    res = solve(puzzle, anytime_astar; timeout = 1)
     @test res.status == :success
-    @test res.path[1] == start
-    @test res.path[end] == goal
+    @test res.path[1] == puzzle.stack
+    @test res.path[end] == sortedstack(15)
     @test 1 <= res.bound < Inf
+  end
+
+  @testset "Puzzle" begin
+    puzzle = Pancakes([3, 1, 2])
+    @test moves(puzzle, solve(puzzle).path) == [3, 2]
+    @test repr("text/plain", puzzle) == "Pancakes:\n 3 =====\n 1   =\n 2  ==="
+    @test solve(Pancakes(1)).cost == 0
+    for sizes in ([], [1, 1], [0, 1], 1:16)
+      @test_throws ArgumentError Pancakes(sizes)
+    end
   end
 end

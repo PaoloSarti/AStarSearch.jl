@@ -1,13 +1,29 @@
 # Smooth path of a rover, from the one on the grid
 #
-# The second part of `rover.jl`: the optimizers of Metaheuristics.jl move the points of the path to
-# reduce the travel time. They need a good start, that is the path found by A*.
+# The field and the search on the grid are in AStarSearchPuzzles, as `Rover`. Here the optimizers of
+# Metaheuristics.jl move the points of the path to reduce the travel time. They need a good start, that
+# is the path found by A*.
 
+using AStarSearch
+using AStarSearchPuzzles
+using AStarSearchPuzzles.RoverPuzzle: Cell, FIELD, GOAL, Position, START
+using AStarSearchPuzzles.RoverPuzzle:
+  curve, depth, positions, slowness, traveltime, waypoints
 using CairoMakie
 using Metaheuristics
 using Random
 
-include("rover.jl")
+# The search on the grid. `visit` is called with each cell that it explores
+function gridpath(field, start, goal; step = 0.5, visit = cell -> nothing)
+  puzzle = Rover(field, start, goal; step)
+  function search(neighbours, args...; kwargs...)
+    return astar(args...; kwargs...) do cell
+      visit(cell)
+      return neighbours(cell)
+    end
+  end
+  return positions(puzzle, solve(puzzle, search).path)
+end
 
 # ---- Optimization ----
 
@@ -117,7 +133,7 @@ end
 
 # The path on the grid, the one that starts from it and the one that starts from random points
 function saveimage(filename; field = FIELD, start = START, goal = GOAL)
-  _, path = gridpath(field, start, goal)
+  path = gridpath(field, start, goal)
   smoothed, _ = smooth(field, start, goal, path)
   # the best of 5 attempts, because some of them go through the rocks
   attempts = [smooth(field, start, goal, nothing; seed) for seed = 1:5]
@@ -144,7 +160,7 @@ end
 # of them takes to run
 function saveanimation(filename; field = FIELD, start = START, goal = GOAL, step = 0.5)
   explored = Cell[]
-  _, path = gridpath(field, start, goal; step, visit = cell -> push!(explored, cell))
+  path = gridpath(field, start, goal; step, visit = cell -> push!(explored, cell))
   searchtime = runtime(() -> gridpath(field, start, goal; step))
 
   # the path at each iteration, and the time since the optimizer started
@@ -196,7 +212,7 @@ end
 
 # julia --project=examples examples/smoothing.jl
 if abspath(PROGRAM_FILE) == @__FILE__
-  _, path = gridpath(FIELD, START, GOAL)
+  path = gridpath(FIELD, START, GOAL)
   println("A* on the grid: ", seconds(traveltime(FIELD, path)))
   println("run time of A*: ", milliseconds(runtime(() -> gridpath(FIELD, START, GOAL))))
   smoothtime = runtime(() -> smooth(FIELD, START, GOAL, path); runs = 5)

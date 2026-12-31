@@ -6,8 +6,11 @@
 # There are two versions: the fewest flips, and the least effort, where flipping more pancakes
 # costs more.
 
+module PancakePuzzle
+
 using Random
-using AStarSearch
+import ..AStarSearchPuzzles: Puzzle
+import ..AStarSearchPuzzles: goal, heuristic, moves, neighbours, options, showstate, start
 
 # ---- State representation ----
 
@@ -67,36 +70,48 @@ function effort(stack::Stack, goal::Stack)
   return max(deepest, 2) + 2(gaps(stack, goal) - 1)
 end
 
-# ---- Solver ----
+# ---- Puzzle ----
 
-random_stack(n; seed = nothing) =
-  pack(randperm(isnothing(seed) ? Random.default_rng() : MersenneTwister(seed), n))
+"""
+    Pancakes(sizes::AbstractVector; effort = false)
+    Pancakes(count::Integer; effort = false, rng = Random.default_rng())
 
-# Print each stack with the pancakes that have to be flipped, that are the ones before the |
-function show_solution(path)
-  for (from, to) in zip(path, path[2:end])
-    sizes = unpack(from)
-    count = flipsize(from, to)
-    println(join(sizes[1:count], " "), " | ", join(sizes[(count + 1):end], " "))
-  end
-  println(join(unpack(path[end]), " "))
-  return nothing
-end
+Sort a stack of up to 15 pancakes, with the smallest one on top, by flipping some of the ones on top
+all together. The sizes go from 1 to the number of pancakes, starting from the top. With only their
+number, the stack is random.
 
-if abspath(PROGRAM_FILE) == @__FILE__
-  start = random_stack(12; seed = 1)
-  goal = sortedstack(12)
+The solution has the fewest flips, or the fewest pancakes flipped in total if `effort` is `true`. The
+second one is much harder: up to 10 pancakes are usually solved in less than a second.
 
-  result = astar(flips, start, goal; heuristic = gaps)
-  println("Fewest flips: $(result.cost), states explored: $(result.closedsetsize)")
-  show_solution(result.path)
+The states are stacks packed in a `UInt64`. A move is how many pancakes are flipped.
+"""
+struct Pancakes <: Puzzle
+  stack::Stack
+  effort::Bool
 
-  println("\nLeast effort")
-  for timeout in (0.01, 0.1, 1.0, 10.0)
-    res = anytime_astar(flips, start, goal; heuristic = effort, cost = flipsize, timeout)
-    println(
-      "after $timeout s: $(res.status), $(res.cost) pancakes flipped, ",
-      "at most $(round(res.bound, digits = 2)) times the best",
+  function Pancakes(sizes::AbstractVector; effort = false)
+    1 <= length(sizes) <= 15 && sort(sizes) == 1:length(sizes) || throw(
+      ArgumentError("expected all the sizes from 1 to the number of pancakes, up to 15"),
     )
+    return new(pack(sizes), effort)
   end
 end
+
+Pancakes(count::Integer; effort = false, rng = Random.default_rng()) =
+  Pancakes(randperm(rng, count); effort)
+
+start(puzzle::Pancakes) = puzzle.stack
+goal(puzzle::Pancakes) = sortedstack(stacksize(puzzle.stack))
+neighbours(::Pancakes, stack) = flips(stack)
+heuristic(puzzle::Pancakes) = puzzle.effort ? effort : gaps
+options(puzzle::Pancakes) = puzzle.effort ? (; cost = flipsize) : (;)
+moves(::Pancakes, path) = [flipsize(from, to) for (from, to) in zip(path, path[2:end])]
+
+function showstate(io::IO, ::Pancakes, stack)
+  n = stacksize(stack)
+  lines =
+    [string(lpad(size, 2), ' '^(n - size + 1), '='^(2size - 1)) for size in unpack(stack)]
+  return print(io, join(lines, "\n"))
+end
+
+end # module

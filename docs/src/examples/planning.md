@@ -4,7 +4,7 @@ A planner solves any problem that is described by facts, such as "block 1 is on 
 
 There is nothing about a specific problem in the search. Even the heuristic, the hardest part to write in the other examples, is computed from the actions.
 
-The complete, runnable code can be found in [`examples/planning.jl`](https://github.com/PaoloSarti/AStarSearch.jl/blob/main/examples/planning.jl). It is a small example: for a complete planner, that reads problems written in the PDDL language, see [SymbolicPlanners.jl](https://github.com/JuliaPlanners/SymbolicPlanners.jl).
+This puzzle is in the [puzzles package](../puzzles.md), as `Planning`. The complete code can be found in [`planning.jl`](https://github.com/PaoloSarti/AStarSearch.jl/blob/main/lib/AStarSearchPuzzles/src/planning.jl). It is a small example: for a complete planner, that reads problems written in the PDDL language, see [SymbolicPlanners.jl](https://github.com/JuliaPlanners/SymbolicPlanners.jl).
 
 ## Describing a Problem
 
@@ -31,7 +31,7 @@ Action(
 )
 ```
 
-The example has functions that write all the actions of three classic problems:
+The module `AStarSearchPuzzles.PlanningPuzzle` has functions that write all the actions of three classic problems:
 
   - `blocks`: towers of blocks to rearrange, moving one block at a time
   - `logistics`: packages to deliver to other cities, with a truck in each city and a plane between the airports. A flight costs more than the other actions
@@ -51,7 +51,7 @@ factbit(fact) = one(Facts) << (fact - 1)
 hasfacts(facts::Facts, others::Facts) = facts & others == others
 ```
 
-`PlanningProblem` gives a number to each fact, and turns the lists of facts of the actions into bits too. The goal only has the facts that matter, the others can be either true or false. So `isgoal` isn't `==`, but `hasfacts`.
+`Planning` gives a number to each fact, and turns the lists of facts of the actions into bits too. The goal only has the facts that matter, the others can be either true or false. So `isgoal` isn't `==`, but `hasfacts`.
 
 ## Moves
 
@@ -103,29 +103,21 @@ The groups come from the facts:
 LM-cut is optimistic but [not consistent](@ref "When the Heuristic Isn't Consistent"), so `reopen_closedset` is needed to be sure to find the best plan:
 
 ```julia
-function findplan(
-  problem::PlanningProblem;
-  search = astar,
-  heuristic = LMCut(problem),
+heuristic(problem::Planning) = LMCut(problem)
+
+options(problem::Planning) = (;
+  cost = (from, to) -> findaction(problem, from, to).cost,
+  isgoal = hasfacts,
   reopen_closedset = true,
-  kwargs...,
 )
-  return search(
-    state -> nextfacts(problem, state),
-    problem.start,
-    problem.goal;
-    heuristic,
-    cost = (from, to) -> findaction(problem, from, to).cost,
-    isgoal = hasfacts,
-    reopen_closedset,
-    kwargs...,
-  )
-end
 ```
 
 ```julia
+using AStarSearch, AStarSearchPuzzles
+using AStarSearchPuzzles.PlanningPuzzle: blocks
+
 problem = blocks([[1, 2, 3], [4, 5]], [[5, 1, 4], [3, 2]]) # towers, from the bottom
-plan(problem, findplan(problem).path)
+moves(problem, solve(problem).path)
 # take 3 from 2
 # put 3 on the table
 # take 2 from 1
@@ -147,8 +139,8 @@ The heuristic takes much longer than the ones of the puzzles, tens of microsecon
 The other searches can be used too. On the last problem of the table:
 
 ```julia
-findplan(problem; search = parallel_astar)                # 0.4 s with 4 threads
-findplan(problem; weight = 2, reopen_closedset = false)   # 0.04 s, the plan costs 39
+solve(problem, parallel_astar)                         # 0.4 s with 4 threads
+solve(problem; weight = 2, reopen_closedset = false)   # 0.04 s, the plan costs 39
 ```
 
 [`parallel_astar`](@ref) is a good fit because the heuristic is slow. [`idastar`](@ref) isn't: the same facts can be reached with the actions in many different orders, and it doesn't finish in 6 seconds. [`bidirectional_astar`](@ref) can't be used, because the goal isn't a complete state.
@@ -160,7 +152,7 @@ In the gripper problem the heuristic barely helps. The balls are all the same, b
 Only the number of balls in each room and hand matters, and that can be the [`key`](@ref "Custom Keys") of the search:
 
 ```julia
-function ballcounts(problem::PlanningProblem)
+function ballcounts(problem::Planning)
   select(suffix) = reduce(
     |,
     factbit(i) for (i, fact) in enumerate(problem.facts) if
@@ -175,7 +167,7 @@ end
 
 ```julia
 problem = gripper(12)
-findplan(problem; heuristic = defaultheuristic, key = ballcounts(problem))
+solve(problem; heuristic = defaultheuristic, key = ballcounts(problem))
 ```
 
 | Balls | Cost | No heuristic   | LM-cut        | No heuristic, merged states |

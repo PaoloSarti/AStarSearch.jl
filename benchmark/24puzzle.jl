@@ -3,11 +3,9 @@ module BenchmarkAStarSearch24Puzzle
 using BenchmarkTools
 using AStarSearch
 
-module Puzzle24Example
-include(joinpath(dirname(@__DIR__), "examples", "24puzzle.jl"))
-end
-
-using .Puzzle24Example: GOAL, TileHeuristic, groupdatabase, neighbours, pack
+push!(LOAD_PATH, joinpath(dirname(@__DIR__), "lib"))
+using AStarSearchPuzzles
+using AStarSearchPuzzles.TwentyFourPuzzle: TileHeuristic, groupdatabase
 
 const HEURISTIC = TileHeuristic()
 
@@ -36,8 +34,8 @@ const BOARDS = [
   ],
 ]
 
-function solve(search, start, best)
-  res = search(neighbours, start, GOAL; heuristic = HEURISTIC)
+function check(search, puzzle, best)
+  res = solve(puzzle, search; heuristic = HEURISTIC)
   @assert res.status == :success && res.cost == best
   return res
 end
@@ -45,9 +43,9 @@ end
 suite = BenchmarkGroup()
 
 for search in (astar, idastar, memory_bounded_astar), (best, table) in BOARDS
-  start = pack(table)
+  puzzle = Puzzle24(table)
   suite[string(search)]["$best moves"] =
-    @benchmarkable(solve($search, $start, $best), evals = 1, samples = 20, seconds = 5,)
+    @benchmarkable(check($search, $puzzle, $best), evals = 1, samples = 20, seconds = 5,)
 end
 
 suite["pattern database, 4 tiles"] =

@@ -1,15 +1,9 @@
-# The example of the documentation. Its second part, `smoothing.jl`, isn't tested here because it needs
-# other packages.
-module RoverExample
-include(joinpath(dirname(@__DIR__), "examples", "rover.jl"))
-end
-
 @testset "Rover" begin
-  using .RoverExample: Disk, FIELD, Field
-  using .RoverExample: curve, depth, distance, gridpath, slowness, traveltime, waypoints
-
-  # other examples have constants with the same names
-  start, goal = RoverExample.START, RoverExample.GOAL
+  using AStarSearchPuzzles.RoverPuzzle: Disk, FIELD, Field
+  using AStarSearchPuzzles.RoverPuzzle:
+    curve, depth, distance, positions, slowness, traveltime, waypoints
+  # other puzzles have constants with the same names
+  (; START, GOAL) = AStarSearchPuzzles.RoverPuzzle
   empty = Field(20, 12, [], [])
 
   @testset "Travel time" begin
@@ -34,28 +28,38 @@ end
   end
 
   @testset "Path on the grid" begin
-    explored = Ref(0)
-    result, path = gridpath(FIELD, start, goal; visit = _ -> explored[] += 1)
+    puzzle = Rover()
+    result = solve(puzzle)
+    path = positions(puzzle, result.path)
     @test result.status == :success
-    @test explored[] == result.closedsetsize
-    @test (path[1], path[end]) == (start, goal)
+    @test (path[1], path[end]) == (START, GOAL)
     @test result.cost ≈ traveltime(FIELD, path)
     @test all(i -> depth(FIELD, path[i], path[i + 1]) == 0, 1:(length(path) - 1))
     # the same cost without the heuristic
-    dijkstra = astar(
-      cell -> RoverExample.gridneighbours(FIELD, 0.5, cell),
-      (2, 2),
-      (38, 22);
-      cost = (a, b) -> traveltime(FIELD, 0.5 .* a, 0.5 .* b),
-    )
-    @test dijkstra.cost ≈ result.cost
+    @test solve(puzzle; heuristic = defaultheuristic).cost ≈ result.cost
     # 20 diagonal moves and 16 straight ones
-    @test gridpath(empty, start, goal)[1].cost ≈ 0.5 * (20sqrt(2) + 16)
+    straight = Rover(empty)
+    result = solve(straight)
+    @test result.cost ≈ 0.5 * (20sqrt(2) + 16)
+    directions = moves(straight, result.path)
+    @test (count(==("NE"), directions), count(==("E"), directions)) == (20, 16)
     # a finer grid has more paths
-    @test gridpath(FIELD, start, goal; step = 0.25)[1].cost < result.cost
+    @test solve(Rover(; step = 0.25)).cost < solve(puzzle).cost
     # a wall from side to side
     wall = Field(20, 12, [Disk((10.0, y), 1.0) for y = 0.0:12.0], [])
-    @test gridpath(wall, start, goal)[1].status == :nopath
+    @test solve(Rover(wall)).status == :nopath
+  end
+
+  @testset "Puzzle" begin
+    @test_throws ArgumentError Rover(; step = 0)
+    @test_throws ArgumentError Rover(empty, (-1, 0))
+    @test_throws ArgumentError Rover(empty, (1, 1), (1, 13))
+    path = [(1, 1), (1, 2), (2, 2), (1, 1), (1, 0), (0, 0), (0, 1), (1, 0), (0, 1)]
+    @test moves(Rover(), path) == ["N", "E", "SW", "S", "W", "N", "SE", "NW"]
+    field = Field(4, 2, [Disk((2.0, 0.0), 0.5)], [Disk((2.0, 2.0), 0.5)])
+    puzzle = Rover(field, (0, 0), (4, 1); step = 1)
+    @test repr("text/plain", puzzle) == "Rover:\n..~..\n....X\n@.#.."
+    @test shown(puzzle, (4, 1)) == "..~..\n....@\n..#.."
   end
 
   @testset "Smooth path" begin

@@ -166,8 +166,8 @@ Memory is now the limit on hard 15 puzzles (up to 2.4 GB in 10 s), so the first 
 
 ## Puzzles package
 
-  - [x] `AStarSearchPuzzles` in `lib/`, with the Tower of Hanoi, the 15 puzzle and Sokoban
-  - [ ] Move all the other examples there: maze, 24 puzzle, Rubik's Cube, torus, pancakes, sequence alignment, rover and planning. The parts that need Makie or Metaheuristics.jl stay out, or their dependencies would be installed for everybody
+  - [x] `AStarSearchPuzzles` in `lib/`, with all the examples. The parts that need Makie or Metaheuristics.jl stay in `examples/`, or their dependencies would be installed for everybody
+  - [x] Display the states, that are often packed in a number: `showstate(puzzle, state)`
   - [ ] Register it, with a second [TagBot step](https://github.com/JuliaRegistries/TagBot#subpackage-configuration) for its subfolder
 
 ## More puzzles and examples

@@ -8,8 +8,11 @@
 # computed from the actions. There are three classic problems at the end: blocks, packages to
 # deliver and a robot with two grippers.
 
+module PlanningPuzzle
+
 using Random
-using AStarSearch
+import ..AStarSearchPuzzles: Puzzle
+import ..AStarSearchPuzzles: goal, heuristic, moves, neighbours, options, showstate, start
 
 # ---- Problems ----
 
@@ -45,7 +48,35 @@ struct PackedAction
   cost::Int
 end
 
-struct PlanningProblem
+"""
+    Planning(actions, start, goal)
+
+A problem described by up to 127 facts, that are strings such as `"block 1 is on the table"`. The
+solution is the cheapest sequence of actions that makes all the facts of `goal` true, from the ones of
+`start`. Each action is an `AStarSearchPuzzles.PlanningPuzzle.Action(name, needs, adds, removes; cost = 1)`,
+with the facts that it needs, and the ones that become true and false.
+
+There are functions for some classic problems in `AStarSearchPuzzles.PlanningPuzzle`:
+
+  - `blocks(start, goal)`: move the blocks of some towers to build others. Each tower is an array of
+    numbers, from the block on the table. `random_towers(blocks)` makes some
+  - `logistics(cities, packages; flightcost = 5)`: deliver packages by truck and by plane. A package
+    is a pair such as `"office 1" => "airport 2"`, and `random_packages(cities, count)` makes some
+  - `gripper(balls)`: a robot with two hands brings some balls to another room
+
+A state is a `UInt128` with a bit for each fact, and it is displayed as the list of the ones that are
+true. The heuristic, LM-cut, is computed from the actions. A move is the name of an action.
+
+The goal isn't a complete state, so `bidirectional_astar` can't be used.
+
+```julia
+using AStarSearchPuzzles.PlanningPuzzle: blocks
+
+puzzle = blocks([[1, 2, 3], [4, 5]], [[5, 1, 4], [3, 2]])
+moves(puzzle, solve(puzzle).path)
+```
+"""
+struct Planning <: Puzzle
   facts::Vector{String}
   actions::Vector{PackedAction}
   start::Facts
@@ -53,7 +84,7 @@ struct PlanningProblem
 end
 
 # The goal only has the facts that matter, the others can be either true or false
-function PlanningProblem(actions, start, goal)
+function Planning(actions, start, goal)
   facts =
     unique([start; goal; reduce(vcat, [[a.needs; a.adds; a.removes] for a in actions])])
   length(facts) <= MAXFACTS ||
@@ -64,10 +95,10 @@ function PlanningProblem(actions, start, goal)
     isempty(a.needs) && throw(ArgumentError("\"$(a.name)\" has to need at least a fact"))
     return PackedAction(a.name, pack(a.needs), pack(a.adds), pack(a.removes), a.cost)
   end
-  return PlanningProblem(facts, packed, pack(start), pack(goal))
+  return Planning(facts, packed, pack(start), pack(goal))
 end
 
-truefacts(problem::PlanningProblem, state::Facts) =
+truefacts(problem::Planning, state::Facts) =
   [fact for (i, fact) in enumerate(problem.facts) if state & factbit(i) != 0]
 
 # ---- Moves ----
@@ -107,7 +138,7 @@ end
 # The whole goal becomes a single fact, added by an action that costs nothing
 const GOALFACT = MAXFACTS + 1
 
-function LMCut(problem::PlanningProblem)
+function LMCut(problem::Planning)
   numbers(facts) = [fact for fact = 1:MAXFACTS if facts & factbit(fact) != 0]
   return LMCut(
     [[numbers(action.needs) for action in problem.actions]; [numbers(problem.goal)]],
@@ -206,32 +237,27 @@ function (heuristic::LMCut)(state::Facts, goal = nothing)
   end
 end
 
-# ---- Solver ----
+# ---- Puzzle ----
+
+start(problem::Planning) = problem.start
+goal(problem::Planning) = problem.goal
+neighbours(problem::Planning, state) = nextfacts(problem, state)
+heuristic(problem::Planning) = LMCut(problem)
 
 # LM-cut isn't consistent, so to be sure to find the best plan the states have to be visited again
 # when there is a cheaper way to reach them
-function findplan(
-  problem::PlanningProblem;
-  search = astar,
-  heuristic = LMCut(problem),
+options(problem::Planning) = (;
+  cost = (from, to) -> findaction(problem, from, to).cost,
+  isgoal = hasfacts,
   reopen_closedset = true,
-  kwargs...,
 )
-  return search(
-    state -> nextfacts(problem, state),
-    problem.start,
-    problem.goal;
-    heuristic,
-    cost = (from, to) -> findaction(problem, from, to).cost,
-    isgoal = hasfacts,
-    reopen_closedset,
-    kwargs...,
-  )
-end
 
 # The names of the actions
-plan(problem, path) =
+moves(problem::Planning, path) =
   [findaction(problem, from, to).name for (from, to) in zip(path, path[2:end])]
+
+showstate(io::IO, problem::Planning, state) =
+  print(io, join(truefacts(problem, state), "\n"))
 
 # ---- Blocks ----
 
@@ -281,15 +307,10 @@ function blocks(start, goal)
     (i, block) in enumerate(tower)
   ]
   free = ["$(last(tower)) is clear" for tower in start]
-  return PlanningProblem(
-    actions,
-    [positions(start); free; "hand is empty"],
-    positions(goal),
-  )
+  return Planning(actions, [positions(start); free; "hand is empty"], positions(goal))
 end
 
-function random_towers(n; seed = nothing)
-  rng = isnothing(seed) ? Random.default_rng() : MersenneTwister(seed)
+function random_towers(n; rng = Random.default_rng())
   towers = Vector{Int}[]
   for block in randperm(rng, n)
     if isempty(towers) || rand(rng) < 0.35
@@ -347,15 +368,14 @@ function logistics(cities, packages; flightcost = 5)
     end
   end
   start = ["$vehicle at $(first(places))" for (vehicle, places, _) in vehicles]
-  return PlanningProblem(
+  return Planning(
     actions,
     [start; ["package $i at $from" for (i, (from, _)) in enumerate(packages)]],
     ["package $i at $to" for (i, (_, to)) in enumerate(packages)],
   )
 end
 
-function random_packages(cities, n; seed = nothing)
-  rng = isnothing(seed) ? Random.default_rng() : MersenneTwister(seed)
+function random_packages(cities, n; rng = Random.default_rng())
   place() = "$(rand(rng, ("airport", "office"))) $(rand(rng, 1:cities))"
   return [place() => place() for _ = 1:n]
 end
@@ -377,7 +397,7 @@ function gripper(balls)
       Action("put down ball $ball ($hand)", [up, robot], [down, empty], [up]),
     )
   end
-  return PlanningProblem(
+  return Planning(
     actions,
     [
       ["ball $ball in 1" for ball = 1:balls]
@@ -389,7 +409,7 @@ end
 
 # All the balls are the same, so it only matters how many there are in each room and hand. Used as
 # the `key` of the search, all the states with the same numbers count as one
-function ballcounts(problem::PlanningProblem)
+function ballcounts(problem::Planning)
   select(suffix) = reduce(
     |,
     factbit(i) for (i, fact) in enumerate(problem.facts) if
@@ -401,26 +421,4 @@ function ballcounts(problem::PlanningProblem)
   return state -> (map(balls -> count_ones(state & balls), places), state & others)
 end
 
-if abspath(PROGRAM_FILE) == @__FILE__
-  problem = blocks([[1, 2, 3], [4, 5]], [[5, 1, 4], [3, 2]])
-  foreach(println, plan(problem, findplan(problem).path))
-
-  println("\nBlocks")
-  for n = 6:10 # with 11 there are more than 127 facts
-    towers = blocks(random_towers(n; seed = n), random_towers(n; seed = n + 100))
-    elapsed = @elapsed res = findplan(towers)
-    println(
-      "$n blocks: $(res.cost) actions, states explored: $(res.closedsetsize), ",
-      "$(round(elapsed, digits = 2)) s",
-    )
-  end
-
-  println("\nLogistics")
-  problem = logistics(3, random_packages(3, 5; seed = 1))
-  foreach(println, plan(problem, findplan(problem).path))
-
-  println("\nGripper with 20 balls")
-  problem = gripper(20)
-  merged = findplan(problem; heuristic = defaultheuristic, key = ballcounts(problem))
-  println("$(merged.cost) actions, states explored: $(merged.closedsetsize)")
-end
+end # module

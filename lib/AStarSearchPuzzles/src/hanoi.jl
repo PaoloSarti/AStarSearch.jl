@@ -6,7 +6,7 @@
 
 module HanoiPuzzle
 
-import ..AStarSearchPuzzles: Puzzle, goal, heuristic, moves, neighbours, start
+import ..AStarSearchPuzzles: Puzzle, goal, heuristic, moves, neighbours, showstate, start
 
 """
     Hanoi(discs)
@@ -99,6 +99,15 @@ function moves(puzzle::Hanoi, path)
     disc = findfirst(disc -> peg(from, disc) != peg(to, disc), 1:(puzzle.discs))
     return disc => peg(to, disc) + 1
   end
+end
+
+# A line for each peg, with its discs from the bottom
+function showstate(io::IO, puzzle::Hanoi, state)
+  lines = map(1:4) do p
+    discs = filter(disc -> peg(state, disc) + 1 == p, (puzzle.discs):-1:1)
+    return join([p; "|"; discs], " ")
+  end
+  return print(io, join(lines, "\n"))
 end
 
 end # module
