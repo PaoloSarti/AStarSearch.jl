@@ -305,6 +305,8 @@ end
   file = open(path)
   try
     while count > 0
+      # without it, a thread that doesn't allocate would block the others during garbage collection
+      GC.safepoint()
       len = min(count, length(chunk))
       GC.@preserve chunk unsafe_read(file, pointer(chunk), len * sizeof(T))
       for i = 1:len
@@ -811,9 +813,9 @@ function _expand!(
   end
 
   while !isempty(worker.openheap)
-    # without it, a thread that never allocates would block the others during garbage collection
+    # as in `_foreach`
     GC.safepoint()
-    if worker.expanded % 1024 == 0
+    if worker.expanded % 32 == 0
       _limitgarbage(pool)
     end
     entry = heappop!(worker.openheap)
@@ -1127,7 +1129,7 @@ It returns the same structure as `astar`. `opensetsize` is higher than the numbe
 The arguments are the same as [`parallel_astar`](@ref), except for:
 - `start`: the states and the costs are written in the files as they are in memory, so they must have a fixed size: `isbitstype` has to be true for their types, such as for numbers, tuples of numbers and immutable structs that only contain them
 - `folder`: an existing folder for the files. They are in a new folder inside it, that is deleted at the end of the search, also after an error. If Julia is closed before the end you have to delete it: its name starts with `disk_astar_`. The disk needs space for all the states, and if it's full the search ends with an error. On Linux `/tmp` can be in memory
-- `maxmemory`: about how many bytes the search can use, by default 1 GB. It doesn't include Julia itself, that needs some hundreds of MB, and the data of your functions, such as the tables of a heuristic. With more memory the search reads the same states fewer times
+- `maxmemory`: about how many bytes the search can use, by default 1 GB. If your functions create many arrays it can be exceeded by some hundreds of MB, because freed memory isn't always returned immediately to the operating system. It doesn't include Julia itself, that needs some hundreds of MB, and the data of your functions, such as the tables of a heuristic. With more memory the search reads the same states fewer times
 - `ntasks`: in how many tasks to split the search, by default one for each thread. They share `maxmemory`
 - `key`: it is computed again each time that a state is read, so it should be fast. If many states have the same hash they have to be in memory together, even if they take more than `maxmemory`
 - `heuristic`: as in `parallel_astar`, it only has to be optimistic, not consistent
