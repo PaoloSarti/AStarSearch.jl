@@ -62,7 +62,7 @@ Memory is now the limit on hard 15 puzzles (up to 2.4 GB in 10 s), so the first 
 
   - [ ] More control on the anytime search
     
-      + A limit on the expanded states, that is repeatable unlike the `timeout`, and a function called each time a better path is found
+      + A function called each time a better path is found. The limit on the expanded states is in [Control on the search](#control-on-the-search)
       + On the Tower of Hanoi it expands 2 to 3 times the states of `astar`: try different ways to lower the weight
 
   - [ ] Beam search: keep only the best states at each depth, with bounded memory but no guarantees
@@ -95,6 +95,30 @@ Memory is now the limit on hard 15 puzzles (up to 2.4 GB in 10 s), so the first 
       + It has to win on time, not only on expanded states: a network is much slower to evaluate than linear conflict. Try a small one first, then evaluating many states together, which `astar` can't do now since it calls `heuristic` on one state at a time
       + Success: on boards not used for training, less total time than linear conflict, or boards that it can't solve before the timeout
       + Keep it as an example with its own project, so that the package doesn't depend on a machine learning library
+
+## Control on the search
+
+  - [ ] Limit on the expanded states
+    
+      + Stop after a given number of states, for `astar` and the other searches: unlike the `timeout` it is repeatable, so the result doesn't depend on the machine
+      + Decide the name of the argument, and the status of a search that was stopped by it
+
+  - [ ] Resume a stopped search
+    
+      + After a `timeout`, or the limit on the expanded states, go on from where the search stopped instead of starting again
+      + The result has to be the same as the one of a single longer search
+      + Decide which searches can support it
+
+  - [ ] Export the state of a search
+    
+      + Optional, maybe as a field of the result: by default the open and closed states shouldn't be kept in memory after the search
+      + It could be what is needed to resume a search, so design the two together. It is also useful to inspect or draw what was explored
+
+  - [ ] Actions in the result
+    
+      + Return the moves of the path next to its states, for example the name of the action in the planning example, that now has to look for it again from each pair of states
+      + It can already be done with the action inside the state and a `key` that ignores it, but then the compact index of the known states isn't used
+      + It should stay optional, without a cost for the searches that don't need it
 
 ## Parallel and distributed search
 
