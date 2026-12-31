@@ -65,7 +65,10 @@ Base.convert(::Type{Int}, s::Lossy) = s.value
       results = map((identity, s -> s)) do key
         return search(neighbours, State(1), State(n); cost, key)
       end
-      return allequal([(res.status, res.cost) for res in results])
+      # if there isn't a path to the goal, the one returned by `parallel_astar` can change each time
+      return allequal([
+        (res.status, res.status == :success ? res.cost : 0) for res in results
+      ])
     end
     @test all(same)
   end
