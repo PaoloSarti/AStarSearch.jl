@@ -387,7 +387,6 @@ function memory_bounded_astar(
     start_heuristic,
     start_time,
     key,
-    nothing,
     (
       neighbours,
       goal,

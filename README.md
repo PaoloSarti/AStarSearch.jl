@@ -56,7 +56,7 @@ Start with `astar`. It finds the best path, with or without a heuristic, and wit
 | The heuristic is weak or missing, and the goal is a known state | `bidirectional_astar`                                      | The best one                                                         |
 | There are more cores to use                                     | `parallel_astar`                                           | The best one                                                         |
 | `astar` runs out of memory                                      | `memory_bounded_astar`                                     | The best one, storing at most `maxstates` states                     |
-| The same, and there is a fast disk                              | `astar` or `parallel_astar` with a `folder`                | The best one, storing the states on the disk                         |
+| The same, and there is time and space on the disk               | `disk_astar`                                               | The best one, with a limit on the memory                             |
 | There is memory only for the current path                       | `idastar`, or `parallel_idastar` with more cores           | The best one, but it's usually slower                                |
 | All the moves cost the same, and there is no heuristic          | `breadthfirst`                                             | One with the fewest steps                                            |
 | The same, but `breadthfirst` runs out of memory                 | `iterative_deepening` with `enable_closedset = false`      | One with the fewest steps, but it's slower                           |

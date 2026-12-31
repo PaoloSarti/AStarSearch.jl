@@ -18,12 +18,13 @@
       + Computing many hashes before using them, and skipping the empty slots, makes the growth of the table several times faster. Without this it was slower than the `Dict`
       + Next: the same in `anytime_astar` and `bidirectional_astar`
 
-  - [ ] Search on the disk
+  - [x] A search that uses the disk, with a limit on the memory
     
-      + Done: `folder` in `astar` and `parallel_astar`, that stores the nodes in a file mapped in memory (`src/disk_vector.jl`). The index and the open set are still in memory
-      + Reserving the space in the file by writing zeros made Linux write 20 times more data than `posix_fallocate`, and the search 40% slower
-      + Next: the open set on the disk, then the same in `memory_bounded_astar` and `anytime_astar`
-      + If the index doesn't fit in memory, or the states are reached at random, another algorithm is needed, that recognizes the repeated states later and one group at a time
+      + Result: `disk_astar`, where the known states, the open ones and the paths are in files, for searches of hours or days. It is separate from `astar`, because the states can't be expanded in the same order
+      + Tried and dropped: `astar` with only its nodes in a file. The open set and the index still filled the memory, and reading single states at random is slow
+      + The open states are the largest part: without separating them by estimated total cost and removing the repeated ones, the alignment of 8 proteins wrote 190 GB in 3 minutes for a tenth of the search
+      + Inside a group the states have to be expanded from the lowest estimated total cost. Starting from the last one found, a dense graph of 2,000 states never ended
+      + Next: continue a search that was interrupted, since everything is already in the files
 
 ## Performance comparisons
 

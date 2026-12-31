@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-  - `folder` argument in `astar` and `parallel_astar`: store the states in a file on the disk, for searches that don't fit in memory. States and costs must have a fixed size, such as numbers, tuples and structs of them. On a hard 15 puzzle with states of 72 bytes, `astar` takes 26 s with 2.5 GB of memory or 54 s with 1.6 GB, instead of 18 s with 5.6 GB
+  - `disk_astar`, that keeps the states in files instead of in memory, to run for hours or days with a limit on the memory (`maxmemory`). It uses more threads and finds paths with the same cost as `astar`. DISKCHANGE
   - Path smoothing example: `astar` finds the path of a rover on a grid, and an optimizer of Metaheuristics.jl makes it smooth and faster
   - `upperbound` argument in all the search functions: the cost of a path that is already known. The search only looks for cheaper ones, and ignores the states where the cost plus the heuristic isn't lower than the bound. On the alignment of 8 proteins the open set becomes 8 times smaller. `maxcost` works as before
   - Sequence alignment example: the best alignment of up to 8 proteins, with a heuristic made of exact alignments of three of them

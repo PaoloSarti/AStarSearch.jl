@@ -78,6 +78,7 @@ Start with [`astar`](@ref). It finds the best path, with or without a heuristic,
 | The heuristic is weak or missing, and the goal is a known state | [`bidirectional_astar`](@ref)                                      | The best one                                                         |
 | There are more cores to use                                     | [`parallel_astar`](@ref)                                           | The best one                                                         |
 | `astar` runs out of memory                                      | [`memory_bounded_astar`](@ref)                                     | The best one, storing at most `maxstates` states                     |
+| The same, and there is time and space on the disk               | [`disk_astar`](@ref)                                               | The best one, with a limit on the memory                             |
 | There is memory only for the current path                       | [`idastar`](@ref), or [`parallel_idastar`](@ref) with more cores   | The best one, but it's usually slower                                |
 | All the moves cost the same, and there is no heuristic          | [`breadthfirst`](@ref)                                             | One with the fewest steps                                            |
 | The same, but `breadthfirst` runs out of memory                 | [`iterative_deepening`](@ref) with `enable_closedset = false`      | One with the fewest steps, but it's slower                           |

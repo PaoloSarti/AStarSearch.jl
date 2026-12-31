@@ -13,7 +13,7 @@ The original algorithm visits again a closed state when it finds a cheaper path 
 
 ## Weighted A\*
 
-Used by the `weight` of [`astar`](@ref), [`parallel_astar`](@ref), [`idastar`](@ref), [`parallel_idastar`](@ref) and [`bidirectional_astar`](@ref).
+Used by the `weight` of [`astar`](@ref), [`parallel_astar`](@ref), [`disk_astar`](@ref), [`idastar`](@ref), [`parallel_idastar`](@ref) and [`bidirectional_astar`](@ref).
 
   - Pohl, I. (1970). [Heuristic search viewed as path finding in a graph](https://doi.org/10.1016/0004-3702%2870%2990007-X). Artificial Intelligence 1(3-4), 193-204
   - Likhachev, M., Gordon, G. and Thrun, S. (2003). [ARA\*: Anytime A\* with Provable Bounds on Sub-Optimality](https://proceedings.neurips.cc/paper/2003/hash/ee8fe9093fbbb687bef15a38facc44d2-Abstract.html). Advances in Neural Information Processing Systems 16, 767-774
@@ -32,6 +32,19 @@ It is the HDA\* of Kishimoto et al.: the hash of a state chooses the thread that
   - The paper sends messages between processes, also on more machines. Here the threads exchange the groups of states in memory, so knowing that no message is still travelling, to end the search, only needs a shared count of the active threads
   - A thread that receives states generated from others with a higher estimated total cost than its own puts them aside until it gets there. The paper adds them all to the open set immediately, that makes the threads that are behind even slower when the heuristic takes time
   - With a `weight` greater than 1 a closed state is expanded again only if it's needed for the path to cost at most `weight` times the best one
+
+## A\* on the Disk
+
+Used by [`disk_astar`](@ref).
+
+  - Hatem, M., Burns, E. and Ruml, W. (2018). [Solving Large Problems with Heuristic Search: General-Purpose Parallel External-Memory Search](https://doi.org/10.1613/jair.1.11209). Journal of Artificial Intelligence Research 62, 233-268
+
+As in PEDAL, the search of the paper, the hash of a state chooses its file, the repeated states are only recognized when their file is read again (delayed duplicate detection), and the open states are separated by their estimated total cost, so that the ones over the current limit aren't read. There are some differences:
+
+  - The number of files isn't chosen at the start: a group of states that doesn't fit in memory is split in two
+  - The limit on the estimated total cost is chosen from a sample of the open states, so that each round adds at least a fifth of the states expanded before. It can be raised while some threads are still working, if this adds few states
+  - The neighbours that belong to the group in memory are expanded in the same round, without writing them
+  - Paths to the same open state are also removed from the files that aren't needed yet, when they have doubled in size
 
 ## IDA\*
 

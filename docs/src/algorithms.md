@@ -21,11 +21,11 @@ The arguments that don't make sense for an algorithm are ignored, such as `heuri
 
 | Function                                                                    | Its own arguments        | Differences from `astar`                                                                                           |
 |:----------------------------------------------------------------------------|:-------------------------|:-------------------------------------------------------------------------------------------------------------------|
-| [`astar`](@ref)                                                             | `folder`                 |                                                                                                                    |
-| [`parallel_astar`](@ref)                                                    | `ntasks`, `folder`       | The functions of the problem have to be [thread safe](@ref "Thread Safety")                                        |
+| [`parallel_astar`](@ref)                                                    | `ntasks`                 | The functions of the problem have to be [thread safe](@ref "Thread Safety")                                        |
 | [`idastar`](@ref)                                                           | `tablesize`              | `reopen_closedset` has no effect, because it isn't needed                                                          |
 | [`parallel_idastar`](@ref)                                                  | `tablesize`, `ntasks`    | Like `idastar`, and the functions have to be [thread safe](@ref "Thread Safety")                                   |
 | [`memory_bounded_astar`](@ref)                                              | `maxstates`, `tablesize` |                                                                                                                    |
+| [`disk_astar`](@ref)                                                        | `folder`, `maxmemory`, `ntasks`| The states need a [fixed size](@ref "Choosing the State"), and the functions have to be [thread safe](@ref "Thread Safety"). `folder` is required, `reopen_closedset` has no effect|
 | [`anytime_astar`](@ref)                                                     |                          | `weight` is the one of the first search, by default 3. The result also has a `bound`                               |
 | [`bidirectional_astar`](@ref)                                               | `predecessors`           | `goal` has to be a state, and `isgoal` can only be `==`. It needs the `predecessors` if some moves can't be undone |
 | [`breadthfirst`](@ref), [`iterative_deepening`](@ref), [`depthfirst`](@ref) | `maxdepth`               | They ignore `heuristic`, `reopen_closedset` and `weight`. `cost` is only used for `maxcost`, `upperbound` and to measure the path found |
@@ -36,28 +36,6 @@ The arguments that don't make sense for an algorithm are ignored, such as `heuri
 
   - **Good fit**: almost everything, until it takes too much time or memory
   - **Bad fit**: problems with a weak heuristic and a known goal, where [`bidirectional_astar`](@ref) can be much faster
-
-### States on the Disk
-
-If a search needs more memory than there is, `astar` and `parallel_astar` can store the states in a file, in a `folder` on a fast disk:
-
-```julia
-result = astar(neighbours, start, goal; heuristic = h, folder = "/path/on/an/ssd")
-```
-
-The operating system uses the free memory to keep the states used recently. So a search that fits in memory is about as fast as without the folder, and the less memory there is, the slower it becomes. These are single searches on a 15 puzzle that stores 23 million states, on a machine with an SSD:
-
-| `astar`                           | States of 72 bytes | States of 8 bytes |
-|:--------------------------------- |:------------------ |:----------------- |
-| In memory                         | 18 s with 5.6 GB   | 13 s with 2.9 GB  |
-| With a `folder`, half the memory  | 26 s with 2.5 GB   |                   |
-| With a `folder`, even less memory | 54 s with 1.6 GB   | 24 s with 1.4 GB  |
-
-  - **Good fit**: big states, and searches that reach again mostly the states found recently, like puzzles do: they are still in memory
-  - **Bad fit**: searches that jump at random among all the states, if only a small part of them fits in memory, because nearly every step has to wait for the disk. `parallel_astar` isn't faster than `astar` when the memory is little: with 2.5 GB, the search of the first column takes it 33 s with 4 threads
-  - The states and the costs must have a fixed size, see [Choosing the State](@ref)
-  - On many Linux systems `/tmp` is itself in memory, so the folder has no default
-  - The table that recognizes the known states and the open set are still in memory. They take 13 to 26 bytes for each state, and 24 more for the open ones, so with small states the gain is lower
 
 ## Weighted A*
 
@@ -105,7 +83,7 @@ result = parallel_astar(neighbours, start, goal; heuristic = h)
 ```
 
   - **Good fit**: searches that take at least some tenths of a second, above all if `neighbours`, `heuristic` or `cost` are slow. With 4 threads on 4 cores it is about 2 times faster than `astar` on hard 15 puzzles, where expanding a state takes less than a microsecond, and 2.8 times faster if the heuristic takes 5 microseconds. Unlike `parallel_idastar`, it also works when many paths lead to the same states
-  - **Bad fit**: searches that take less than a few tens of milliseconds, or that don't fit in memory: it needs more than `astar`, also with a `folder`. A `weight` greater than 1 can already make the search so short that more threads don't help
+  - **Bad fit**: searches that take less than a few tens of milliseconds, or that don't fit in memory: it needs more than `astar`. A `weight` greater than 1 can already make the search so short that more threads don't help
 
 The functions of the problem have to be [thread safe](@ref "Thread Safety").
 
@@ -165,6 +143,25 @@ Compared with the other two on a hard 15 puzzle that needs 56 moves, with a simp
 
 Set `maxstates` as high as the memory allows: if the limit isn't reached, it is the same as `astar`. The default is a million, that needs 100 to 200 MB if a state is a single number. On puzzles where generating a state is very fast a low limit can be even faster than `astar`, because storing a state takes longer than visiting it again.
 
+## A* on the Disk
+
+[`disk_astar`](@ref) keeps everything that grows with the search in files: the known states, the open ones and the paths. So it can run for hours or days with a limit on the memory, and it uses all the threads of Julia:
+
+```julia
+result = disk_astar(neighbours, start, goal; heuristic = h, folder = "/data", maxmemory = 4 * 10^9)
+```
+
+The states are split in groups by their hash, and each thread has only one group in memory. The new states are written in the files of their groups, and whether they are already known is only checked when their group is read again. The states aren't expanded in the same order as `astar`, but in rounds with an increasing limit on the estimated total cost.
+
+DISKTABLE
+
+  - **Good fit**: long searches where many paths lead to the same states, or where `neighbours`, `heuristic` and `cost` take most of the time. See the [sequence alignment example](examples/alignment.md)
+  - **Bad fit**: searches that fit in memory, where `parallel_astar` is faster, and puzzles where generating a state is very fast and `memory_bounded_astar` or `parallel_idastar` are enough. It is also slow when only a few states can be expanded at the same time, such as in a long corridor: the group of each one has to be read from the disk
+
+The states need a fixed size (see [Choosing the State](@ref)), and the functions of the problem have to be [thread safe](@ref "Thread Safety"). A solid state drive is recommended. The files aren't a way to save the search: they are deleted at the end, and if Julia is closed the search has to start again.
+
+`maxmemory` doesn't include Julia itself and the data of your functions, such as the tables of the heuristic. The operating system also keeps a part of the files in the free memory to read them faster, but it releases it when something else needs it.
+
 ## IDA*
 
 [`idastar`](@ref) finds paths with the same cost as `astar` with a nearly constant amount of memory, by repeating a depth first search with an increasing limit on the estimated total cost. The price is visiting the same states many times:
@@ -199,7 +196,7 @@ They don't use the costs and the heuristic to choose the path, and have a `maxde
 
 ## Thread Safety
 
-[`parallel_astar`](@ref) and [`parallel_idastar`](@ref) call the functions of the problem from more threads at the same time, so they have to be thread safe, and so do `==` and `hash` if your states define them. They are if they only read their arguments and constant data, like most of them. They aren't if they change something that they share:
+[`parallel_astar`](@ref), [`disk_astar`](@ref) and [`parallel_idastar`](@ref) call the functions of the problem from more threads at the same time, so they have to be thread safe, and so do `==` and `hash` if your states define them. They are if they only read their arguments and constant data, like most of them. They aren't if they change something that they share:
 
 ```julia
 const known = Dict{State, Int}()

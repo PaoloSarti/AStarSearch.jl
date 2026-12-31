@@ -207,10 +207,7 @@ Base.hash(s::WeakHash, ::UInt) = UInt(s.value) << 32
   @testset "the memory of the received messages is released" begin
     TBatch = AStarSearch.ParallelAStarBatch{Int, Int, Int}
     pool = AStarSearch.ParallelAStarPool{TBatch, Int}(2)
-    TNodes = Vector{AStarSearch.ParallelAStarNode{Int, Int}}
-    TWorker =
-      AStarSearch.ParallelAStarWorker{Int, Int, Int, AStarSearch.CompactIndex, TNodes}
-    worker = TWorker(1, 2, nothing)
+    worker = AStarSearch.ParallelAStarWorker{Int, Int, Int, AStarSearch.CompactIndex}(1, 2)
     count = 10 * AStarSearch.MAXSPARE
     for n = 1:count
       batch = TBatch()
