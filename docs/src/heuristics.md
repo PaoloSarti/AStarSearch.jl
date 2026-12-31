@@ -14,7 +14,7 @@ If more heuristics are optimistic, the highest one is too. Their sum usually isn
 
 ### Dead Ends
 
-If you know that the goal can't be reached from a state, return `Inf`: all the variants of A* ignore that state, while the uninformed searches don't use the heuristic. Don't use `typemax(Int)`, because adding a cost to it gives a negative number, and those states would be explored first. The heuristic can return `Inf` for some states and integers for the others, but then the cost of the path is a floating point number.
+If you know that the goal can't be reached from a state, return `Inf`: all the variants of A* ignore that state, while the uninformed searches don't use the heuristic. Don't use `typemax(Int)`, because adding a cost to it gives a negative number, and those states would be explored first. The heuristic can return `Inf` for some states and integers for the others, but then the cost of the path is a floating point number. In [Sokoban](examples/sokoban.md) finding the dead ends makes the search many times faster, even without an estimate of the cost.
 
 ### When the Heuristic Isn't Consistent
 

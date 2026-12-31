@@ -25,6 +25,7 @@ makedocs(
       "Torus Puzzle" => "examples/torus.md",
       "Pancake Sorting" => "examples/pancake.md",
       "Four-Peg Tower of Hanoi" => "examples/hanoi.md",
+      "Sokoban" => "examples/sokoban.md",
       "Sequence Alignment" => "examples/alignment.md",
       "Path Smoothing" => "examples/smoothing.md",
     ],
