@@ -14,7 +14,7 @@ If more heuristics are optimistic, the highest one is too. Their sum usually isn
 
 ### Dead Ends
 
-If you know that the goal can't be reached from a state, return `Inf`: all the variants of A* ignore that state, while the uninformed searches don't use the heuristic. Don't use `typemax(Int)`, because adding a cost to it gives a negative number, and those states would be explored first. The heuristic can return `Inf` for some states and integers for the others, but then the cost of the path is a floating point number.
+If you know that the goal can't be reached from a state, return `Inf`: all the variants of A* ignore that state, while the uninformed searches don't use the heuristic. Don't use `typemax(Int)`, because adding a cost to it gives a negative number, and those states would be explored first. The heuristic can return `Inf` for some states and integers for the others, but then the cost of the path is a floating point number. In [Sokoban](examples/sokoban.md) finding the dead ends makes the search many times faster, even without an estimate of the cost.
 
 ### When the Heuristic Isn't Consistent
 
@@ -46,6 +46,8 @@ heuristic(state, goal) = database(pattern(state))
   - The table only works for the goal it was made for
   - More databases are better than one: take the highest of their costs or, if each move is counted by only one of them, their sum
   - Larger patterns give better estimates, but the table grows quickly. It is filled once, so it pays off when there are many or hard problems to solve
+
+If the problem is described by facts and actions, the [planning example](examples/planning.md) computes a heuristic from the actions, without knowing anything else about the problem.
 
 If the cost is a sum of parts, solving some of the parts alone can also give a heuristic, without a `PatternDatabase`: the [sequence alignment](examples/alignment.md) uses the exact costs of three sequences at a time.
 

@@ -83,8 +83,10 @@ Each example has a page in the documentation, that explains how to represent the
 | [Torus puzzle](https://paolosarti.github.io/AStarSearch.jl/dev/examples/torus/)                  | Pattern databases where a move is shared by more pieces             |
 | [Pancake sorting](https://paolosarti.github.io/AStarSearch.jl/dev/examples/pancake/)             | Moves with different costs, and a limited time                      |
 | [Tower of Hanoi](https://paolosarti.github.io/AStarSearch.jl/dev/examples/hanoi/) with four pegs | Many paths to the same states, and the bidirectional search         |
+| [Sokoban](https://paolosarti.github.io/AStarSearch.jl/dev/examples/sokoban/)                     | Moves that can't be undone, and how to find the dead ends early     |
 | [Sequence alignment](https://paolosarti.github.io/AStarSearch.jl/dev/examples/alignment/)        | Many different costs, and a heuristic from exact smaller problems   |
 | [Path smoothing](https://paolosarti.github.io/AStarSearch.jl/dev/examples/smoothing/)            | A path on a grid, improved by an optimizer in a continuous space    |
+| [Planning](https://paolosarti.github.io/AStarSearch.jl/dev/examples/planning/)                   | Facts and actions, and a heuristic that is computed from them       |
 
 For grids, maps, graphs in memory or planning languages, see the [related packages](https://paolosarti.github.io/AStarSearch.jl/dev/related/).
 

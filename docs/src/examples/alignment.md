@@ -292,6 +292,19 @@ known = align(problem; heuristic, weight = 1.02)
 best = align(problem; heuristic, search = parallel_astar, upperbound = known.cost)
 ```
 
+Harder problems, such as more proteins or a lower penalty, can need more memory than there is. [`disk_astar`](@ref) keeps the states on the disk, so the limit becomes the time. It needs about 3 minutes for this one, with a `maxmemory` of 500 MB:
+
+```julia
+best = align(
+  problem;
+  heuristic,
+  search = disk_astar,
+  upperbound = known.cost,
+  folder = "/data",
+  maxmemory = 500 * 10^6,
+)
+```
+
 ## References
 
   - Carrillo, H. and Lipman, D. (1988). [The Multiple Sequence Alignment Problem in Biology](https://doi.org/10.1137/0148063). SIAM Journal on Applied Mathematics 48(5), 1073-1082

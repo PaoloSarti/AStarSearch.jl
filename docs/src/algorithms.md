@@ -153,7 +153,14 @@ result = disk_astar(neighbours, start, goal; heuristic = h, folder = "/data", ma
 
 The states are split in groups by their hash, and each thread has only one group in memory. The new states are written in the files of their groups, and whether they are already known is only checked when their group is read again. The states aren't expanded in the same order as `astar`, but in rounds with an increasing limit on the estimated total cost.
 
-DISKTABLE
+For example, on the alignment of proteins with a gap penalty of 3, with 4 threads, states of 128 bits and the cost of a quick weighted search as `upperbound`:
+
+| Time and peak memory       | `parallel_astar`  | `disk_astar`, `maxmemory = 500 * 2^20` |
+|:-------------------------- |:----------------- |:-------------------------------------- |
+| 8 proteins                 | 2 min, 2.1 GB     | 3 min, 1.1 GB                          |
+| 9 proteins                 | 14 min, 7.5 GB    | 21 min, 1.1 GB                         |
+
+The memory of `disk_astar` doesn't grow with the search: half of it is of Julia and the tables of the heuristic. The files took up to 6 GB with 9 proteins, but in total it wrote 127 GB, because each path to a state is written before knowing if it is useful.
 
   - **Good fit**: long searches where many paths lead to the same states, or where `neighbours`, `heuristic` and `cost` take most of the time. See the [sequence alignment example](examples/alignment.md)
   - **Bad fit**: searches that fit in memory, where `parallel_astar` is faster, and puzzles where generating a state is very fast and `memory_bounded_astar` or `parallel_idastar` are enough. It is also slow when only a few states can be expanded at the same time, such as in a long corridor: the group of each one has to be read from the disk
