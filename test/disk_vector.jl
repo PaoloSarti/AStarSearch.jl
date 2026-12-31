@@ -81,9 +81,11 @@ using AStarSearch: BLOCKBYTES, CompactIndex, DiskVector, _close!, _delete!, _loo
           return search(neighbours, 1, n; cost, key, reopen_closedset, folder)
         end
         @test typeof(res) == typeof(expected)
-        @test (res.status, res.cost) == (expected.status, expected.cost)
+        @test res.status == expected.status
         @test res.path[1] == 1
+        # otherwise the path returned by `parallel_astar` can change each time
         if res.status == :success
+          @test res.cost == expected.cost
           @test sum(k -> cost(res.path[k - 1], res.path[k]), 2:length(res.path)) == res.cost
         end
       end
