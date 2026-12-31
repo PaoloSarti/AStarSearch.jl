@@ -3,14 +3,12 @@ module BenchmarkAStarSearchSokoban
 using BenchmarkTools
 using AStarSearch
 
-module SokobanExample
-include(joinpath(dirname(@__DIR__), "examples", "sokoban.jl"))
-end
+push!(LOAD_PATH, joinpath(dirname(@__DIR__), "lib"))
+using AStarSearchPuzzles
+using AStarSearchPuzzles.SokobanPuzzle: LEVELS, matching
 
-using .SokobanExample: LEVELS, Level, matching, solvesokoban
-
-function solve(level, pushes; kwargs...)
-  res = solvesokoban(level; kwargs...)
+function check(level, pushes, search; kwargs...)
+  res = solve(level, search; kwargs...)
   @assert res.status == :success && res.cost == pushes
   return res
 end
@@ -18,15 +16,15 @@ end
 suite = BenchmarkGroup()
 
 for (i, (text, pushes)) in enumerate(zip(LEVELS, (22, 33, 31)))
-  level = Level(text)
-  for (name, kwargs) in (
-    ("astar", (;)),
-    ("astar, only the matching", (; heuristic = matching)),
-    ("anytime_astar", (; search = anytime_astar)),
-    ("idastar", (; search = idastar)),
+  level = Sokoban(text)
+  for (name, search, kwargs) in (
+    ("astar", astar, (;)),
+    ("astar, only the matching", astar, (; heuristic = matching(level))),
+    ("anytime_astar", anytime_astar, (;)),
+    ("idastar", idastar, (;)),
   )
     suite[name]["level $i"] = @benchmarkable(
-      solve($level, $pushes; $kwargs...),
+      check($level, $pushes, $search; $kwargs...),
       evals = 1,
       samples = 20,
       seconds = 5,

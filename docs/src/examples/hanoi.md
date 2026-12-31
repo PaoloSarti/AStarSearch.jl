@@ -2,7 +2,7 @@
 
 A tower of discs has to be moved from the first peg to the last one. Only the disc on top of a peg can be moved, and never on top of a smaller one. With three pegs the best solution is well known. With four it is much shorter, and there is no simple rule to find the best moves.
 
-The complete, runnable code can be found in [`examples/hanoi.jl`](https://github.com/PaoloSarti/AStarSearch.jl/blob/main/examples/hanoi.jl).
+This puzzle is in the [puzzles package](../puzzles.md), as `Hanoi`. The complete code can be found in [`hanoi.jl`](https://github.com/PaoloSarti/AStarSearch.jl/blob/main/lib/AStarSearchPuzzles/src/hanoi.jl).
 
 ## State Representation
 
@@ -76,22 +76,27 @@ end
 
 ## Solving the Puzzle
 
+The type of the puzzle only has the number of discs, and tells the search which functions to use:
+
+```julia
+struct Hanoi <: Puzzle
+  discs::Int
+end
+
+start(puzzle::Hanoi) = firstpeg(puzzle.discs)
+goal(puzzle::Hanoi) = lastpeg(puzzle.discs)
+neighbours(puzzle::Hanoi, state) = hanoimoves(state, puzzle.discs)
+heuristic(puzzle::Hanoi) = hanoiheuristic(puzzle.discs)
+```
+
 Any search function of the package can be used, just by passing it as an argument:
 
 ```julia
-function solvehanoi(discs; search = astar, kwargs...)
-  return search(
-    state -> hanoimoves(state, discs),
-    firstpeg(discs),
-    lastpeg(discs);
-    heuristic = hanoiheuristic(discs),
-    kwargs...,
-  )
-end
+using AStarSearch, AStarSearchPuzzles
 
-solvehanoi(8).cost # 33
-solvehanoi(8; search = anytime_astar).cost # 33
-solvehanoi(8; search = bidirectional_astar).cost # 33
+solve(Hanoi(8)).cost # 33
+solve(Hanoi(8), anytime_astar).cost # 33
+solve(Hanoi(8), bidirectional_astar).cost # 33
 ```
 
 ## Choosing the Algorithm
@@ -112,7 +117,7 @@ Many different sequences of moves lead to the same states, and there are no quic
 The start and the goal are both known and every move can be undone, so [`bidirectional_astar`](@ref) can search from both sides. It doesn't even need the heuristic, that is the hardest part of this example to write:
 
 ```julia
-solvehanoi(12; search = bidirectional_astar, heuristic = defaultheuristic).cost # 81
+solve(Hanoi(12), bidirectional_astar; heuristic = defaultheuristic).cost # 81
 ```
 
 | Discs | Moves | `astar`, no heuristic | `astar`, pattern databases | `bidirectional_astar`, no heuristic |

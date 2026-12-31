@@ -274,8 +274,11 @@ linecosts(goalof) = [
   tiles = 0:0xffff, line = 0:3
 ]
 
-const ROWCOSTS = linecosts(t -> divrem(t - 1, 4))
-const COLUMNCOSTS = linecosts(t -> reverse(divrem(t - 1, 4)))
+rowgoal(tile) = divrem(tile - 1, 4)
+columngoal(tile) = reverse(rowgoal(tile))
+
+const ROWCOSTS = linecosts(rowgoal)
+const COLUMNCOSTS = linecosts(columngoal)
 
 rowtiles(board::UInt64, row) = (board >> 16row) % Int & 0xffff
 
@@ -304,6 +307,20 @@ result = astar(neighbours, pack(start.table), goal; heuristic = linearconflict)
 ```
 
 On ten boards shuffled with 1000 random moves `astar` expands 5.5 times fewer states than with the heuristic above, and it is about 7 times faster in total. The table also makes each evaluation cheaper.
+
+This version is in the [puzzles package](../puzzles.md), as `Puzzle15`. The complete code can be found in [`packedboard.jl`](https://github.com/PaoloSarti/AStarSearch.jl/blob/main/lib/AStarSearchPuzzles/src/packedboard.jl) and [`puzzle15.jl`](https://github.com/PaoloSarti/AStarSearch.jl/blob/main/lib/AStarSearchPuzzles/src/puzzle15.jl):
+
+```julia
+using AStarSearchPuzzles
+
+puzzle = Puzzle15([
+  1 2 3 4
+  5 7 11 8
+  9 6 0 12
+  13 10 14 15
+])
+moves(puzzle, solve(puzzle).path) # the tiles to slide
+```
 
 ## Harder Puzzles
 

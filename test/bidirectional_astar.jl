@@ -224,6 +224,12 @@
     @test_throws "same `key`" solve(key = hash)
   end
 
+  @testset "only a custom key can merge different states" begin
+    @test !AStarSearch._differ(identity)(1, 2)
+    @test AStarSearch._differ(hash)(1, 2)
+    @test !AStarSearch._differ(hash)(1, 1)
+  end
+
   @testset "a key that merges equivalent states" begin
     # directed graphs that are the same after swapping the coordinates, with the goal on the diagonal
     mirrorkey(p) = minmax(p...)

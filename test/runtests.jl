@@ -6,6 +6,9 @@ using Random
 
 const ROOT = dirname(@__DIR__)
 
+# A compact 15 puzzle board, used to test the parallel searches. It doesn't need the package it is in
+include(joinpath(ROOT, "lib", "AStarSearchPuzzles", "src", "packedboard.jl"))
+
 julia_files(dir) = filter(endswith(".jl"), readdir(joinpath(ROOT, dir); join = true))
 
 @testset "AStar" begin
@@ -27,7 +30,6 @@ julia_files(dir) = filter(endswith(".jl"), readdir(joinpath(ROOT, dir); join = t
   include("reachnumber.jl")
   include("maze.jl")
   include("15puzzle.jl")
-  include("packedboard.jl")
   include("collatz.jl")
   include("no_path.jl")
   include("correctness.jl")
@@ -45,8 +47,6 @@ julia_files(dir) = filter(endswith(".jl"), readdir(joinpath(ROOT, dir); join = t
   include("24puzzle.jl")
   include("rubik.jl")
   include("pancake.jl")
-  include("hanoi.jl")
-  include("sokoban.jl")
   include("alignment.jl")
   include("rover.jl")
   include("planning.jl")

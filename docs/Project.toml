@@ -1,5 +1,7 @@
 [deps]
+CommonSolve = "38540f10-b2f7-11e9-35d8-d573e4eb0ff2"
 Documenter = "e30172f5-a6a5-5a46-863b-614d45cd2de4"
+PrecompileTools = "aea7be01-6a6a-4083-8856-8a6e6704d82a"
 
 [compat]
 Documenter = "^1.15"

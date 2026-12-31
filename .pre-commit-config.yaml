@@ -12,4 +12,4 @@ repos:
         language: system
         entry: julia --startup-file=no hooks/docs.jl
         pass_filenames: false
-        files: ^(src/|docs/|hooks/docs\.jl$|Project\.toml$)
+        files: ^(src/|lib/|docs/|hooks/docs\.jl$|Project\.toml$)

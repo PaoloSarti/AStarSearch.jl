@@ -2,7 +2,7 @@
 
 The player pushes boxes in a warehouse until each one is on a goal. A box can only be pushed, one at a time, and never pulled, so a wrong push can't be undone: a box in a corner stays there forever, and the level becomes impossible. In the other puzzles of these examples every state can still reach the goal. Here most of the work is to find out early which ones can't.
 
-The example looks for the solution with the fewest pushes, no matter how many steps the player walks. The complete, runnable code can be found in [`examples/sokoban.jl`](https://github.com/PaoloSarti/AStarSearch.jl/blob/main/examples/sokoban.jl). It reads the usual text format, so you can try it on other levels:
+The example looks for the solution with the fewest pushes, no matter how many steps the player walks. This puzzle is in the [puzzles package](../puzzles.md), as `Sokoban`. The complete code can be found in [`sokoban.jl`](https://github.com/PaoloSarti/AStarSearch.jl/blob/main/lib/AStarSearchPuzzles/src/sokoban.jl). It reads the usual text format, so you can try it on other levels:
 
 ```
 ##########
@@ -84,7 +84,7 @@ end
 firstsquare(squares::Squares) = trailing_zeros(squares) + 1
 
 # A move is a push, no matter how many steps the player needs to get there
-function pushes(level::Level, state::Warehouse)
+function neighbours(level::Sokoban, state::Warehouse)
   states = Warehouse[]
   reached = reachable(level.around, state.boxes, state.player)
   for box in each(state.boxes), direction = 1:4
@@ -102,23 +102,9 @@ end
 The goal is a condition, because the player can end anywhere:
 
 ```julia
-# Any search function of the package can be used, except `bidirectional_astar`: the player can end
-# in different places, so there isn't a single goal to start from
-function solvesokoban(
-  level::Level;
-  heuristic = matchingandfrozen,
-  search = astar,
-  kwargs...,
-)
-  return search(
-    state -> pushes(level, state),
-    level.start,
-    Warehouse(level.goals, 0);
-    isgoal = (state, goal) -> state.boxes == goal.boxes,
-    heuristic = (state, goal) -> heuristic(level, state),
-    kwargs...,
-  )
-end
+start(level::Sokoban) = level.start
+goal(level::Sokoban) = Warehouse(level.goals, 0)
+options(::Sokoban) = (; isgoal = (state, goal) -> state.boxes == goal.boxes)
 ```
 
 ## Heuristic
@@ -151,7 +137,7 @@ The heuristic returns `Inf` for the states that can't reach the goal, and A\* [i
 
 ```julia
 # The simplest dead ends: a box that can't reach any goal, for example in a corner
-deadsquares(level::Level, state::Warehouse) = state.boxes & level.dead == 0 ? 0.0 : Inf
+deadsquares(level::Sokoban, state::Warehouse) = state.boxes & level.dead == 0 ? 0.0 : Inf
 ```
 
 ### Matching Boxes and Goals
@@ -163,7 +149,7 @@ It also finds more dead ends: if two boxes can only reach the same goal, there i
 ```julia
 # The fewest pushes to bring each box to a different goal, if the boxes could overlap. It's Inf if
 # there aren't enough goals, for example with two boxes that can only reach the same one
-function matching(level::Level, state::Warehouse)
+function matching(level::Sokoban, state::Warehouse)
   state.boxes & level.dead == 0 || return Inf
   boxes = each(state.boxes)
   # the fewest pushes to fill each set of goals, whose bits are the index, with the first boxes
@@ -194,7 +180,7 @@ Boxes can also block each other. For example four of them in a square can't be p
 # If a box can never be pushed again without making the level impossible. It must be blocked in both
 # axes: by a wall, by dead squares on both sides or by another box that is blocked too. The boxes
 # already being checked are in `blocked` and count as walls
-function isfrozen(level::Level, boxes::Squares, box, blocked = zero(Squares))
+function isfrozen(level::Sokoban, boxes::Squares, box, blocked = zero(Squares))
   blocked |= single(box)
   return all(1:2) do direction
     sides = (level.next[direction, box], level.next[opposite(direction), box])
@@ -208,7 +194,7 @@ function isfrozen(level::Level, boxes::Squares, box, blocked = zero(Squares))
 end
 
 # The matching, and Inf also if a box is frozen out of the goals
-function matchingandfrozen(level::Level, state::Warehouse)
+function matchingandfrozen(level::Sokoban, state::Warehouse)
   outside = each(state.boxes & ~level.goals)
   return any(box -> isfrozen(level, state.boxes, box), outside) ? Inf :
          matching(level, state)
@@ -228,11 +214,13 @@ These are the states explored by `astar` in the three levels above, with the tim
 
 Only knowing which squares are dead makes the first level 8 times smaller, without any estimate of the pushes. The frozen boxes matter less here, because the matching is already close to the real cost. They help more when the boxes are in each other's way, like in the second level.
 
-`steps` writes a solution in the usual format, a letter for each step and uppercase if it's a push. Most Sokoban programs can play it:
+`moves` returns the steps of the player before each push, and the push in uppercase. Together they are a solution in the usual format, that most Sokoban programs can play:
 
 ```julia
-level = Level(LEVELS[1])
-steps(level, solvesokoban(level).path)
+using AStarSearch, AStarSearchPuzzles
+
+level = Sokoban(AStarSearchPuzzles.SokobanPuzzle.LEVELS[1])
+join(moves(level, solve(level).path))
 ```
 
 ### Other Algorithms

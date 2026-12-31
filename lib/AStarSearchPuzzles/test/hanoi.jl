@@ -1,11 +1,6 @@
-# The example of the documentation. Its main part doesn't run when it's included.
-module HanoiExample
-include(joinpath(dirname(@__DIR__), "examples", "hanoi.jl"))
-end
-
 @testset "Tower of Hanoi with four pegs" begin
-  using .HanoiExample:
-    distances, firstpeg, hanoiheuristic, hanoimoves, lastpeg, peg, solvehanoi
+  using AStarSearchPuzzles.HanoiPuzzle:
+    distances, firstpeg, hanoiheuristic, hanoimoves, lastpeg, peg
 
   @testset "Moves" begin
     # only the smallest disc can be moved from the initial tower
@@ -34,19 +29,33 @@ end
 
   @testset "Best paths" begin
     # known numbers of moves for 1, 2, 3... discs
-    for (discs, moves) in enumerate((1, 3, 5, 9, 13, 17, 25, 33))
-      discs == 1 && continue
+    for (discs, best) in enumerate((1, 3, 5, 9, 13, 17, 25, 33))
+      puzzle = Hanoi(discs)
       for search in (astar, anytime_astar, bidirectional_astar)
-        res = solvehanoi(discs; search)
+        res = solve(puzzle, search)
         @test res.status == :success
-        @test res.cost == moves
+        @test res.cost == best
         @test all(b in hanoimoves(a, discs) for (a, b) in zip(res.path, res.path[2:end]))
+        @test length(moves(puzzle, res.path)) == best
       end
       # the heuristic isn't necessary
-      @test solvehanoi(discs; search = bidirectional_astar, heuristic = defaultheuristic).cost ==
-            moves
-      discs <= 6 && @test solvehanoi(discs; search = idastar).cost == moves
+      @test solve(puzzle, bidirectional_astar; heuristic = defaultheuristic).cost == best
+      discs <= 6 && @test solve(puzzle, idastar).cost == best
     end
-    @test 33 <= solvehanoi(8; weight = 2).cost <= 66
+    @test 33 <= solve(Hanoi(8); weight = 2).cost <= 66
+  end
+
+  @testset "Puzzle" begin
+    puzzle = Hanoi(2)
+    # the small disc goes to one of the middle pegs, then on top of the other
+    path = solve(puzzle).path
+    first, second, third = moves(puzzle, path)
+    @test first in (1 => 2, 1 => 3)
+    @test (second, third) == (2 => 4, 1 => 4)
+    @test moves(puzzle, path[1:1]) == []
+
+    @test_throws ArgumentError Hanoi(0)
+    @test_throws ArgumentError Hanoi(33)
+    @test AStarSearchPuzzles.goal(Hanoi(32)) == typemax(UInt64)
   end
 end
