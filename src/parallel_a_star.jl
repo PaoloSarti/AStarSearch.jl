@@ -99,9 +99,9 @@ function ParallelAStarPool{TBatch, TCost}(ntasks) where {TBatch, TCost}
 end
 
 # The part of the search of a worker. It is similar to `AStarSearchState`
-mutable struct ParallelAStarWorker{TState, TCost <: Number, TKey, TIndex}
+mutable struct ParallelAStarWorker{TState, TCost <: Number, TKey, TIndex, TNodes}
   const id::Int
-  const nodes::Vector{ParallelAStarNode{TState, TCost}}
+  const nodes::TNodes
   const status::Vector{UInt8}
   # can also contain outdated entries, see `OpenEntry`
   const openheap::OpenHeap{OpenEntry{TCost, TCost}}
@@ -119,14 +119,15 @@ mutable struct ParallelAStarWorker{TState, TCost <: Number, TKey, TIndex}
   best_index::Int64
 end
 
-function ParallelAStarWorker{TState, TCost, TKey, TIndex}(
+function ParallelAStarWorker{TState, TCost, TKey, TIndex, TNodes}(
   id,
   ntasks,
-) where {TState, TCost, TKey, TIndex}
+  folder,
+) where {TState, TCost, TKey, TIndex, TNodes}
   TBatch = ParallelAStarBatch{TState, TCost, TKey}
-  return ParallelAStarWorker{TState, TCost, TKey, TIndex}(
+  return ParallelAStarWorker{TState, TCost, TKey, TIndex, TNodes}(
     id,
-    ParallelAStarNode{TState, TCost}[],
+    _newnodes(eltype(TNodes), folder),
     UInt8[],
     OpenHeap{OpenEntry{TCost, TCost}}(),
     TIndex(),
@@ -539,10 +540,14 @@ function _parallel_astar_with_cost_type(
   start_time,
   ntasks,
   ::Type{TIndex},
+  folder,
   params::Tuple,
 ) where {TCost <: Number, TState, TKey, TIndex}
+  TNode = ParallelAStarNode{TState, TCost}
+  # before starting the tasks, to throw its errors directly
+  _checkfolder(TNode, folder)
   TBatch = ParallelAStarBatch{TState, TCost, TKey}
-  TWorker = ParallelAStarWorker{TState, TCost, TKey, TIndex}
+  TWorker = ParallelAStarWorker{TState, TCost, TKey, TIndex, _nodestype(TNode, folder)}
   pool = ParallelAStarPool{TBatch, TCost}(ntasks)
   # no worker uses the mailbox for its own messages
   owner = _owner(start_key, ntasks)
@@ -556,7 +561,7 @@ function _parallel_astar_with_cost_type(
     return Threads.@spawn begin
       try
         # allocated by its own thread, so that the workers don't write in the same cache lines
-        worker = workers[id] = eltype(workers)(id, ntasks)
+        worker = workers[id] = eltype(workers)(id, ntasks, folder)
         _parallel_astar_worker!(pool, worker, start_time, params...)
       finally
         # Either the search is over for everyone, or one of the functions of the problem failed:
@@ -573,27 +578,40 @@ function _parallel_astar_with_cost_type(
     typeof(start_time),
     map(typeof, params)...,
   )
-  results = try
-    Result[fetch(task)::Result for task in tasks]
+  res = try
+    results = Result[fetch(task)::Result for task in tasks]
+    _parallel_result(pool, workers, results)
   finally
     # in case this task was interrupted
     _stop!(pool)
+    isnothing(folder) || _closenodes!(workers, tasks)
   end
 
+  if res isa WidenCost
+    return _parallel_astar_with_cost_type(
+      _costtype(res),
+      start,
+      start_key,
+      start_time,
+      ntasks,
+      TIndex,
+      folder,
+      params,
+    )
+  end
+  return res
+end
+
+function _parallel_result(
+  pool::ParallelAStarPool{TBatch, TCost},
+  workers::Vector{<:ParallelAStarWorker{TState}},
+  results,
+) where {TBatch, TCost, TState}
   for res in results
-    if res isa WidenCost
-      return _parallel_astar_with_cost_type(
-        _costtype(res),
-        start,
-        start_key,
-        start_time,
-        ntasks,
-        TIndex,
-        params,
-      )
-    end
+    res isa WidenCost && return res
   end
 
+  ntasks = length(workers)
   if pool.found
     id = pool.goal_id
   else
@@ -610,14 +628,28 @@ function _parallel_astar_with_cost_type(
   )
 end
 
+# If one of the tasks failed the others could still be using their nodes, so this waits for them
+function _closenodes!(workers, tasks)
+  for (id, task) in enumerate(tasks)
+    try
+      wait(task)
+    catch
+      # `fetch` already threw this error, or the user interrupted this wait too: then the
+      # garbage collector will release the nodes
+    end
+    istaskdone(task) && isassigned(workers, id) && _close!(workers[id].nodes)
+  end
+  return nothing
+end
+
 """
   parallel_astar(neighbours, start, goal;
-                 heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, key=identity, timeout=Inf, maxcost=Inf, upperbound=Inf, enable_closedset=true, reopen_closedset=false, weight=1, ntasks=Threads.nthreads())
+                 heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, key=identity, timeout=Inf, maxcost=Inf, upperbound=Inf, enable_closedset=true, reopen_closedset=false, weight=1, ntasks=Threads.nthreads(), folder=nothing)
 
 Execute the A* algorithm with more threads: each one stores and expands a part of the states, chosen from their hash (it is the HDA* algorithm).
 It finds paths with the same cost as `astar` if the heuristic is optimistic, but when there is more than one it can return a different one each time.
 
-Julia has to be started with more threads, for example with `julia --threads=auto`, otherwise it is slower than `astar`. The gain is higher when `neighbours`, `heuristic` and `cost` take more time, because then sending the states to the other threads costs relatively less. It needs a bit more memory than `astar`: if the search doesn't fit in memory, see [`parallel_idastar`](@ref) and [`memory_bounded_astar`](@ref).
+Julia has to be started with more threads, for example with `julia --threads=auto`, otherwise it is slower than `astar`. The gain is higher when `neighbours`, `heuristic` and `cost` take more time, because then sending the states to the other threads costs relatively less. It needs a bit more memory than `astar`: if the search doesn't fit in memory, see `folder`, [`parallel_idastar`](@ref) and [`memory_bounded_astar`](@ref).
 
 It returns the same structure as `astar`: `closedsetsize` and `opensetsize` are the totals of all the threads. The status is `:success` only when the search is complete. If the `timeout` ends it after reaching the goal, but before being sure that there isn't a better path, the status is `:timeout` and `path` is the one to the goal.
 
@@ -628,6 +660,7 @@ The arguments are the same as `astar`, except for:
 - `key`: the `hash` of the keys chooses the thread of each state, so if many states have the same hash the threads don't share the work equally
 - `reopen_closedset`: the threads can find a cheaper path to an already visited state even if the heuristic is consistent, and then it is visited again. If this is false (the default) and the `weight` is greater than 1, that only happens when it's needed to find a path that costs at most `weight` times the best one. If it is true it always happens
 - `ntasks`: in how many tasks to split the search, by default one for each thread
+- `folder`: the same as in `astar`, with a file for each task. If the free memory is only enough for a small part of the states, more threads can help much less
 
 If one of the functions throws an error, the search stops and throws a `TaskFailedException` that contains it.
 
@@ -650,6 +683,7 @@ function parallel_astar(
   reopen_closedset = false,
   weight = 1,
   ntasks = Threads.nthreads(),
+  folder = nothing,
   hashfn = nothing,
 )
   key = _choosekey(key, hashfn)
@@ -666,6 +700,7 @@ function parallel_astar(
     start_time,
     ntasks,
     _indextype(key, typeof(key(start))),
+    folder,
     (
       neighbours,
       goal,

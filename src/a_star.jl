@@ -10,7 +10,7 @@ struct AStarNode{TState, TCost <: Number}
 end
 
 # Same as the one with a node, for a vector of nodes that refer to their parent by index
-function reconstructpath(nodes::Vector, index)
+function reconstructpath(nodes::AbstractVector, index)
   res = fieldtype(eltype(nodes), :data)[]
   while index != 0
     node = nodes[index]
@@ -70,11 +70,11 @@ struct IgnoredPath{TState, TCost <: Number, TKey}
   parent::Int64
 end
 
-mutable struct AStarSearchState{TState, TCost <: Number, TKey, TIndex}
+mutable struct AStarSearchState{TState, TCost <: Number, TKey, TIndex, TNodes}
   # Every node of the search. They are stored inline and refer to each other by index, to
   # avoid an allocation for each node: with millions of them most of the time would be spent
-  # in garbage collection
-  nodes::Vector{AStarNode{TState, TCost}}
+  # in garbage collection. See `_newnodes`
+  nodes::TNodes
   # whether each node was already expanded
   closed::BitVector
   # can also contain outdated entries, see `OpenEntry`
@@ -92,16 +92,17 @@ mutable struct AStarSearchState{TState, TCost <: Number, TKey, TIndex}
   best_heuristic::TCost
 
   function AStarSearchState(
+    nodes::TNodes,
     start_node::AStarNode{TState, TCost},
     start_key::TKey,
     start_heuristic::TCost,
     start_time::Float64,
     indexes::TIndex,
-  ) where {TState, TCost, TKey, TIndex}
-    nodes = [start_node]
+  ) where {TState, TCost, TKey, TIndex, TNodes}
+    push!(nodes, start_node)
     _, place = _lookup(indexes, nodes, start_key)
     _store!(indexes, nodes, start_key, place, 1)
-    return new{TState, TCost, TKey, TIndex}(
+    return new{TState, TCost, TKey, TIndex, TNodes}(
       nodes,
       falses(1),
       heappush!(
@@ -318,17 +319,24 @@ function _astar_with_cost_type(
   start_heuristic,
   start_time,
   key,
+  folder,
   params::Tuple,
 ) where {TCost <: Number}
   start_node = AStarNode{typeof(start), TCost}(start, zero(TCost), start_heuristic, 0)
-  astar_state = AStarSearchState(
-    start_node,
-    start_key,
-    convert(TCost, start_heuristic),
-    start_time,
-    _indextype(key, typeof(start_key))(),
-  )
-  res = _astar!(astar_state, params...)
+  nodes = _newnodes(typeof(start_node), folder)
+  res = try
+    astar_state = AStarSearchState(
+      nodes,
+      start_node,
+      start_key,
+      convert(TCost, start_heuristic),
+      start_time,
+      _indextype(key, typeof(start_key))(),
+    )
+    _astar!(astar_state, params...)
+  finally
+    _close!(nodes)
+  end
   if res isa WidenCost
     return _astar_with_cost_type(
       _costtype(res),
@@ -337,6 +345,7 @@ function _astar_with_cost_type(
       start_heuristic,
       start_time,
       key,
+      folder,
       params,
     )
   end
@@ -347,7 +356,7 @@ _costtype(::WidenCost{TCost}) where {TCost} = TCost
 
 """
   astar(neighbours, start, goal;
-        heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, key=identity, timeout=Inf, maxcost=Inf, upperbound=Inf, enable_closedset=true, reopen_closedset=false, weight=1)
+        heuristic=defaultheuristic, cost=defaultcost, isgoal=defaultisgoal, key=identity, timeout=Inf, maxcost=Inf, upperbound=Inf, enable_closedset=true, reopen_closedset=false, weight=1, folder=nothing)
 
 Execute the A* algorithm to get the best path from the start state to reach a goal condition.
 Only the first 3 arguments are mandatory, all the others are optional.
@@ -377,6 +386,7 @@ The other fields are:
 - `enable_closedset`: keep track of already visited nodes to avoid visiting them again, you might want to disable this if you know there isn't any loop in the state space graph (by default true)
 - `reopen_closedset`: visit again an already visited node when a cheaper path to it is found (by default false). Enable it to be sure to get the best path when the heuristic is optimistic but not consistent. Avoid it with heuristics that overestimate or a `weight` greater than 1: the search could become much slower
 - `weight`: multiply the heuristic by this number (by default 1). With a weight greater than 1 the algorithm will usually be much faster, and the cost of the path is at most `weight` times the best one, if the heuristic is optimistic and consistent. If the weight isn't an integer the cost is a floating point number
+- `folder`: a folder where to store the states instead of keeping them all in memory, by default `nothing`. Use it when the search doesn't fit in memory, with a folder on a fast disk such as an SSD. The operating system still keeps the states used recently in the free memory, so a search that would fit is about as fast as without it. What recognizes the known states and the open set stay in memory. The states and the costs must have a fixed size (`isbitstype` is true for their types), such as numbers, tuples and structs of them. The file is deleted when the search ends, and an error is thrown if the disk is full
 
 # References
 - Hart, P. E., Nilsson, N. J. and Raphael, B. (1968). [A Formal Basis for the Heuristic Determination of Minimum Cost Paths](https://doi.org/10.1109/TSSC.1968.300136). IEEE Transactions on Systems Science and Cybernetics 4(2), 100-107
@@ -397,6 +407,7 @@ function astar(
   enable_closedset = true,
   reopen_closedset = false,
   weight = 1,
+  folder = nothing,
   hashfn = nothing,
 )
   key = _choosekey(key, hashfn)
@@ -413,6 +424,7 @@ function astar(
     start_heuristic,
     start_time,
     key,
+    folder,
     (
       neighbours,
       goal,

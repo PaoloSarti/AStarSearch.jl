@@ -18,6 +18,13 @@
       + Computing many hashes before using them, and skipping the empty slots, makes the growth of the table several times faster. Without this it was slower than the `Dict`
       + Next: the same in `anytime_astar` and `bidirectional_astar`
 
+  - [ ] Search on the disk
+    
+      + Done: `folder` in `astar` and `parallel_astar`, that stores the nodes in a file mapped in memory (`src/disk_vector.jl`). The index and the open set are still in memory
+      + Reserving the space in the file by writing zeros made Linux write 20 times more data than `posix_fallocate`, and the search 40% slower
+      + Next: the open set on the disk, then the same in `memory_bounded_astar` and `anytime_astar`
+      + If the index doesn't fit in memory, or the states are reached at random, another algorithm is needed, that recognizes the repeated states later and one group at a time
+
 ## Performance comparisons
 
   - [x] Dense graph benchmark

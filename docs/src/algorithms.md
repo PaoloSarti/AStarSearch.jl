@@ -21,7 +21,8 @@ The arguments that don't make sense for an algorithm are ignored, such as `heuri
 
 | Function                                                                    | Its own arguments        | Differences from `astar`                                                                                           |
 |:----------------------------------------------------------------------------|:-------------------------|:-------------------------------------------------------------------------------------------------------------------|
-| [`parallel_astar`](@ref)                                                    | `ntasks`                 | The functions of the problem have to be [thread safe](@ref "Thread Safety")                                        |
+| [`astar`](@ref)                                                             | `folder`                 |                                                                                                                    |
+| [`parallel_astar`](@ref)                                                    | `ntasks`, `folder`       | The functions of the problem have to be [thread safe](@ref "Thread Safety")                                        |
 | [`idastar`](@ref)                                                           | `tablesize`              | `reopen_closedset` has no effect, because it isn't needed                                                          |
 | [`parallel_idastar`](@ref)                                                  | `tablesize`, `ntasks`    | Like `idastar`, and the functions have to be [thread safe](@ref "Thread Safety")                                   |
 | [`memory_bounded_astar`](@ref)                                              | `maxstates`, `tablesize` |                                                                                                                    |
@@ -35,6 +36,28 @@ The arguments that don't make sense for an algorithm are ignored, such as `heuri
 
   - **Good fit**: almost everything, until it takes too much time or memory
   - **Bad fit**: problems with a weak heuristic and a known goal, where [`bidirectional_astar`](@ref) can be much faster
+
+### States on the Disk
+
+If a search needs more memory than there is, `astar` and `parallel_astar` can store the states in a file, in a `folder` on a fast disk:
+
+```julia
+result = astar(neighbours, start, goal; heuristic = h, folder = "/path/on/an/ssd")
+```
+
+The operating system uses the free memory to keep the states used recently. So a search that fits in memory is about as fast as without the folder, and the less memory there is, the slower it becomes. These are single searches on a 15 puzzle that stores 23 million states, on a machine with an SSD:
+
+| `astar`                           | States of 72 bytes | States of 8 bytes |
+|:--------------------------------- |:------------------ |:----------------- |
+| In memory                         | 18 s with 5.6 GB   | 13 s with 2.9 GB  |
+| With a `folder`, half the memory  | 26 s with 2.5 GB   |                   |
+| With a `folder`, even less memory | 54 s with 1.6 GB   | 24 s with 1.4 GB  |
+
+  - **Good fit**: big states, and searches that reach again mostly the states found recently, like puzzles do: they are still in memory
+  - **Bad fit**: searches that jump at random among all the states, if only a small part of them fits in memory, because nearly every step has to wait for the disk. `parallel_astar` isn't faster than `astar` when the memory is little: with 2.5 GB, the search of the first column takes it 33 s with 4 threads
+  - The states and the costs must have a fixed size, see [Choosing the State](@ref)
+  - On many Linux systems `/tmp` is itself in memory, so the folder has no default
+  - The table that recognizes the known states and the open set are still in memory. They take 13 to 26 bytes for each state, and 24 more for the open ones, so with small states the gain is lower
 
 ## Weighted A*
 
@@ -82,7 +105,7 @@ result = parallel_astar(neighbours, start, goal; heuristic = h)
 ```
 
   - **Good fit**: searches that take at least some tenths of a second, above all if `neighbours`, `heuristic` or `cost` are slow. With 4 threads on 4 cores it is about 2 times faster than `astar` on hard 15 puzzles, where expanding a state takes less than a microsecond, and 2.8 times faster if the heuristic takes 5 microseconds. Unlike `parallel_idastar`, it also works when many paths lead to the same states
-  - **Bad fit**: searches that take less than a few tens of milliseconds, or that don't fit in memory: it needs more than `astar`. A `weight` greater than 1 can already make the search so short that more threads don't help
+  - **Bad fit**: searches that take less than a few tens of milliseconds, or that don't fit in memory: it needs more than `astar`, also with a `folder`. A `weight` greater than 1 can already make the search so short that more threads don't help
 
 The functions of the problem have to be [thread safe](@ref "Thread Safety").
 

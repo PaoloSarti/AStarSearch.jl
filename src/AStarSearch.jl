@@ -14,6 +14,7 @@ A collection of state space search algorithms, with A* and its variants at the c
 - Bidirectional A*, from the start and from the goal at the same time
 - Uninformed search algorithms (DFS, BFS, iterative deepening)
 - Customizable heuristic, cost, and neighbor functions
+- States stored on the disk, in `astar` and `parallel_astar`, when they don't fit in memory
 - Support for timeout and maximum cost constraints, and for the cost of an already known path
 
 # Exports
@@ -32,6 +33,8 @@ A collection of state space search algorithms, with A* and its variants at the c
 """
 module AStarSearch
 
+import Mmap
+
 export astar, parallel_astar, idastar, parallel_idastar, anytime_astar, bidirectional_astar
 export memory_bounded_astar
 export depthfirst, breadthfirst, iterative_deepening
@@ -42,6 +45,7 @@ export AStarResult, AnytimeAStarResult
 include("common.jl")
 include("uninformed_search.jl")
 include("heap.jl")
+include("disk_vector.jl")
 include("state_index.jl")
 include("a_star.jl")
 include("parallel_a_star.jl")

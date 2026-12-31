@@ -160,3 +160,40 @@ const GROWBATCH = 64
   index.slots = slots
   return nothing
 end
+
+# Reading the nodes at random from the disk would take too long, so this goes through all of them in
+# order. It also finds nodes that aren't in the table: the ones replaced by a cheaper path to
+# the same state, and the closed ones if the closed set is disabled
+@noinline function _grow!(index::CompactIndex, nodes::DiskVector)
+  old = index.slots
+  slots = zeros(UInt64, length(old) * 2)
+  mask = length(slots) - 1
+  nodeindex = 0
+  for block in nodes.blocks
+    _advise!(block, :sequential)
+    @inbounds for i = 1:min(length(block), length(nodes) - nodeindex)
+      nodeindex += 1
+      spread = _spreadhash(block[i].data)
+      word = _hashpart(spread) | nodeindex % UInt64
+      _contains(old, spread, word) || continue
+      position = _position(spread, slots)
+      while slots[position + 1] != 0
+        position = (position + 1) & mask
+      end
+      slots[position + 1] = word
+    end
+    _advise!(block, :random)
+  end
+  index.slots = slots
+  return nothing
+end
+
+@inline function _contains(slots, spread, word)
+  mask = length(slots) - 1
+  position = _position(spread, slots)
+  @inbounds while slots[position + 1] != 0
+    slots[position + 1] == word && return true
+    position = (position + 1) & mask
+  end
+  return false
+end

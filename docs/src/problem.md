@@ -68,7 +68,7 @@ The search keeps the states that it has already found in a dictionary. `key` tak
 
 Like the keys of any `Dict`, the states need `==` and `hash` to be consistent. Numbers, strings, tuples, arrays and immutable structs that only contain numbers already work without doing anything.
 
-States with a fixed size, those where `isbitstype(typeof(state))` is true, also use less memory and make the search faster: numbers, tuples of numbers and immutable structs that only contain them. In [`astar`](@ref), [`parallel_astar`](@ref) and [`memory_bounded_astar`](@ref) they are stored only once, if there isn't a custom `key`. Strings, arrays and structs that contain them are separate objects in memory instead.
+States with a fixed size, those where `isbitstype(typeof(state))` is true, also use less memory and make the search faster: numbers, tuples of numbers and immutable structs that only contain them. In [`astar`](@ref), [`parallel_astar`](@ref) and [`memory_bounded_astar`](@ref) they are stored only once, if there isn't a custom `key`. Strings, arrays and structs that contain them are separate objects in memory instead. Only states with a fixed size can be [stored on the disk](@ref "States on the Disk").
 
 !!! warning "Structs with arrays"
     
