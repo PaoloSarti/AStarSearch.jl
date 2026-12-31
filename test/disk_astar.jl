@@ -136,7 +136,9 @@
     @test res.opensetsize >= 0
 
     # it never ends
-    res = disk_astar(n -> [n + 1, n + 2], 0, -1; folder, timeout = 0.5, ntasks = 2)
+    endless(timeout) = disk_astar(n -> [n + 1, n + 2], 0, -1; folder, timeout, ntasks = 2)
+    endless(0.0) # on a slow machine compiling it could take all the time
+    res = endless(0.5)
     @test res.status == :timeout
     @test res.closedsetsize > 0
   end
