@@ -79,34 +79,34 @@ end
 # the operating system would only find out while the search writes in the block, and it would kill
 # Julia. This throws an error instead
 function _reserve!(file, bytes)
-  @static if Sys.islinux() && Sys.WORD_SIZE == 64
-    offset = filesize(file)
-    # Writing zeros has the same effect, but then Linux can put the file in memory in parts larger
-    # than 4 kB, and write a whole one on the disk each time that a state in it changes. A search with
-    # little memory wrote 20 times more data
-    if ccall(:posix_fallocate, Cint, (Cint, Int64, Int64), fd(file), offset, bytes) == 0
-      return nothing
-    end
-    # not all the file systems have it. If the disk is full, this fails too
-  end
-  return _writezeros!(file, bytes)
+  # not all the file systems have it. If the disk is full, `_writezeros!` fails too
+  _allocate!(file, bytes) || _writezeros!(file, bytes)
+  return nothing
+end
+
+# Writing zeros has the same effect, but then Linux can put the file in memory in parts larger than 4 kB,
+# and write a whole one on the disk each time that a state in it changes. A search with little memory
+# wrote 20 times more data. Returns whether it worked
+function _allocate!(file, bytes)
+  Sys.islinux() && Sys.WORD_SIZE == 64 || return false
+  offset = filesize(file)
+  return ccall(:posix_fallocate, Cint, (Cint, Int64, Int64), fd(file), offset, bytes) == 0
 end
 
 function _writezeros!(file, bytes)
   seekend(file)
   written = write(file, zeros(UInt8, bytes))
   flush(file)
-  written == bytes && filesize(file) >= bytes ||
-    throw(SystemError("not enough space on the disk for the states of the search"))
+  message = "not enough space on the disk for the states of the search"
+  written == bytes && filesize(file) >= bytes || throw(SystemError(message))
   return nothing
 end
 
 # Tell the operating system how a block will be read. By default it also reads what comes after each
 # state, that is only useful when reading all of them in order
 function _advise!(block, order)
-  @static if Sys.isunix()
-    Mmap.madvise!(block, order == :random ? Mmap.MADV_RANDOM : Mmap.MADV_SEQUENTIAL)
-  end
+  Sys.isunix() || return nothing
+  Mmap.madvise!(block, order == :random ? Mmap.MADV_RANDOM : Mmap.MADV_SEQUENTIAL)
   return nothing
 end
 
