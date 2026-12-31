@@ -144,4 +144,4 @@ Each one should come with an example, tests and a documentation page, like the m
   - [x] Four-peg Tower of Hanoi: many paths lead to the same state, a hard case for IDA\* and a good one for bidirectional search
   - [x] A problem with different costs: the alignment of up to 8 proteins. With 8 globins and a gap penalty of 3, `parallel_astar` with an `upperbound` needs 4 GB: a search that uses the disk needs a harder test, such as a lower penalty or longer proteins
   - [x] Path smoothing: the path of a rover on a grid is the start of an optimizer, that moves its points in a continuous space
-  - [ ] Planning, such as blocks world: states described by facts and actions, to show that the interface isn't only for puzzles
+  - [x] Planning: states described by facts and actions, with the LM-cut heuristic computed from the actions. The tests have blocks world, logistics and gripper
