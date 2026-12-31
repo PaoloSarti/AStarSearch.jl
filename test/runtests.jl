@@ -49,5 +49,6 @@ julia_files(dir) = filter(endswith(".jl"), readdir(joinpath(ROOT, dir); join = t
   include("sokoban.jl")
   include("alignment.jl")
   include("rover.jl")
+  include("planning.jl")
   include("type_stability.jl")
 end

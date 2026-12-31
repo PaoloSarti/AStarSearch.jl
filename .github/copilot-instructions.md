@@ -51,6 +51,7 @@ This repository is a collection of state space search algorithms in Julia, with 
       + `examples/alignment.jl` — sequence alignment, with tables of the exact costs of three sequences as the heuristic. It is also used by the tests and the benchmarks, and its docs page has a copy of the code.
       + `examples/sokoban.jl` — Sokoban, with a heuristic that returns `Inf` for the dead ends. It is also used by the tests and the benchmarks, and its docs page has a copy of the code.
       + `examples/rover.jl` and `examples/smoothing.jl` — a path on a grid, then its smoothing with Metaheuristics.jl. The tests only include the first one, because the second needs other packages: run it by hand after a change, it also makes the images of the docs page. The page has a copy of the code of both.
+      + `examples/planning.jl` — a small planner with the LM-cut heuristic. Its docs page has a copy of the code.
       + `examples/torus.jl`, `examples/pancake.jl`, `examples/hanoi.jl` — runnable examples, also included by the tests and explained in `docs/src/examples`. Keep the three of them aligned.
   - Editing guidance for PRs produced by AI agents:
     

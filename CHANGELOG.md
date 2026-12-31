@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+  - Planning example: a small planner for any problem described by facts and actions, with a heuristic (LM-cut) computed from the actions. It solves blocks world, logistics and gripper
   - Path smoothing example: `astar` finds the path of a rover on a grid, and an optimizer of Metaheuristics.jl makes it smooth and faster
   - `upperbound` argument in all the search functions: the cost of a path that is already known. The search only looks for cheaper ones, and ignores the states where the cost plus the heuristic isn't lower than the bound. On the alignment of 8 proteins the open set becomes 8 times smaller. `maxcost` works as before
   - Sokoban example: the solution with the fewest pushes, with a heuristic that also finds the states where the level is already impossible
