@@ -150,6 +150,6 @@ Each one should come with an example, tests and a documentation page, like the m
   - [ ] Rush Hour: sliding cars on a grid, where good heuristics are less obvious
   - [x] Sokoban: detecting deadlocks (boxes that can't be moved to a goal anymore) matters as much as the heuristic. A box that closes the way to the other goals is still not detected
   - [x] Four-peg Tower of Hanoi: many paths lead to the same state, a hard case for IDA\* and a good one for bidirectional search
-  - [x] A problem with different costs: the alignment of up to 8 proteins. With 8 globins and a gap penalty of 3, `parallel_astar` with an `upperbound` needs 4 GB: a search that uses the disk needs a harder test, such as a lower penalty or longer proteins
+  - [x] A problem with different costs: the alignment of up to 8 proteins. With 8 globins and a gap penalty of 3, `parallel_astar` with an `upperbound` needs 4 GB. The harder test for `disk_astar` is the alignment of 10 proteins, that doesn't fit in 14 GB
   - [x] Path smoothing: the path of a rover on a grid is the start of an optimizer, that moves its points in a continuous space
   - [x] Planning: states described by facts and actions, with the LM-cut heuristic computed from the actions. The tests have blocks world, logistics and gripper

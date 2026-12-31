@@ -155,12 +155,13 @@ The states are split in groups by their hash, and each thread has only one group
 
 For example, on the alignment of proteins with a gap penalty of 3, with 4 threads, states of 128 bits and the cost of a quick weighted search as `upperbound`:
 
-| Time and peak memory       | `parallel_astar`  | `disk_astar`, `maxmemory = 500 * 2^20` |
-|:-------------------------- |:----------------- |:-------------------------------------- |
-| 8 proteins                 | 2 min, 2.1 GB     | 3 min, 1.1 GB                          |
-| 9 proteins                 | 14 min, 7.5 GB    | 21 min, 1.1 GB                         |
+| Time and peak memory of the process | `parallel_astar`    | `disk_astar`    | `maxmemory` |
+|:----------------------------------- |:------------------- |:--------------- |:----------- |
+| 8 proteins                          | 2 min, 2.1 GB       | 3 min, 0.9 GB   | 500 MB      |
+| 9 proteins                          | 14 min, 7.5 GB      | 21 min, 1.1 GB  | 500 MB      |
+| 10 proteins                         | more than 14 GB     | 87 min, 2.6 GB  | 2 GB        |
 
-The memory of `disk_astar` doesn't grow with the search: half of it is of Julia and the tables of the heuristic. The files took up to 6 GB with 9 proteins, but in total it wrote 127 GB, because each path to a state is written before knowing if it is useful.
+The memory of `disk_astar` doesn't grow with the search: with 10 proteins it was the same from the first quarter of an hour to the end. About 0.6 GB of it are of Julia and the tables of the heuristic. The files took up to 23 GB, but in total it wrote 290 GB, because each path to a state is written before knowing if it is useful.
 
   - **Good fit**: long searches where many paths lead to the same states, or where `neighbours`, `heuristic` and `cost` take most of the time. See the [sequence alignment example](examples/alignment.md)
   - **Bad fit**: searches that fit in memory, where `parallel_astar` is faster, and puzzles where generating a state is very fast and `memory_bounded_astar` or `parallel_idastar` are enough. It is also slow when only a few states can be expanded at the same time, such as in a long corridor: the group of each one has to be read from the disk
