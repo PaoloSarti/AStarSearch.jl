@@ -196,7 +196,7 @@ function costtable(a, b, c, gapcost)
         costs[i, j + 1, k] + gaps,
         costs[i, j, k + 1] + gaps,
       )
-    end
+    end # COV_EXCL_LINE: Julia 1.10 counts it as a line that is never run
     if j == length(b) && k == length(c)
       costs[end - 1, j, k] = 0
     end
