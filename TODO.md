@@ -18,6 +18,14 @@
       + Computing many hashes before using them, and skipping the empty slots, makes the growth of the table several times faster. Without this it was slower than the `Dict`
       + Next: the same in `anytime_astar` and `bidirectional_astar`
 
+  - [x] A search that uses the disk, with a limit on the memory
+    
+      + Result: `disk_astar`, where the known states, the open ones and the paths are in files, for searches of hours or days. It is separate from `astar`, because the states can't be expanded in the same order
+      + Tried and dropped: `astar` with only its nodes in a file. The open set and the index still filled the memory, and reading single states at random is slow
+      + The open states are the largest part: without separating them by estimated total cost and removing the repeated ones, the alignment of 8 proteins wrote 190 GB in 3 minutes for a tenth of the search
+      + Inside a group the states have to be expanded from the lowest estimated total cost. Starting from the last one found, a dense graph of 2,000 states never ended
+      + Next: continue a search that was interrupted, since everything is already in the files
+
 ## Performance comparisons
 
   - [x] Dense graph benchmark
@@ -148,6 +156,6 @@ Each one should come with an example, tests and a documentation page, like the m
   - [ ] Rush Hour: sliding cars on a grid, where good heuristics are less obvious
   - [x] Sokoban: detecting deadlocks (boxes that can't be moved to a goal anymore) matters as much as the heuristic. A box that closes the way to the other goals is still not detected
   - [x] Four-peg Tower of Hanoi: many paths lead to the same state, a hard case for IDA\* and a good one for bidirectional search
-  - [x] A problem with different costs: the alignment of up to 8 proteins. With 8 globins and a gap penalty of 3, `parallel_astar` with an `upperbound` needs 4 GB: a search that uses the disk needs a harder test, such as a lower penalty or longer proteins
+  - [x] A problem with different costs: the alignment of up to 8 proteins. With 8 globins and a gap penalty of 3, `parallel_astar` with an `upperbound` needs 4 GB. The harder test for `disk_astar` is the alignment of 10 proteins, that doesn't fit in 14 GB
   - [x] Path smoothing: the path of a rover on a grid is the start of an optimizer, that moves its points in a continuous space
   - [x] Planning: states described by facts and actions, with the LM-cut heuristic computed from the actions. The tests have blocks world, logistics and gripper

@@ -68,7 +68,7 @@ The search keeps the states that it has already found in a dictionary. `key` tak
 
 Like the keys of any `Dict`, the states need `==` and `hash` to be consistent. Numbers, strings, tuples, arrays and immutable structs that only contain numbers already work without doing anything.
 
-States with a fixed size, those where `isbitstype(typeof(state))` is true, also use less memory and make the search faster: numbers, tuples of numbers and immutable structs that only contain them. In [`astar`](@ref), [`parallel_astar`](@ref) and [`memory_bounded_astar`](@ref) they are stored only once, if there isn't a custom `key`. Strings, arrays and structs that contain them are separate objects in memory instead.
+States with a fixed size, those where `isbitstype(typeof(state))` is true, also use less memory and make the search faster: numbers, tuples of numbers and immutable structs that only contain them. In [`astar`](@ref), [`parallel_astar`](@ref) and [`memory_bounded_astar`](@ref) they are stored only once, if there isn't a custom `key`, while [`disk_astar`](@ref) only works with these states. Strings, arrays and structs that contain them are separate objects in memory instead.
 
 !!! warning "Structs with arrays"
     
@@ -134,7 +134,7 @@ The search functions return a structure with these fields:
 
 The REPL only displays a summary, with the first and the last state of the path: use `result.path` to see all of them.
 
-[`anytime_astar`](@ref) also has a `bound`. In [`parallel_astar`](@ref), [`memory_bounded_astar`](@ref) and [`bidirectional_astar`](@ref), when the status is `:timeout` the path can already reach the goal, but it isn't sure that it is the best one.
+[`anytime_astar`](@ref) also has a `bound`. In [`parallel_astar`](@ref), [`disk_astar`](@ref), [`memory_bounded_astar`](@ref) and [`bidirectional_astar`](@ref), when the status is `:timeout` the path can already reach the goal, but it isn't sure that it is the best one.
 
 ## Limiting the Search
 
