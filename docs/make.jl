@@ -2,12 +2,14 @@ using Documenter
 using Documenter.Remotes: GitHub
 
 push!(LOAD_PATH, "../src/")
+push!(LOAD_PATH, joinpath(dirname(@__DIR__), "lib"))
 using AStarSearch
+using AStarSearchPuzzles
 
 makedocs(
   sitename = "AStarSearch.jl",
   format = Documenter.HTML(),
-  modules = [AStarSearch],
+  modules = [AStarSearch, AStarSearchPuzzles],
   authors = "Paolo Sarti and contributors",
   repo = GitHub("PaoloSarti", "AStarSearch.jl"),
   pages = [
@@ -18,6 +20,7 @@ makedocs(
       "Heuristics" => "heuristics.md",
     ],
     "Examples" => [
+      "Puzzles Package" => "puzzles.md",
       "Maze Pathfinding" => "examples/maze.md",
       "15-Puzzle" => "examples/15puzzle.md",
       "24-Puzzle" => "examples/24puzzle.md",

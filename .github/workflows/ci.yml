@@ -4,10 +4,18 @@ on:
   pull_request:
     branches:
       - main
+    paths: # not when only the puzzles change, except for the file that these tests include
+      - '**'
+      - '!lib/**'
+      - lib/AStarSearchPuzzles/src/packedboard.jl
   push:
     branches:
       - main
     tags: '*'
+    paths: # not when only the puzzles change, except for the file that these tests include
+      - '**'
+      - '!lib/**'
+      - lib/AStarSearchPuzzles/src/packedboard.jl
 
 permissions:
   actions: write   # needed to allow julia-actions/cache to delete old caches that it has created
@@ -48,3 +56,4 @@ jobs:
         with:
           files: lcov.info
           token: ${{ secrets.CODECOV_TOKEN }}
+          flags: astarsearch

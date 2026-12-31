@@ -106,7 +106,7 @@ heuristic(s::State, goal::State) =
 end # module
 
 # The whole board in a single UInt64, 4 bits for each cell.
-include("packedboard.jl")
+include(joinpath(dirname(@__DIR__), "lib", "AStarSearchPuzzles", "src", "packedboard.jl"))
 
 function solve(
   search,

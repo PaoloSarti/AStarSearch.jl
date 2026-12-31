@@ -4,7 +4,10 @@
 # at a time, and never pulled, so a wrong push can't be undone: a box in a corner stays there
 # forever. Finding these dead ends early matters as much as a good estimate of the pushes.
 
+module SokobanPuzzle
+
 using AStarSearch
+import ..AStarSearchPuzzles: Puzzle, goal, heuristic, moves, neighbours, options, start
 
 # ---- State representation ----
 
@@ -38,7 +41,30 @@ const DIRECTIONS = "ulrd"
 const STEPS = CartesianIndex.([(-1, 0), (0, -1), (0, 1), (1, 0)])
 opposite(direction) = 5 - direction
 
-struct Level
+@doc raw"""
+    Sokoban(level::AbstractString)
+
+Push all the boxes of a warehouse on the goals, with the fewest pushes. The level is in the usual
+text format: `#` is a wall, `@` the player, `$` a box and `.` a goal. A box on a goal is `*`, the
+player on a goal is `+`. It can have up to 128 squares inside the walls, and about 10 boxes before
+the heuristic becomes too slow. There are some levels in `AStarSearchPuzzles.SokobanPuzzle.LEVELS`.
+
+A move is a string with the steps of the player, from `u`, `d`, `l` and `r`, that ends with a push
+in uppercase. `join` them to get the solution in the usual format.
+
+The player can end in different places, so there isn't a single goal state, and
+`bidirectional_astar` can't be used.
+
+```julia
+puzzle = Sokoban(raw"
+#######
+#@ $ .#
+#######
+")
+join(moves(puzzle, solve(puzzle).path)) # "rRR"
+```
+"""
+struct Sokoban <: Puzzle
   next::Matrix{Int}       # the square next to another one in each direction, 0 if it's a wall
   around::Vector{Squares} # the squares next to each one
   goals::Squares
@@ -46,12 +72,13 @@ struct Level
   dead::Squares           # where a box can't reach any goal
   player::Int
   start::Warehouse
+  places::Vector{CartesianIndex{2}} # the row and the column of each square, in the text
 end
 
 const UNREACHABLE = 10^6
 
 # The usual text format: # wall, @ player, $ box, . goal, * box on a goal, + player on a goal
-function Level(text::AbstractString)
+function Sokoban(text::AbstractString)
   lines = split(text, r"\r?\n")
   characters = Dict(
     CartesianIndex(i, j) => character for (i, line) in enumerate(lines) for
@@ -97,7 +124,7 @@ function Level(text::AbstractString)
   )
   player = numbers[only(players)]
   start = Warehouse(boxes, firstsquare(reachable(around, boxes, player)))
-  return Level(next, around, goals, pushes, dead, player, start)
+  return Sokoban(next, around, goals, pushes, dead, player, start, places)
 end
 
 # ---- Moves ----
@@ -118,7 +145,7 @@ end
 firstsquare(squares::Squares) = trailing_zeros(squares) + 1
 
 # A move is a push, no matter how many steps the player needs to get there
-function pushes(level::Level, state::Warehouse)
+function neighbours(level::Sokoban, state::Warehouse)
   states = Warehouse[]
   reached = reachable(level.around, state.boxes, state.player)
   for box in each(state.boxes), direction = 1:4
@@ -153,11 +180,11 @@ function pushtable(next, goals::Squares)
 end
 
 # The simplest dead ends: a box that can't reach any goal, for example in a corner
-deadsquares(level::Level, state::Warehouse) = state.boxes & level.dead == 0 ? 0.0 : Inf
+deadsquares(level::Sokoban, state::Warehouse) = state.boxes & level.dead == 0 ? 0.0 : Inf
 
 # The fewest pushes to bring each box to a different goal, if the boxes could overlap. It's Inf if
 # there aren't enough goals, for example with two boxes that can only reach the same one
-function matching(level::Level, state::Warehouse)
+function matching(level::Sokoban, state::Warehouse)
   state.boxes & level.dead == 0 || return Inf
   boxes = each(state.boxes)
   # the fewest pushes to fill each set of goals, whose bits are the index, with the first boxes
@@ -180,7 +207,7 @@ end
 # If a box can never be pushed again without making the level impossible. It must be blocked in both
 # axes: by a wall, by dead squares on both sides or by another box that is blocked too. The boxes
 # already being checked are in `blocked` and count as walls
-function isfrozen(level::Level, boxes::Squares, box, blocked = zero(Squares))
+function isfrozen(level::Sokoban, boxes::Squares, box, blocked = zero(Squares))
   blocked |= single(box)
   return all(1:2) do direction
     sides = (level.next[direction, box], level.next[opposite(direction), box])
@@ -194,37 +221,27 @@ function isfrozen(level::Level, boxes::Squares, box, blocked = zero(Squares))
 end
 
 # The matching, and Inf also if a box is frozen out of the goals
-function matchingandfrozen(level::Level, state::Warehouse)
+function matchingandfrozen(level::Sokoban, state::Warehouse)
   outside = each(state.boxes & ~level.goals)
   return any(box -> isfrozen(level, state.boxes, box), outside) ? Inf :
          matching(level, state)
 end
 
-# ---- Solver ----
+# The same ones as functions of the state and the goal, to pass them to a search
+deadsquares(level::Sokoban) = (state, goal) -> deadsquares(level, state)
+matching(level::Sokoban) = (state, goal) -> matching(level, state)
+matchingandfrozen(level::Sokoban) = (state, goal) -> matchingandfrozen(level, state)
 
-# Any search function of the package can be used, except `bidirectional_astar`: the player can end
-# in different places, so there isn't a single goal to start from
-function solvesokoban(
-  level::Level;
-  heuristic = matchingandfrozen,
-  search = astar,
-  kwargs...,
-)
-  return search(
-    state -> pushes(level, state),
-    level.start,
-    Warehouse(level.goals, 0);
-    isgoal = (state, goal) -> state.boxes == goal.boxes,
-    heuristic = (state, goal) -> heuristic(level, state),
-    kwargs...,
-  )
-end
+# ---- Puzzle ----
 
-# The solution in the usual format: a letter for each step of the player, uppercase if it's a push
-function steps(level::Level, path)
-  text = IOBuffer()
+start(level::Sokoban) = level.start
+goal(level::Sokoban) = Warehouse(level.goals, 0)
+heuristic(level::Sokoban) = matchingandfrozen(level)
+options(::Sokoban) = (; isgoal = (state, goal) -> state.boxes == goal.boxes)
+
+function moves(level::Sokoban, path)
   player = level.player
-  for (from, to) in zip(path, path[2:end])
+  return map(zip(path, path[2:end])) do (from, to)
     box, target = only(each(from.boxes & ~to.boxes)), only(each(to.boxes & ~from.boxes))
     direction = findfirst(==(target), level.next[:, box])
     # the walk to the other side of the box is another shortest path
@@ -233,13 +250,37 @@ function steps(level::Level, path)
       player,
       level.next[opposite(direction), box],
     )
-    for (a, b) in zip(walk.path, walk.path[2:end])
-      print(text, DIRECTIONS[findfirst(==(b), level.next[:, a])])
-    end
-    print(text, uppercase(DIRECTIONS[direction]))
+    steps = [
+      DIRECTIONS[findfirst(==(b), level.next[:, a])] for
+      (a, b) in zip(walk.path, walk.path[2:end])
+    ]
     player = box
+    return join(steps) * uppercase(DIRECTIONS[direction])
   end
-  return String(take!(text))
+end
+
+function Base.show(io::IO, ::MIME"text/plain", level::Sokoban)
+  rows, columns =
+    extrema(first.(Tuple.(level.places))), extrema(last.(Tuple.(level.places)))
+  numbers = Dict(place => square for (square, place) in enumerate(level.places))
+  print(io, "Sokoban:")
+  for row = (rows[1] - 1):(rows[2] + 1)
+    print(io, "\n")
+    for column = (columns[1] - 1):(columns[2] + 1)
+      square = get(numbers, CartesianIndex(row, column), 0)
+      character = if square == 0
+        '#'
+      elseif contains(level.start.boxes, square)
+        contains(level.goals, square) ? '*' : '$'
+      elseif square == level.player
+        contains(level.goals, square) ? '+' : '@'
+      else
+        contains(level.goals, square) ? '.' : ' '
+      end
+      print(io, character)
+    end
+  end
+  return nothing
 end
 
 # ---- Levels to solve ----
@@ -281,20 +322,4 @@ const LEVELS = [
   """,
 ]
 
-if abspath(PROGRAM_FILE) == @__FILE__
-  for text in LEVELS
-    println(text)
-    level = Level(text)
-    for heuristic in (deadsquares, matching, matchingandfrozen)
-      time = @elapsed result = solvesokoban(level; heuristic, timeout = 30)
-      println(
-        rpad(heuristic, 18),
-        result.status == :success ? "$(Int(result.cost)) pushes" : "no solution found",
-        ", $(result.closedsetsize) states explored in $(round(time, digits = 2)) s",
-      )
-      if heuristic == matchingandfrozen
-        println(steps(level, result.path), "\n")
-      end
-    end
-  end
-end
+end # module

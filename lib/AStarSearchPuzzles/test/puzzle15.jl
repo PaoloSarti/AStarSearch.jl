@@ -1,7 +1,7 @@
-# The compact 15 puzzle board of the benchmarks and of the documentation
-include(joinpath(ROOT, "benchmark", "packedboard.jl"))
+@testset "15 puzzle" begin
+  using AStarSearchPuzzles: PackedBoard
+  startof, goalof = AStarSearchPuzzles.start, AStarSearchPuzzles.goal
 
-@testset "15 Puzzle on a packed board" begin
   goaltable = [
     1 2 3 4
     5 6 7 8
@@ -40,6 +40,13 @@ include(joinpath(ROOT, "benchmark", "packedboard.jl"))
       9 10 11 12
       13 14 15 0
     ])) == 6
+  end
+
+  @testset "The tables are the costs of each line" begin
+    # the tables are filled when the package is compiled
+    (; ROWCOSTS, COLUMNCOSTS, linecosts, rowgoal, columngoal) = PackedBoard
+    @test linecosts(rowgoal) == ROWCOSTS
+    @test linecosts(columngoal) == COLUMNCOSTS
   end
 
   @testset "Linear conflict is optimistic" begin
@@ -93,16 +100,56 @@ include(joinpath(ROOT, "benchmark", "packedboard.jl"))
         12 5 8 15
       ],
     ]
-    bounded(args...; kwargs...) =
-      memory_bounded_astar(args...; maxstates = 10_000, kwargs...)
-    for (moves, table) in boards, search in (astar, idastar, bounded, anytime_astar)
-      start = PackedBoard.pack(table)
-      heuristic = PackedBoard.linearconflict
-      res = search(PackedBoard.neighbours, start, goal; heuristic)
+    for (best, table) in boards,
+      (search, kwargs) in (
+        (astar, (;)),
+        (idastar, (;)),
+        (memory_bounded_astar, (; maxstates = 10_000)),
+        (anytime_astar, (;)),
+      )
+
+      puzzle = Puzzle15(table)
+      res = solve(puzzle, search; kwargs...)
       @test res.status == :success
-      @test res.cost == moves
-      @test length(res.path) == moves + 1
+      @test res.cost == best
+      @test length(res.path) == best + 1
       @test all(b in PackedBoard.neighbours(a) for (a, b) in zip(res.path, res.path[2:end]))
+
+      # play the moves on the table
+      table = copy(table)
+      for tile in moves(puzzle, res.path)
+        from, to = findfirst(==(tile), table), findfirst(==(0), table)
+        @test sum(abs, Tuple(from - to)) == 1
+        table[from], table[to] = 0, tile
+      end
+      @test table == goaltable
     end
+  end
+
+  @testset "Puzzle" begin
+    solved = Puzzle15(goaltable)
+    @test startof(solved) == goalof(solved) == goal
+    @test solve(solved).cost == 0
+    @test Puzzle15(0) == solved
+    @test repr("text/plain", solved) ==
+          "15 puzzle:\n  1  2  3  4\n  5  6  7  8\n  9 10 11 12\n 13 14 15   "
+
+    @test_throws ArgumentError Puzzle15(zeros(Int, 4, 4))
+    @test_throws ArgumentError Puzzle15(reshape(0:8, 3, 3))
+    # two tiles swapped
+    @test_throws ArgumentError Puzzle15([1 2 3 4; 5 6 7 8; 9 10 11 12; 13 15 14 0])
+
+    # the boards shuffled with moves can always be solved, and swapping two tiles never
+    rng = MersenneTwister(1)
+    for shuffles in [0:20; 1000:1020]
+      board = startof(Puzzle15(shuffles; rng))
+      table = [PackedBoard.tile(board, 4row + col) for row = 0:3, col = 0:3]
+      @test startof(Puzzle15(table)) == board
+      a, b = findall(!=(0), table)[1:2]
+      table[a], table[b] = table[b], table[a]
+      @test_throws ArgumentError Puzzle15(table)
+    end
+    @test Puzzle15(50; rng = MersenneTwister(2)) == Puzzle15(50; rng = MersenneTwister(2))
+    @test solve(Puzzle15(5)).cost <= 5
   end
 end

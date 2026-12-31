@@ -4,7 +4,27 @@
 # peg can be moved, and never on top of a smaller one. With three pegs the best solution is well
 # known, with four it is much shorter and there is no simple rule to find the best moves.
 
-using AStarSearch
+module HanoiPuzzle
+
+import ..AStarSearchPuzzles: Puzzle, goal, heuristic, moves, neighbours, start
+
+"""
+    Hanoi(discs)
+
+The Tower of Hanoi with four pegs: move all the discs, up to 32, from the first peg to the last one,
+without ever putting a disc on a smaller one.
+
+A state is a `UInt64` with the peg of each disc, and the heuristic is made of two pattern databases.
+A move is a pair, `disc => peg`: the discs are numbered from the smallest one, the pegs from 1 to 4.
+"""
+struct Hanoi <: Puzzle
+  discs::Int
+
+  function Hanoi(discs)
+    1 <= discs <= 32 || throw(ArgumentError("expected from 1 to 32 discs"))
+    return new(discs)
+  end
+end
 
 # ---- State representation ----
 
@@ -67,35 +87,18 @@ function hanoiheuristic(discs, small = min(discs - 1, 8))
     Int(smalltable[(state & mask) + 1]) + Int(bigtable[(state >> 2small) + 1])
 end
 
-# ---- Solver ----
+# ---- Puzzle ----
 
-# Any search function of the package can be used
-function solvehanoi(discs; search = astar, kwargs...)
-  return search(
-    state -> hanoimoves(state, discs),
-    firstpeg(discs),
-    lastpeg(discs);
-    heuristic = hanoiheuristic(discs),
-    kwargs...,
-  )
-end
+start(puzzle::Hanoi) = firstpeg(puzzle.discs)
+goal(puzzle::Hanoi) = lastpeg(puzzle.discs)
+neighbours(puzzle::Hanoi, state) = hanoimoves(state, puzzle.discs)
+heuristic(puzzle::Hanoi) = hanoiheuristic(puzzle.discs)
 
-function show_solution(path, discs)
-  for (i, (from, to)) in enumerate(zip(path, path[2:end]))
-    disc = findfirst(disc -> peg(from, disc) != peg(to, disc), 1:discs)
-    println("Move $i: disc $disc from peg $(peg(from, disc) + 1) to $(peg(to, disc) + 1)")
-  end
-  return nothing
-end
-
-if abspath(PROGRAM_FILE) == @__FILE__
-  show_solution(solvehanoi(5).path, 5)
-  println()
-  for discs = 6:11
-    elapsed = @elapsed res = solvehanoi(discs)
-    println(
-      "$discs discs: $(res.cost) moves, states explored: $(res.closedsetsize), ",
-      "$(round(elapsed, digits = 2)) s",
-    )
+function moves(puzzle::Hanoi, path)
+  return map(zip(path, path[2:end])) do (from, to)
+    disc = findfirst(disc -> peg(from, disc) != peg(to, disc), 1:(puzzle.discs))
+    return disc => peg(to, disc) + 1
   end
 end
+
+end # module

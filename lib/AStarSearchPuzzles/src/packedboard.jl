@@ -1,6 +1,5 @@
-"""
-The whole board of a 15 puzzle in a single UInt64, 4 bits for each cell.
-"""
+# The whole board of a 15 puzzle in a single UInt64, 4 bits for each cell. The tests and the benchmarks
+# of AStarSearch.jl include this file too, so it can't use the rest of the package
 module PackedBoard
 
 # cells are numbered by row from 0 to 15
@@ -81,8 +80,11 @@ linecosts(goalof) = [
   tiles = 0:0xffff, line = 0:3
 ]
 
-const ROWCOSTS = linecosts(t -> divrem(t - 1, 4))
-const COLUMNCOSTS = linecosts(t -> reverse(divrem(t - 1, 4)))
+rowgoal(tile) = divrem(tile - 1, 4)
+columngoal(tile) = reverse(rowgoal(tile))
+
+const ROWCOSTS = linecosts(rowgoal)
+const COLUMNCOSTS = linecosts(columngoal)
 
 rowtiles(board::UInt64, row) = (board >> 16row) % Int & 0xffff
 

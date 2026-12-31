@@ -1,13 +1,9 @@
-# The example of the documentation. Its main part doesn't run when it's included.
-module SokobanExample
-include(joinpath(dirname(@__DIR__), "examples", "sokoban.jl"))
-end
-
 @testset "Sokoban" begin
-  using .SokobanExample: LEVELS, Level, Warehouse, contains, each, isfrozen, single
-  using .SokobanExample: deadsquares, matching, matchingandfrozen, solvesokoban, steps
-  # other examples have a function with the same name
-  pushes = SokobanExample.pushes
+  using AStarSearchPuzzles: neighbours
+  using AStarSearchPuzzles.SokobanPuzzle:
+    LEVELS, Warehouse, contains, each, isfrozen, single
+  using AStarSearchPuzzles.SokobanPuzzle:
+    UNREACHABLE, deadsquares, matching, matchingandfrozen
 
   directions = Dict(zip("ulrd", CartesianIndex.([(-1, 0), (0, -1), (0, 1), (1, 0)])))
 
@@ -89,7 +85,7 @@ end
       room[others[end]] = '@'
       text = join((String(line) for line in eachrow(room)), '\n')
       try
-        Level(text)
+        Sokoban(text)
         return text
       catch err
         # a part of the room is closed
@@ -106,7 +102,7 @@ end
     i = 0
     while i < length(states)
       i += 1
-      for next in pushes(level, states[i])
+      for next in neighbours(level, states[i])
         j = get!(index, next) do
           push!(states, next)
           push!(previous, Int[])
@@ -128,59 +124,67 @@ end
   end
 
   @testset "Moves" begin
-    level = Level("#######\n#@ \$ .#\n#######")
+    level = Sokoban("#######\n#@ \$ .#\n#######")
     @test length(level.around) == 5
     @test (level.start.boxes, level.goals) == (single(3), single(5))
     @test level.start.player == level.player == 1
     # the player can't go to the other side, so there is only one push
-    next = only(pushes(level, level.start))
+    next = only(neighbours(level, level.start))
     @test next == Warehouse(single(4), 1)
     # in one column a box can only be pulled until there is space for the player
-    @test level.pushes == [SokobanExample.UNREACHABLE 3 2 1 0]
+    @test level.pushes == [UNREACHABLE 3 2 1 0]
     @test each(level.dead) == [1]
-    res = solvesokoban(level)
+    res = solve(level)
     @test (res.status, res.cost) == (:success, 2)
-    @test steps(level, res.path) == "rRR"
+    @test join(moves(level, res.path)) == "rRR"
 
     # the same reachable squares are the same state
-    @test Level("####\n#@ #\n#\$ #\n#. #\n####").start ==
-          Level("####\n# @#\n#\$ #\n#. #\n####").start
+    @test Sokoban("####\n#@ #\n#\$ #\n#. #\n####").start ==
+          Sokoban("####\n# @#\n#\$ #\n#. #\n####").start
 
     # the text can come from a file made on Windows
-    @test Level("####\r\n#@ #\r\n#\$ #\r\n#. #\r\n####\r\n").start ==
-          Level("####\n#@ #\n#\$ #\n#. #\n####").start
+    @test Sokoban("####\r\n#@ #\r\n#\$ #\r\n#. #\r\n####\r\n").start ==
+          Sokoban("####\n#@ #\n#\$ #\n#. #\n####").start
 
     # already solved
-    level = Level("####\n#@*#\n####")
-    @test solvesokoban(level).cost == 0
-    @test steps(level, solvesokoban(level).path) == ""
+    level = Sokoban("####\n#@*#\n####")
+    @test solve(level).cost == 0
+    @test join(moves(level, solve(level).path)) == ""
+  end
+
+  @testset "Display" begin
+    for text in LEVELS
+      @test repr("text/plain", Sokoban(text)) == "Sokoban:\n" * chomp(text)
+    end
+    text = "#####\n#+\$*#\n#####"
+    @test repr("text/plain", Sokoban(text)) == "Sokoban:\n" * text
   end
 
   @testset "Wrong levels" begin
-    @test_throws ArgumentError Level("####\n#\$.#\n####")
-    @test_throws ArgumentError Level("#######\n#@@\$. #\n#######")
-    @test_throws ArgumentError Level("#######\n#@\$   #\n#######")
-    @test_throws ArgumentError Level("########\n#@ \$ #.#\n########")
-    @test_throws ArgumentError Level("@" * " "^128)
+    @test_throws ArgumentError Sokoban("####\n#\$.#\n####")
+    @test_throws ArgumentError Sokoban("#######\n#@@\$. #\n#######")
+    @test_throws ArgumentError Sokoban("#######\n#@\$   #\n#######")
+    @test_throws ArgumentError Sokoban("########\n#@ \$ #.#\n########")
+    @test_throws ArgumentError Sokoban("@" * " "^128)
     # the largest one
-    level = Level("@\$" * " "^125 * ".")
+    level = Sokoban("@\$" * " "^125 * ".")
     @test contains(level.goals, 128)
-    @test solvesokoban(level).cost == 126
+    @test solve(level).cost == 126
   end
 
   @testset "Dead ends" begin
     # a box in a corner
-    level = Level("######\n#\$ @ #\n#   .#\n######")
+    level = Sokoban("######\n#\$ @ #\n#   .#\n######")
     @test deadsquares(level, level.start) == Inf
     @test matching(level, level.start) == Inf
     # two boxes along the same wall, with only one goal there
-    level = Level("#######\n# \$ \$ #\n#  @  #\n# .   #\n#  .  #\n#     #\n#######")
+    level = Sokoban("#######\n# \$ \$ #\n#  @  #\n# .   #\n#  .  #\n#     #\n#######")
     @test deadsquares(level, level.start) == Inf
-    level = Level("#######\n#.\$ \$ #\n#  @  #\n#  .  #\n#     #\n#######")
+    level = Sokoban("#######\n#.\$ \$ #\n#  @  #\n#  .  #\n#     #\n#######")
     @test deadsquares(level, level.start) == 0
     @test matching(level, level.start) == Inf
     # four boxes in a square, that can't be pushed but could reach the goals one by one
-    level = Level(
+    level = Sokoban(
       "########\n#      #\n# .. @ #\n# ..   #\n#  \$\$  #\n#  \$\$  #\n#      #\n########",
     )
     @test matching(level, level.start) < Inf
@@ -189,14 +193,14 @@ end
     solved = Warehouse(level.goals, 1)
     @test all(box -> isfrozen(level, solved.boxes, box), each(solved.boxes))
     @test matchingandfrozen(level, solved) == 0
-    @test solvesokoban(level).status == :nopath
+    @test solve(level).status == :nopath
   end
 
   @testset "The heuristics are optimistic and consistent" begin
     rng = MersenneTwister(1)
     impossible = ignored = 0
     for boxes = 1:3, _ = 1:40
-      level = Level(randomlevel(rng, 4, 5, boxes, 3))
+      level = Sokoban(randomlevel(rng, 4, 5, boxes, 3))
       exact = exactcosts(level)
       impossible += count(==(Inf), values(exact))
       for heuristic in (deadsquares, matching, matchingandfrozen)
@@ -205,7 +209,7 @@ end
         @test all(costs[state] <= exact[state] for state in keys(exact))
         @test all(
           costs[state] == Inf || costs[state] <= 1 + costs[next] for state in keys(exact)
-          for next in pushes(level, state)
+          for next in neighbours(level, state)
         )
         if heuristic == matchingandfrozen
           ignored += count(==(Inf), values(costs))
@@ -220,13 +224,13 @@ end
     solved = 0
     for boxes = 1:3, _ = 1:15
       text = randomlevel(rng, 4, 5, boxes, 3)
-      level = Level(text)
+      level = Sokoban(text)
       best = fewestpushes(text)
       solved += best < Inf
       for (search, kwargs) in (
         (astar, (;)),
-        (astar, (; heuristic = matching)),
-        (astar, (; heuristic = deadsquares)),
+        (astar, (; heuristic = matching(level))),
+        (astar, (; heuristic = deadsquares(level))),
         (parallel_astar, (;)),
         (idastar, (;)),
         (parallel_idastar, (;)),
@@ -234,11 +238,11 @@ end
         (anytime_astar, (;)),
         (breadthfirst, (;)),
       )
-        res = solvesokoban(level; search, kwargs...)
+        res = solve(level, search; kwargs...)
         @test res.status == (best < Inf ? :success : :nopath)
         if res.status == :success
           @test res.cost == best
-          @test play(text, steps(level, res.path)) == (true, best)
+          @test play(text, join(moves(level, res.path))) == (true, best)
         end
       end
     end
@@ -247,15 +251,15 @@ end
 
   @testset "Levels of the example" begin
     for (text, best) in zip(LEVELS, (22, 33, 31))
-      level = Level(text)
-      res = solvesokoban(level)
+      level = Sokoban(text)
+      res = solve(level)
       @test res.cost == best
-      @test play(text, steps(level, res.path)) == (true, best)
-      @test res.closedsetsize < solvesokoban(level; heuristic = matching).closedsetsize
+      @test play(text, join(moves(level, res.path))) == (true, best)
+      @test res.closedsetsize < solve(level; heuristic = matching(level)).closedsetsize
       # with a weight the solution can be longer
-      weighted = solvesokoban(level; weight = 2)
+      weighted = solve(level; weight = 2)
       @test best <= weighted.cost <= 2best
-      @test play(text, steps(level, weighted.path)) == (true, weighted.cost)
+      @test play(text, join(moves(level, weighted.path))) == (true, weighted.cost)
     end
   end
 end

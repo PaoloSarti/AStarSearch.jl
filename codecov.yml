@@ -1,0 +1,5 @@
+# The two packages are tested by different workflows, that don't always run: keep the last coverage of
+# the one that didn't
+flag_management:
+  default_rules:
+    carryforward: true

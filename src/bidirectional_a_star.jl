@@ -57,9 +57,8 @@ struct MergedStates end
 
 # How to find out if two states with the same key were merged. With `identity` they are never
 # different, so there is no need to compare them
-_differ(::typeof(identity)) = _neverdiffer
+_differ(::typeof(identity)) = (a, b) -> false
 _differ(key) = !=
-_neverdiffer(a, b) = false
 
 mutable struct BidirectionalSearchState{TState, TCost <: Number, TPriority <: Number, TKey}
   const forward::SearchSide{TState, TCost, TPriority, TKey}
@@ -641,6 +640,6 @@ function bidirectional_astar(
 
   # an optimistic estimate from a state to itself can only be 0
   ignoresgoal = heuristic(start, start) > 0
-  res = ignoresgoal ? solve(true, _neverdiffer) : solve(false, _differ(statekey))
-  return res isa MergedStates ? solve(true, _neverdiffer) : res
+  res = ignoresgoal ? solve(true, _differ(identity)) : solve(false, _differ(statekey))
+  return res isa MergedStates ? solve(true, _differ(identity)) : res
 end

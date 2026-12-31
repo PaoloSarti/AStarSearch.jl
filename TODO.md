@@ -164,6 +164,12 @@ Memory is now the limit on hard 15 puzzles (up to 2.4 GB in 10 s), so the first 
       + Keep it in a package extension or a separate package, so that the main one stays light
       + The Redis experiment in the `feature/distributed_search` branch is a greedy search with one shared queue, that stops at the first goal and doesn't track costs: compare it with HDA\* before going on, since every state goes through the network and the queue
 
+## Puzzles package
+
+  - [x] `AStarSearchPuzzles` in `lib/`, with the Tower of Hanoi, the 15 puzzle and Sokoban
+  - [ ] Move all the other examples there: maze, 24 puzzle, Rubik's Cube, torus, pancakes, sequence alignment, rover and planning. The parts that need Makie or Metaheuristics.jl stay out, or their dependencies would be installed for everybody
+  - [ ] Register it, with a second [TagBot step](https://github.com/JuliaRegistries/TagBot#subpackage-configuration) for its subfolder
+
 ## More puzzles and examples
 
 Each one should come with an example, tests and a documentation page, like the maze and the torus.

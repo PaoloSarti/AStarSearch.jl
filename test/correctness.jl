@@ -480,8 +480,14 @@ Base.hash(::SameHash, h::UInt) = hash(1, h)
         weight,
         extra...,
       )
-      @test res.path == [1, 2, 4]
-      @test res.cost === 200
+      if res.path == [1, 3, 4]
+        # with a weight the parallel search can stop at the other path, if it's found first
+        @test search === parallel_astar && weight == 2
+        @test res.cost === 300
+      else
+        @test res.path == [1, 2, 4]
+        @test res.cost === 200
+      end
     end
   end
 
