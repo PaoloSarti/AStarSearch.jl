@@ -110,15 +110,14 @@ function _advise!(block, order)
   return nothing
 end
 
+# What Mmap attaches the end of the mapping to
+_mapping(block) = @static VERSION >= v"1.11" ? block.ref.mem : block
+
 # Release the memory and the space on the disk without waiting for the garbage collector, that
 # doesn't know about them. The vector can't be used anymore: reading a block would kill Julia
 function _close!(vector::DiskVector)
   for block in vector.blocks
-    @static if VERSION >= v"1.11"
-      finalize(block.ref.mem)
-    else
-      finalize(block)
-    end
+    finalize(_mapping(block))
   end
   empty!(vector.blocks)
   vector.length = 0
