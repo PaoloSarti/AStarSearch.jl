@@ -2,7 +2,7 @@
 
 The 24 puzzle is the 5×5 version of the [15 puzzle](15puzzle.md): 24 tiles and an empty cell, and the only move is to slide a tile into the empty cell. It is much harder, because there are about 8·10²⁴ boards that can be solved, against 10¹³ of the 15 puzzle, and the best solution of a random one has about 100 moves. This example shows how to make a strong heuristic with a [`PatternDatabase`](@ref).
 
-The complete, runnable code can be found in [`examples/24puzzle.jl`](https://github.com/PaoloSarti/AStarSearch.jl/blob/main/examples/24puzzle.jl).
+This puzzle is in the [puzzles package](../puzzles.md), as `Puzzle24`. The complete code can be found in [`puzzle24.jl`](https://github.com/PaoloSarti/AStarSearch.jl/blob/main/lib/AStarSearchPuzzles/src/puzzle24.jl).
 
 ## State Representation
 
@@ -32,8 +32,8 @@ const GOAL = pack(permutedims(reshape([1:(CELLS - 1); 0], SIDE, SIDE)))
 ## Moves
 
 ```julia
-# The cells next to each one
-const ADJACENT = map(0:(CELLS - 1)) do cell
+# The cells next to another one
+function adjacentcells(cell)
   row, col = divrem(cell, SIDE)
   adjacent = Int[]
   row > 0 && push!(adjacent, cell - SIDE)
@@ -43,6 +43,8 @@ const ADJACENT = map(0:(CELLS - 1)) do cell
   return adjacent
 end
 
+const ADJACENT = map(adjacentcells, 0:(CELLS - 1))
+
 function emptycell(board::Board)
   cell = 0
   while tile(board, cell) != 0
@@ -51,7 +53,7 @@ function emptycell(board::Board)
   return cell
 end
 
-function neighbours(board::Board)
+function nextboards(board::Board)
   empty = emptycell(board)
   # the tile in `cell` goes to the empty cell, whose bits are all 0
   function move(cell)
@@ -153,10 +155,8 @@ const GROUPS = (
 const MIRROREDCELL = [SIDE * col + row for row = 0:(SIDE - 1) for col = 0:(SIDE - 1)]
 mirroredtile(tile) = MIRROREDCELL[tile] + 1
 
-"""
-The sum of the databases of some groups, that must have all the tiles exactly once. The same
-databases also estimate the mirrored board, and the result is the highest of the two sums.
-"""
+# The sum of the databases of some groups, that must have all the tiles exactly once. The same
+# databases also estimate the mirrored board, and the result is the highest of the two sums
 struct TileHeuristic{TGroups, TDatabases}
   groups::TGroups
   mirrored::TGroups
@@ -204,8 +204,9 @@ Korf and Felner, who introduced these additive databases (see the [References](.
 ## Solving the Puzzle
 
 ```julia
-heuristic = TileHeuristic()
-start = pack([
+using AStarSearch, AStarSearchPuzzles
+
+puzzle = Puzzle24([
   1 3 5 10 15
   6 8 4 0 9
   7 18 11 13 20
@@ -213,11 +214,21 @@ start = pack([
   16 12 22 23 24
 ])
 
-result = astar(neighbours, start, GOAL; heuristic)
+result = solve(puzzle)
 result.cost # 48
+moves(puzzle, result.path) # the tiles to slide
 ```
 
-Making the databases takes about 10 seconds with 4 threads, or 30 with one. These are the results of `astar` on ten boards for each number of random moves, with a timeout of 5 seconds for each board:
+The first time `solve` makes the databases, that takes about 10 seconds with 4 threads, or 30 with one. Then all the puzzles use the same ones. To try other groups of tiles, make a `TileHeuristic` and pass it as the `heuristic`:
+
+```julia
+using AStarSearchPuzzles.TwentyFourPuzzle: TileHeuristic
+
+groups = ((1, 2, 6, 7), (3, 4, 5, 10), (8, 9, 13, 14), (11, 12, 16, 17), (15, 19, 20, 24), (18, 21, 22, 23))
+solve(puzzle; heuristic = TileHeuristic(groups))
+```
+
+These are the results of `astar` on ten boards for each number of random moves, with a timeout of 5 seconds for each board:
 
 | Random moves | Solved, Manhattan distance | Solved, pattern databases | Time, Manhattan distance | Time, pattern databases |
 |:------------ |:-------------------------- |:------------------------- |:------------------------ |:----------------------- |
@@ -225,10 +236,10 @@ Making the databases takes about 10 seconds with 4 threads, or 30 with one. Thes
 | 80           | 1                          | 10                        | 46.6 s                   | 4.1 s                   |
 | 100          | 0                          | 6                         | 50.3 s                   | 23.5 s                  |
 
-A random board is still out of reach. In the paper by Felner, Korf and Hanan the ones solved with this kind of heuristic needed hundreds of billions of boards on average, that is days of search. A good solution is instead quick to find with [`anytime_astar`](@ref). On a board shuffled with 10000 moves:
+A random board is still out of reach. In the paper by Felner, Korf and Hanan the ones solved with this kind of heuristic needed hundreds of billions of boards on average, that is days of search. A good solution is instead quick to find with [`anytime_astar`](@ref). On a board shuffled with 10000 moves, `Puzzle24(10_000)`:
 
 ```julia
-result = anytime_astar(neighbours, start, GOAL; heuristic, timeout = 10)
+result = solve(puzzle, anytime_astar; timeout = 10)
 result.cost  # 130 moves, after 1 second it was 208
 result.bound # 1.41: the best solution has at least 130 / 1.41 moves
 ```

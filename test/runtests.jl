@@ -44,12 +44,5 @@ julia_files(dir) = filter(endswith(".jl"), readdir(joinpath(ROOT, dir); join = t
   include("bidirectional_astar.jl")
   include("show.jl")
   include("pattern_database.jl")
-  include("torus.jl")
-  include("24puzzle.jl")
-  include("rubik.jl")
-  include("pancake.jl")
-  include("alignment.jl")
-  include("rover.jl")
-  include("planning.jl")
   include("type_stability.jl")
 end

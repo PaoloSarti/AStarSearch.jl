@@ -2,10 +2,13 @@
 #
 # A rover has to cross a field in the shortest time: it can't touch the rocks, and it is slower on
 # the sand. The positions are continuous, so A* searches on a grid. The path has corners and only a
-# few directions, but it goes through the right gaps: `smoothing.jl` starts from it to find a better
+# few directions, but it goes through the right gaps: `examples/smoothing.jl` starts from it to find a better
 # one, that isn't tied to the grid.
 
-using AStarSearch
+module RoverPuzzle
+
+import ..AStarSearchPuzzles: Puzzle
+import ..AStarSearchPuzzles: goal, heuristic, moves, neighbours, options, showstate, start
 
 const Position = Tuple{Float64, Float64}
 
@@ -83,25 +86,6 @@ function gridneighbours(field, step, cell::Cell)
   return filter(free, [cell .+ direction for direction in DIRECTIONS])
 end
 
-# The fastest path on a grid with a point every `step` meters. `visit` is called with each cell that
-# the search explores
-function gridpath(field, start, goal; step = 0.5, visit = cell -> nothing)
-  function neighbours(cell)
-    visit(cell)
-    return gridneighbours(field, step, cell)
-  end
-  tocell(p) = Cell(round.(Int, p ./ step))
-  result = astar(
-    neighbours,
-    tocell(start),
-    tocell(goal);
-    # a straight line without sand is always faster
-    heuristic = (a, b) -> step * distance(a, b),
-    cost = (a, b) -> traveltime(field, step .* a, step .* b),
-  )
-  return result, Position[step .* cell for cell in result.path]
-end
-
 # ---- Smooth path ----
 
 # `n` points at the same distance along the path, without the first and the last one
@@ -131,13 +115,75 @@ function curve(points; pieces = 10)
   return res
 end
 
-# julia rover.jl
-if abspath(PROGRAM_FILE) == @__FILE__
-  for step in (0.5, 0.25, 0.125)
-    time = @elapsed result, path = gridpath(FIELD, START, GOAL; step)
-    println(
-      "a point every $step m: $(round(result.cost, digits = 2)) s of travel, ",
-      "$(result.closedsetsize) cells explored in $(round(1000time, digits = 1)) ms",
-    )
-  end
+# ---- Puzzle ----
+
+"""
+    Rover(field = FIELD, start = START, goal = GOAL; step = 0.5)
+
+A rover that crosses a field in the shortest time, going around the rocks and slowing down on the sand.
+It moves on a grid with a point every `step` meters: the finer it is, the shorter the path. `start` and
+`goal` are positions in meters, moved to the closest points of the grid.
+
+The field is an `AStarSearchPuzzles.RoverPuzzle.Field(width, height, rocks, sand)`, with vectors of
+`AStarSearchPuzzles.RoverPuzzle.Disk(center, radius)`.
+
+A state is the pair of the column and the row of a point, from 0, and the cost is the time in seconds.
+`AStarSearchPuzzles.RoverPuzzle.positions(puzzle, path)` returns the path in meters. A move is one of the
+8 directions, such as `"N"` or `"SE"`. In the text `@` is the rover, `X` the goal, `#` the rocks and `~`
+the sand.
+"""
+struct Rover <: Puzzle
+  field::Field
+  step::Float64
+  start::Cell
+  goal::Cell
 end
+
+function Rover(field::Field = FIELD, start = START, goal = GOAL; step = 0.5)
+  step > 0 || throw(ArgumentError("the step has to be positive"))
+  cells = map((start, goal)) do position
+    cell = Cell(round.(Int, position ./ step))
+    inside(field, step .* cell) || throw(ArgumentError("$position is out of the field"))
+    return cell
+  end
+  return Rover(field, step, cells...)
+end
+
+positions(puzzle::Rover, path) = Position[puzzle.step .* cell for cell in path]
+
+start(puzzle::Rover) = puzzle.start
+goal(puzzle::Rover) = puzzle.goal
+neighbours(puzzle::Rover, cell) = gridneighbours(puzzle.field, puzzle.step, cell)
+
+# a straight line without sand is always faster
+heuristic(puzzle::Rover) = (a, b) -> puzzle.step * distance(a, b)
+
+function options(puzzle::Rover)
+  (; field, step) = puzzle
+  return (; cost = (a, b) -> traveltime(field, step .* a, step .* b))
+end
+
+directionname((x, y)) = ("S", "", "N")[y + 2] * ("W", "", "E")[x + 2]
+moves(::Rover, path) = [directionname(b .- a) for (a, b) in zip(path, path[2:end])]
+
+function showstate(io::IO, puzzle::Rover, state)
+  (; field, step) = puzzle
+  function character(cell)
+    position = step .* cell
+    return if cell == state
+      '@'
+    elseif cell == puzzle.goal
+      'X'
+    elseif depth(field, position, position) > 0
+      '#'
+    else
+      slowness(field, position) > 1.5 ? '~' : '.'
+    end
+  end
+  columns, rows = floor.(Int, (field.width, field.height) ./ step)
+  # the first row is at the bottom
+  lines = [join(character((x, y)) for x = 0:columns) for y = rows:-1:0]
+  return print(io, join(lines, "\n"))
+end
+
+end # module

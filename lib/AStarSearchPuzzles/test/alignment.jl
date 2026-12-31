@@ -1,15 +1,10 @@
-# The example of the documentation. Its main part doesn't run when it's included.
-module AlignmentExample
-include(joinpath(dirname(@__DIR__), "examples", "alignment.jl"))
-end
-
 @testset "Sequence alignment" begin
-  using .AlignmentExample: BLOSUM62, GLOBINS, Problem, RESIDUES
-  using .AlignmentExample: aligned, align, columncost, columns, previouscolumns
-  using .AlignmentExample:
-    pairheuristic, pairsof, rows, score, showalignment, tripleheuristic
-  # other examples have a function with the same name
-  pack = AlignmentExample.pack
+  using AStarSearchPuzzles.AlignmentPuzzle:
+    BLOSUM62, GLOBINS, RESIDUES, aligned, columncost, columns, pairheuristic, pairsof
+  using AStarSearchPuzzles.AlignmentPuzzle:
+    previouscolumns, rows, score, showalignment, tripleheuristic
+  # other puzzles have a function with the same name
+  pack = AStarSearchPuzzles.AlignmentPuzzle.pack
 
   random_sequence(rng, lengths) = String(rand(rng, RESIDUES, rand(rng, lengths)))
 
@@ -48,7 +43,7 @@ end
 
   @testset "Moves" begin
     @test BLOSUM62 == BLOSUM62'
-    problem = Problem(["AR", "N", "WWW"]; gap = 8)
+    problem = Alignment(["AR", "N", "WWW"]; gap = 8)
     @test [aligned(problem.goal, i) for i = 1:3] == [2, 1, 3]
     @test problem.start == pack([0, 0, 0])
     cell = pack([1, 0, 3])
@@ -69,12 +64,12 @@ end
   end
 
   @testset "Wrong sequences" begin
-    @test_throws ArgumentError Problem(["A"])
-    @test_throws ArgumentError Problem(fill("A", 9))
-    @test_throws ArgumentError Problem(["A", "A"^256])
-    @test_throws ArgumentError Problem(["A", "a"])
+    @test_throws ArgumentError Alignment(["A"])
+    @test_throws ArgumentError Alignment(fill("A", 9))
+    @test_throws ArgumentError Alignment(["A", "A"^256])
+    @test_throws ArgumentError Alignment(["A", "a"])
     # the longest ones
-    problem = Problem(fill("W"^255, 8))
+    problem = Alignment(fill("W"^255, 8))
     @test problem.goal == typemax(UInt64)
     @test length(columns(problem, problem.start)) == 255
     @test columns(problem, problem.goal - 1) == [problem.goal]
@@ -83,7 +78,7 @@ end
   @testset "The heuristics are optimistic and consistent" begin
     rng = MersenneTwister(1)
     for n = 2:5, gap in (1, 8)
-      problem = Problem([random_sequence(rng, 0:4) for _ = 1:n]; gap)
+      problem = Alignment([random_sequence(rng, 0:4) for _ = 1:n]; gap)
       cells = allcells(problem)
       pairs, triples = pairheuristic(problem), tripleheuristic(problem)
       for heuristic in (pairs, triples)
@@ -102,7 +97,7 @@ end
   @testset "Each pair is in one group" begin
     for (n, triples) in ((2, 0), (3, 1), (4, 1), (5, 2), (6, 4), (7, 7), (8, 8))
       # with sequences this different every triple adds something to the estimate
-      problem = Problem([circshift(collect("ARNDCQEG"), i) for i = 1:n]; gap = 2)
+      problem = Alignment([circshift(collect("ARNDCQEG"), i) for i = 1:n]; gap = 2)
       heuristic = tripleheuristic(problem)
       used = [group.members for group in heuristic.pairs]
       for group in heuristic.triples
@@ -117,7 +112,7 @@ end
     rng = MersenneTwister(2)
     for (n, lengths) in ((2, 0:12), (3, 0:8), (4, 2:5)), gap in (1, 4, 8), _ = 1:3
       sequences = [random_sequence(rng, lengths) for _ = 1:n]
-      problem = Problem(sequences; gap)
+      problem = Alignment(sequences; gap)
       best = bestscore(sequences, gap)
       for heuristic in (pairheuristic(problem), tripleheuristic(problem)),
         (search, kwargs) in (
@@ -130,12 +125,13 @@ end
           (bidirectional_astar, (; predecessors = cell -> previouscolumns(problem, cell))),
         )
 
-        res = align(problem; heuristic, search, kwargs...)
+        res = solve(problem, search; heuristic, kwargs...)
         @test res.status == :success
         @test score(problem, res.cost) == best
         lines = rows(problem, res.path)
         @test replace.(lines, "-" => "") == sequences
         @test rowscore(lines, gap) == best
+        @test moves(problem, res.path) == map(join, zip(lines...))
       end
     end
   end
@@ -143,14 +139,14 @@ end
   @testset "Globins" begin
     names, sequences = first.(GLOBINS), last.(GLOBINS)
     @test length.(sequences) == [153, 141, 146, 148, 145, 142, 146, 141]
-    problem = Problem(sequences)
+    problem = Alignment(sequences)
     heuristic = tripleheuristic(problem)
-    best = align(problem; heuristic)
+    best = solve(problem; heuristic)
     @test score(problem, best.cost) == rowscore(rows(problem, best.path), 8) == 4469
     @test best.closedsetsize <
-          align(problem; heuristic = pairheuristic(problem)).closedsetsize ÷ 10
+          solve(problem; heuristic = pairheuristic(problem)).closedsetsize ÷ 10
 
-    weighted = align(problem; heuristic, weight = 1.01)
+    weighted = solve(problem; heuristic, weight = 1.01)
     @test best.cost <= weighted.cost <= 1.01 * best.cost
     @test weighted.closedsetsize < best.closedsetsize
 
@@ -161,5 +157,14 @@ end
     end
     @test count("MYG_ESCGI", text) == 2
     @test count('\n', text) == 2 * 9
+  end
+
+  @testset "Display" begin
+    problem = Alignment(["AR", "N", "WWW"])
+    @test repr("text/plain", problem) == "Alignment:\n|AR\n|N\n|WWW"
+    @test shown(problem, pack([1, 0, 3])) == "A|R\n|N\nWWW|"
+    # nothing to align
+    empty = Alignment(["", ""])
+    @test moves(empty, solve(empty).path) == []
   end
 end

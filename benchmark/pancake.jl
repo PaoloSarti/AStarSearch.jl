@@ -3,11 +3,8 @@ module BenchmarkAStarSearchPancake
 using BenchmarkTools
 using AStarSearch
 
-module PancakeExample
-include(joinpath(dirname(@__DIR__), "examples", "pancake.jl"))
-end
-
-using .PancakeExample: effort, flips, flipsize, pack, sortedstack
+push!(LOAD_PATH, joinpath(dirname(@__DIR__), "lib"))
+using AStarSearchPuzzles
 
 # Fixed stacks with the cost of their best solution: flipping more pancakes costs more
 const STACKS = [
@@ -16,9 +13,8 @@ const STACKS = [
   60 => [4, 7, 10, 2, 11, 5, 6, 9, 1, 8, 3, 12],
 ]
 
-function solve(search, start, best; weight)
-  goal = sortedstack(length(PancakeExample.unpack(start)))
-  res = search(flips, start, goal; heuristic = effort, cost = flipsize, weight)
+function check(search, puzzle, best; weight)
+  res = solve(puzzle, search; weight)
   @assert res.status == :success && best <= res.cost <= weight * best
   @assert search != anytime_astar || res.cost == best
   return res
@@ -34,9 +30,9 @@ for (name, search, weight) in (
   ),
   (best, sizes) in STACKS
 
-  start = pack(sizes)
+  puzzle = Pancakes(sizes; effort = true)
   suite[name]["$(length(sizes)) pancakes, cost $best"] = @benchmarkable(
-    solve($search, $start, $best; weight = $weight),
+    check($search, $puzzle, $best; weight = $weight),
     evals = 1,
     samples = 20,
     seconds = 5,

@@ -15,26 +15,59 @@ using AStarSearch
 using CommonSolve: CommonSolve, solve
 using PrecompileTools: @compile_workload
 
-export Puzzle, solve, moves
-export Hanoi, Sokoban, Puzzle15
+export Puzzle, solve, moves, showstate
+export Alignment, Hanoi, Maze, Pancakes, Planning, Puzzle15, Puzzle24
+export Rover, RubiksCube, Sokoban, Torus
 
 include("puzzle.jl")
 
 # Each puzzle has its own module, so that they can use the same names for different things
+include("alignment.jl")
 include("hanoi.jl")
-include("sokoban.jl")
+include("maze.jl")
 include("packedboard.jl")
+include("pancake.jl")
+include("planning.jl")
 include("puzzle15.jl")
+include("puzzle24.jl")
+include("rover.jl")
+include("rubik.jl")
+include("sokoban.jl")
+include("torus.jl")
 
+using .AlignmentPuzzle: Alignment
 using .HanoiPuzzle: Hanoi
-using .SokobanPuzzle: Sokoban
+using .MazePuzzle: Maze
+using .PancakePuzzle: Pancakes
+using .PlanningPuzzle: Planning
 using .FifteenPuzzle: Puzzle15
+using .TwentyFourPuzzle: Puzzle24
+using .RoverPuzzle: Rover
+using .RubikPuzzle: RubiksCube
+using .SokobanPuzzle: Sokoban
+using .TorusPuzzle: Torus
 
 # The types of the states and of the functions are known here, unlike in AStarSearch.jl, so the
-# search can already be compiled for each puzzle. The size of the puzzle doesn't matter
+# search can already be compiled for each puzzle. The size of the puzzle doesn't matter. The 24 puzzle
+# and the Rubik's Cube are left out, because their databases take too long to be made
 function solvesmall()
-  puzzles = (Hanoi(2), Sokoban("#####\n#@\$.#\n#####"), Puzzle15(2))
-  return map(puzzle -> moves(puzzle, solve(puzzle).path), puzzles)
+  puzzles = (
+    Alignment(["AR", "A", "R"]),
+    Hanoi(2),
+    Maze(2, 2),
+    Pancakes([2, 1, 3]),
+    Pancakes([2, 1, 3]; effort = true),
+    PlanningPuzzle.gripper(1),
+    Puzzle15(2),
+    Rover(RoverPuzzle.Field(1, 1, [], []), (0, 0), (1, 1)),
+    Sokoban("#####\n#@\$.#\n#####"),
+    Torus(1),
+  )
+  return map(puzzles) do puzzle
+    result = solve(puzzle)
+    foreach(state -> showstate(devnull, puzzle, state), result.path)
+    return moves(puzzle, result.path)
+  end
 end
 
 @compile_workload solvesmall()

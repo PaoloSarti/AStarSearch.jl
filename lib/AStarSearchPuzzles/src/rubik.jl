@@ -3,10 +3,14 @@
 # Find the fewest turns that solve a cube. A turn of a face by 90 degrees in either direction, or
 # by 180 degrees, counts as one: there are 18 of them, and about 4.3 * 10^19 cubes. Every cube can
 # be solved in at most 20 turns, but most of them need 17 or 18, that takes too long to be found
-# here: this example is for cubes scrambled with about 12 turns.
+# here: this puzzle is for cubes scrambled with about 12 turns.
 
-using Random
+module RubikPuzzle
+
 using AStarSearch
+using Random
+import ..AStarSearchPuzzles: Once, Puzzle
+import ..AStarSearchPuzzles: goal, heuristic, moves, neighbours, showstate, start
 
 # ---- Stickers and turns ----
 
@@ -92,12 +96,18 @@ turn(cube::Cube, t) = Cube(
   turnpieces(cube.edges, EDGETURNS, t, 12),
 )
 
-neighbours(cube::Cube) = [turn(cube, t) for t in eachindex(TURNS)]
+nextcubes(cube::Cube) = [turn(cube, t) for t in eachindex(TURNS)]
 
 # "R U2 F'": turn the right face clockwise, the upper one by 180 degrees and the front one
 # counterclockwise
-apply(cube::Cube, turns::AbstractString) =
-  foldl((c, name) -> turn(c, findfirst(==(name), TURNNAMES)), split(turns); init = cube)
+function apply(cube::Cube, turns::AbstractString)
+  for name in split(turns)
+    t = findfirst(==(name), TURNNAMES)
+    isnothing(t) && throw(ArgumentError("\"$name\" isn't one of $(join(TURNNAMES, ", "))"))
+    cube = turn(cube, t)
+  end
+  return cube
+end
 
 # ---- Pattern databases ----
 
@@ -132,7 +142,7 @@ struct CubeHeuristic{TCorners, TEdges}
   edges::Int # in each group
 end
 
-function CubeHeuristic(corners, edges)
+function CubeHeuristic(corners = 5, edges = 5)
   tasks = (
     Threads.@spawn(piecesdatabase(CORNERTURNS, 1, Val(3), Val(corners))),
     Threads.@spawn(piecesdatabase(EDGETURNS, 1, Val(2), Val(edges))),
@@ -169,11 +179,80 @@ function (heuristic::CubeHeuristic)(cube::Cube, goal::Cube)
   )
 end
 
-# ---- Scrambled cubes ----
+# ---- Drawing ----
+
+# The faces of the unfolded cube:
+#
+#     U
+#   L F R B
+#     D
+#
+# For each one: where it is, the center, and the directions of its rows and of its columns
+const NET = [
+  (0, 1, (0, 1, 0), (0, 0, 1), (1, 0, 0)),    # U
+  (1, 0, (-1, 0, 0), (0, -1, 0), (0, 0, 1)),  # L
+  (1, 1, (0, 0, 1), (0, -1, 0), (1, 0, 0)),   # F
+  (1, 2, (1, 0, 0), (0, -1, 0), (0, 0, -1)),  # R
+  (1, 3, (0, 0, -1), (0, -1, 0), (-1, 0, 0)), # B
+  (2, 1, (0, -1, 0), (0, 0, -1), (1, 0, 0)),  # D
+]
+
+# The name of the face that looks in a direction
+facename(direction) =
+  FACENAMES[findfirst(((axis, side),) -> direction[axis] == side, FACES)]
+
+# Which face each sticker belongs to, for all the positions and directions
+function colors(cube::Cube)
+  found = Dict((center, center) => facename(center) for (_, _, center, _, _) in NET)
+  for (places, stickers, size) in ((cube.corners, CORNERS, 3), (cube.edges, EDGES, 2))
+    for (i, (_, direction)) in enumerate(stickers)
+      piece, sticker = divrem(i - 1, size)
+      # the stickers of a piece are always in the same order, starting from the first one
+      position, rotation = divrem(place(places, piece + 1), size)
+      now = size * position + mod(rotation + sticker, size)
+      found[stickers[now + 1]] = facename(direction)
+    end
+  end
+  return found
+end
+
+function drawcube(io::IO, cube::Cube)
+  net = fill(' ', 9, 12)
+  found = colors(cube)
+  for (facerow, facecol, center, down, right) in NET, row = 1:3, col = 1:3
+    position = center .+ (row - 2) .* down .+ (col - 2) .* right
+    net[3facerow + row, 3facecol + col] = found[(position, center)]
+  end
+  return print(io, join((rstrip(join(row, " ")) for row in eachrow(net)), "\n"))
+end
+
+# ---- Puzzle ----
+
+"""
+    RubiksCube(turns::AbstractString)
+    RubiksCube(turns::Integer; rng = Random.default_rng())
+
+The Rubik's Cube, to solve with the fewest turns. The cube is the solved one after some turns, that can
+be written as in `"R U2 F'"` or random. A face can be turned clockwise (`R`), by 180 degrees (`R2`) or
+counterclockwise (`R'`): right, left, up, down, front and back are `R`, `L`, `U`, `D`, `F` and `B`.
+Up to 12 of them are usually solved in some seconds.
+
+A state says where each corner and edge is, and it is displayed as the unfolded cube. The heuristic
+is made of pattern databases, that take some seconds the first time, then all the cubes use the same
+ones. A move is the name of a turn: `join` them with spaces to get the solution in the usual format.
+
+Larger databases solve harder cubes: pass to `solve`
+`heuristic = AStarSearchPuzzles.RubikPuzzle.CubeHeuristic(7, 6)`, that needs some minutes to be made.
+"""
+struct RubiksCube <: Puzzle
+  cube::Cube
+end
+
+RubiksCube(turns::AbstractString) = RubiksCube(apply(SOLVED, turns))
+RubiksCube(turns::Integer; rng = Random.default_rng()) = RubiksCube(scramble(turns; rng))
 
 # Random turns, without turning the same face twice in a row
-function scramble(turns; seed = nothing)
-  rng = isnothing(seed) ? Random.default_rng() : MersenneTwister(seed)
+function scramble(turns; rng = Random.default_rng())
   names = String[]
   while length(names) < turns
     name = rand(rng, TURNNAMES)
@@ -182,37 +261,16 @@ function scramble(turns; seed = nothing)
   return join(names, " ")
 end
 
-# The names of the turns of a path
-describe(path) = join(
-  [TURNNAMES[findfirst(==(b), neighbours(a))] for (a, b) in zip(path, path[2:end])],
-  " ",
-)
+const DEFAULTHEURISTIC = Once(CubeHeuristic)
 
-# ---- Solver ----
+start(puzzle::RubiksCube) = puzzle.cube
+goal(::RubiksCube) = SOLVED
+neighbours(::RubiksCube, cube) = nextcubes(cube)
+heuristic(::RubiksCube) = DEFAULTHEURISTIC()
 
-function solve(cube::Cube, heuristic; search = astar, timeout = 30)
-  time = @elapsed result = search(neighbours, cube, SOLVED; heuristic, timeout)
-  solution = result.status == :success ? describe(result.path) : "not found"
-  println(
-    "$search: $solution ($(result.closedsetsize) cubes explored ",
-    "in $(round(time, digits = 2)) s)",
-  )
-  return result
-end
+moves(::RubiksCube, path) =
+  [TURNNAMES[findfirst(==(b), nextcubes(a))] for (a, b) in zip(path, path[2:end])]
 
-# julia --threads=auto rubik.jl [corners, up to 7] [edges in each group, up to 6]
-if abspath(PROGRAM_FILE) == @__FILE__
-  corners = parse(Int, get(ARGS, 1, "5"))
-  edges = parse(Int, get(ARGS, 2, "5"))
-  println("Making the pattern databases")
-  @time heuristic = CubeHeuristic(corners, edges)
+showstate(io::IO, ::RubiksCube, cube) = drawcube(io, cube)
 
-  for (turns, seed) in ((8, 1), (10, 3), (12, 2), (14, 3))
-    names = scramble(turns; seed)
-    cube = apply(SOLVED, names)
-    println("\n$names, at least $(heuristic(cube, SOLVED)) turns needed")
-    for search in (astar, bidirectional_astar)
-      solve(cube, heuristic; search)
-    end
-  end
-end
+end # module

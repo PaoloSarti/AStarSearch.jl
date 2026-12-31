@@ -132,7 +132,7 @@
     @test solve(solved).cost == 0
     @test Puzzle15(0) == solved
     @test repr("text/plain", solved) ==
-          "15 puzzle:\n  1  2  3  4\n  5  6  7  8\n  9 10 11 12\n 13 14 15   "
+          "Puzzle15:\n  1  2  3  4\n  5  6  7  8\n  9 10 11 12\n 13 14 15   "
 
     @test_throws ArgumentError Puzzle15(zeros(Int, 4, 4))
     @test_throws ArgumentError Puzzle15(reshape(0:8, 3, 3))

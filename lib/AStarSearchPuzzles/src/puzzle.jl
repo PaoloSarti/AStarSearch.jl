@@ -12,6 +12,8 @@ discs of [`Hanoi`](@ref), and these functions tell how to search its solution:
   - `AStarSearchPuzzles.options(puzzle)`: other arguments of the search, such as `cost` or `isgoal`,
     in a named tuple. It is empty by default
   - `moves(puzzle, path)`: the moves between the states of a path, see [`moves`](@ref)
+  - `showstate(io, puzzle, state)`: writes a state in a readable way, see [`showstate`](@ref). By
+    default it is displayed as any other value
 
 To add your own puzzle, make a type for it and define a method of these functions. Don't define
 `solve` or any other function of a package directly for the states: they are often plain numbers, or
@@ -32,6 +34,56 @@ The moves between the states of a path, such as the one in the result of [`solve
 vector with an element for each of them. Each puzzle has its own way to describe a move.
 """
 function moves end
+
+"""
+    showstate([io = stdout], puzzle::Puzzle, state)
+
+Print a state, such as the ones of the path in the result of [`solve`](@ref), in the same way as the
+puzzle itself. Many states are a single number, that isn't readable without the puzzle.
+
+```julia
+puzzle = Puzzle15(20)
+result = solve(puzzle)
+showstate(puzzle, result.path[2]) # after the first move
+```
+"""
+showstate(io::IO, ::Puzzle, state) = show(io, MIME("text/plain"), state)
+
+function showstate(puzzle::Puzzle, state)
+  showstate(stdout, puzzle, state)
+  return println()
+end
+
+# A puzzle is displayed as its initial state
+function Base.show(io::IO, ::MIME"text/plain", puzzle::Puzzle)
+  println(io, nameof(typeof(puzzle)), ":")
+  return showstate(io, puzzle, start(puzzle))
+end
+
+# The rows of a table of numbers, where 0 is the empty cell
+function printtable(io::IO, table)
+  lines = [join(lpad(n == 0 ? "" : n, 3) for n in row) for row in eachrow(table)]
+  return print(io, join(lines, "\n"))
+end
+
+# A value that takes long to compute: it is made the first time that it is needed, then it is kept
+struct Once{F}
+  make::F
+  lock::ReentrantLock
+  value::Ref{Any}
+end
+
+Once(make) = Once(make, ReentrantLock(), Ref{Any}(nothing))
+
+function (once::Once)()
+  return lock(once.lock) do
+    if isnothing(once.value[])
+      @info "Making the pattern databases. It is only needed once in each Julia session"
+      once.value[] = once.make()
+    end
+    return once.value[]
+  end
+end
 
 """
     solve(puzzle::Puzzle, algorithm = astar; kwargs...)

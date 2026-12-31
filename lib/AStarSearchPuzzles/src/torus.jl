@@ -1,7 +1,16 @@
+# Torus puzzle
+#
+# A grid full of tiles, where the only move is to shift a whole row or column by one cell: the tile that
+# falls off comes back on the opposite side, so the grid is like the surface of a torus.
+
+module TorusPuzzle
+
 using AStarSearch
 using Random
+import ..AStarSearchPuzzles: Puzzle, printtable
+import ..AStarSearchPuzzles: goal, heuristic, moves, neighbours, showstate, start
 
-# ---- Grid dimensions (change here for other sizes, up to 25 cells) ----
+# ---- Grid dimensions ----
 const ROWS = 4
 const COLS = 4
 const CELLS = ROWS * COLS
@@ -24,15 +33,6 @@ pack(grid) = sum(
 )
 unpack(board::Board) =
   [Int(tile(board, (r - 1) * COLS + c - 1)) + 1 for r = 1:ROWS, c = 1:COLS]
-
-function showboard(board::Board)
-  w = ndigits(CELLS) + 1
-  for row in eachrow(unpack(board))
-    println(join(lpad.(row, w)))
-  end
-  println()
-  return nothing
-end
 
 # ---- Goal state ----
 # Goal: grid[i,j] = (i-1)*COLS + j
@@ -156,7 +156,7 @@ end
 
 # Sum the tables of the groups, and keep the best among the different ways to split the tiles.
 # Admissible and consistent, but only for GOAL_STATE, that the tables are made for.
-function heuristic(board::Board, goal::Board)
+function torusheuristic(board::Board, goal::Board)
   cells = tilecells(board)
   best = 0
   for groups in TABLES
@@ -169,146 +169,54 @@ function heuristic(board::Board, goal::Board)
   return cld(best, MOVECOST)
 end
 
-# ---- Random puzzle generation ----
+# ---- Puzzle ----
 
-function random_torus(n_moves::Int; seed::Union{Int, Nothing} = nothing)
-  seed !== nothing && Random.seed!(seed)
+"""
+    Torus(grid::AbstractMatrix)
+    Torus(shuffles::Integer; rng = Random.default_rng())
+
+The torus puzzle: put in order the tiles from 1 to 16 of a 4x4 grid, by shifting a whole row or column
+by one cell. The tile that falls off comes back on the opposite side. The grid can be a matrix, or the
+solved one after some random moves.
+
+The states are grids packed in a `UInt64`, and the heuristic is made of pattern databases. A move is a
+string such as `"row 1 left"` or `"column 3 down"`.
+"""
+struct Torus <: Puzzle
+  board::Board
+  # a number alone would be ambiguous: the shuffles or a packed grid
+  global packedpuzzle(board::Board) = new(board)
+end
+
+function Torus(grid::AbstractMatrix)
+  size(grid) == (ROWS, COLS) && sort(vec(grid)) == 1:CELLS || throw(
+    ArgumentError("expected a $(ROWS)x$COLS matrix with the numbers from 1 to $CELLS"),
+  )
+  return packedpuzzle(pack(grid))
+end
+
+function Torus(shuffles::Integer; rng = Random.default_rng())
   board = GOAL_STATE
-  all_ops = vcat(
-    [(:row, i, d) for i = 1:ROWS for d in (-1, 1)],
-    [(:col, j, d) for j = 1:COLS for d in (-1, 1)],
-  )
-  for _ = 1:n_moves
-    (type, idx, dir) = rand(all_ops)
-    if type == :row
-      board = dir == 1 ? right(board, idx) : left(board, idx)
-    else
-      board = dir == 1 ? down(board, idx) : up(board, idx)
-    end
+  for _ = 1:shuffles
+    board = rand(rng, nextstates(board))
   end
-  return board
+  return packedpuzzle(board)
 end
 
-# ---- Move description (for solution printing) ----
+# The names of the moves, in the same order as the ones of `nextstates`
+const MOVENAMES = [
+  ["row $i $direction" for i = 1:ROWS for direction in ("left", "right")]
+  ["column $j $direction" for j = 1:COLS for direction in ("up", "down")]
+]
 
-function describe_move(s1::Board, s2::Board)
-  for i = 1:ROWS
-    left(s1, i) == s2 && return "Shift row $i LEFT"
-    right(s1, i) == s2 && return "Shift row $i RIGHT"
-  end
-  for j = 1:COLS
-    up(s1, j) == s2 && return "Shift col $j UP"
-    down(s1, j) == s2 && return "Shift col $j DOWN"
-  end
-  return "(no change)"
-end
+start(puzzle::Torus) = puzzle.board
+goal(::Torus) = GOAL_STATE
+neighbours(::Torus, board) = nextstates(board)
+heuristic(::Torus) = torusheuristic
 
-# ---- Solver ----
-#
-# h_weight    (≥ 1.0): Weighted A* — inflates heuristic by this factor.
-#             Guarantees solution cost ≤ h_weight × optimal.
-#             h_weight = 1.0 → standard A* (optimal).
-#
-# cost_weight (≤ 1.0): Deflates per-step cost contribution.
-#             At 0.0 → pure greedy best-first (no optimality guarantee).
+moves(::Torus, path) =
+  [MOVENAMES[findfirst(==(b), nextstates(a))] for (a, b) in zip(path, path[2:end])]
 
-function solve(
-  start::Board;
-  h_weight::Float64 = 1.0,
-  cost_weight::Float64 = 1.0,
-  timeout::Float64 = 30.0,
-  verbose::Bool = true,
-)
-  h0 = heuristic(start, GOAL_STATE)
-  if verbose
-    mode = if h_weight == 1.0 && cost_weight == 1.0
-      "standard A* (optimal)"
-    elseif cost_weight == 0.0
-      "greedy best-first (h only)"
-    else
-      "weighted: h×$(h_weight), g×$(cost_weight)"
-    end
-    println("[$mode]  h₀ = $h0")
-    showboard(start)
-  end
+showstate(io::IO, ::Torus, board) = printtable(io, unpack(board))
 
-  weighted_cost = (_, _) -> cost_weight
-
-  result = astar(
-    nextstates,
-    start,
-    GOAL_STATE;
-    heuristic = heuristic,
-    cost = weighted_cost,
-    weight = h_weight,
-    timeout = timeout,
-  )
-
-  n_moves = length(result.path) - 1
-
-  if result.status == :success
-    if verbose
-      println(
-        "Solved in $n_moves move(s)  [scaled cost=$(round(result.cost, digits = 2))]  states explored: $(result.closedsetsize)\n",
-      )
-      for i = 2:length(result.path)
-        move_desc = describe_move(result.path[i - 1], result.path[i])
-        println("Move $(i-1): $move_desc")
-        showboard(result.path[i])
-      end
-    end
-  elseif result.status == :timeout
-    verbose && println("Timeout after $(timeout)s — partial path: $n_moves moves")
-  else
-    verbose && println("No solution found: $(result.status)")
-  end
-
-  return result
-end
-
-if abspath(PROGRAM_FILE) == @__FILE__
-  println("=" ^ 50)
-  println("TEST 1: already at goal (expect 0 moves)")
-  println("=" ^ 50)
-  solve(GOAL_STATE)
-
-  println("=" ^ 50)
-  println("TEST 2: example from problem (row 1 shifted right ×2, expect 2 moves)")
-  println("=" ^ 50)
-  example = pack([
-    3 4 1 2
-    5 6 7 8
-    9 10 11 12
-    13 14 15 16
-  ])
-  solve(example)
-
-  println("=" ^ 50)
-  println("TEST 3: random puzzle scrambled with 10 moves (seed=42)")
-  println("=" ^ 50)
-  solve(random_torus(10; seed = 42))
-
-  println("=" ^ 50)
-  println("TEST 4: random puzzle scrambled with 15 moves (seed=7)")
-  println("=" ^ 50)
-  solve(random_torus(15; seed = 7))
-
-  println()
-  println("=" ^ 50)
-  println("SPEEDUP COMPARISON — 20-move scramble (seed=99)")
-  println("=" ^ 50)
-  hard = random_torus(20; seed = 99)
-
-  for (label, hw, cw) in [
-    ("standard A* (optimal)", 1.0, 1.0),
-    ("WA*  h×2   (≤2× optimal)", 2.0, 1.0),
-    ("WA*  h×5   (≤5× optimal)", 5.0, 1.0),
-    ("reduced cost ×0.5", 1.0, 0.5),
-    ("greedy best-first (cost=0)", 1.0, 0.0),
-  ]
-    print(rpad(label, 38))
-    r = solve(hard; h_weight = hw, cost_weight = cw, verbose = false)
-    n = length(r.path) - 1
-    println("  moves=$n  explored=$(r.closedsetsize)  status=$(r.status)")
-  end
-end
+end # module

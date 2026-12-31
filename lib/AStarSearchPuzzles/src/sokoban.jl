@@ -7,7 +7,8 @@
 module SokobanPuzzle
 
 using AStarSearch
-import ..AStarSearchPuzzles: Puzzle, goal, heuristic, moves, neighbours, options, start
+import ..AStarSearchPuzzles: Puzzle
+import ..AStarSearchPuzzles: goal, heuristic, moves, neighbours, options, showstate, start
 
 # ---- State representation ----
 
@@ -259,20 +260,19 @@ function moves(level::Sokoban, path)
   end
 end
 
-function Base.show(io::IO, ::MIME"text/plain", level::Sokoban)
+function drawlevel(io::IO, level::Sokoban, boxes, player)
   rows, columns =
     extrema(first.(Tuple.(level.places))), extrema(last.(Tuple.(level.places)))
   numbers = Dict(place => square for (square, place) in enumerate(level.places))
-  print(io, "Sokoban:")
   for row = (rows[1] - 1):(rows[2] + 1)
-    print(io, "\n")
+    row >= rows[1] && print(io, "\n")
     for column = (columns[1] - 1):(columns[2] + 1)
       square = get(numbers, CartesianIndex(row, column), 0)
       character = if square == 0
         '#'
-      elseif contains(level.start.boxes, square)
+      elseif contains(boxes, square)
         contains(level.goals, square) ? '*' : '$'
-      elseif square == level.player
+      elseif square == player
         contains(level.goals, square) ? '+' : '@'
       else
         contains(level.goals, square) ? '.' : ' '
@@ -281,6 +281,15 @@ function Base.show(io::IO, ::MIME"text/plain", level::Sokoban)
     end
   end
   return nothing
+end
+
+# The state only knows where the player can go, so the player is in the first one of those squares
+showstate(io::IO, level::Sokoban, state) = drawlevel(io, level, state.boxes, state.player)
+
+# the initial position is known
+function Base.show(io::IO, ::MIME"text/plain", level::Sokoban)
+  print(io, "Sokoban:\n")
+  return drawlevel(io, level, level.start.boxes, level.player)
 end
 
 # ---- Levels to solve ----

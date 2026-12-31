@@ -88,7 +88,7 @@ Each example has a page in the documentation, that explains how to represent the
 | [Path smoothing](https://paolosarti.github.io/AStarSearch.jl/dev/examples/smoothing/)            | A path on a grid, improved by an optimizer in a continuous space    |
 | [Planning](https://paolosarti.github.io/AStarSearch.jl/dev/examples/planning/)                   | Facts and actions, and a heuristic that is computed from them       |
 
-The Tower of Hanoi, the 15 puzzle and Sokoban are also in a package of their own, [AStarSearchPuzzles](https://paolosarti.github.io/AStarSearch.jl/dev/puzzles/), where `solve(Hanoi(8), idastar)` is enough to try them.
+They are all in a package of their own, [AStarSearchPuzzles](https://paolosarti.github.io/AStarSearch.jl/dev/puzzles/), where `solve(Hanoi(8), idastar)` is enough to try them.
 
 For grids, maps, graphs in memory or planning languages, see the [related packages](https://paolosarti.github.io/AStarSearch.jl/dev/related/).
 

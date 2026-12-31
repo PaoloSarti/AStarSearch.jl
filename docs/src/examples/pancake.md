@@ -2,7 +2,7 @@
 
 A stack of pancakes, all with a different size, has to be sorted with the smallest one on top. The only move is to put a spatula somewhere in the stack and to flip all the pancakes above it.
 
-It is a good problem to try [`weight`](@ref astar) and [`anytime_astar`](@ref), because it is easy to make it harder. The complete, runnable code can be found in [`examples/pancake.jl`](https://github.com/PaoloSarti/AStarSearch.jl/blob/main/examples/pancake.jl).
+It is a good problem to try [`weight`](@ref astar) and [`anytime_astar`](@ref), because it is easy to make it harder. This puzzle is in the [puzzles package](../puzzles.md), as `Pancakes`. The complete code can be found in [`pancake.jl`](https://github.com/PaoloSarti/AStarSearch.jl/blob/main/lib/AStarSearchPuzzles/src/pancake.jl).
 
 ## State Representation
 
@@ -52,10 +52,13 @@ end
 
 gaps(stack::Stack, goal::Stack) =
   count(position -> hasgap(stack, position), 1:stacksize(stack))
+```
 
-start = pack([3, 1, 5, 2, 4])
-goal = sortedstack(5)
-result = astar(flips, start, goal; heuristic = gaps)
+```julia
+using AStarSearch, AStarSearchPuzzles
+
+puzzle = Pancakes([3, 1, 5, 2, 4]) # from the top
+moves(puzzle, solve(puzzle).path)  # how many pancakes to flip each time
 ```
 
 This heuristic is so close to the real number of flips that the problem becomes easy: on ten random stacks of 15 pancakes `astar` never explored more than 541 states, out of more than a trillion.
@@ -77,8 +80,11 @@ function effort(stack::Stack, goal::Stack)
   isnothing(deepest) && return 0
   return max(deepest, 2) + 2(gaps(stack, goal) - 1)
 end
+```
 
-result = astar(flips, start, goal; heuristic = effort, cost = flipsize)
+```julia
+puzzle = Pancakes(12; effort = true) # a random stack
+result = solve(puzzle)
 ```
 
 This estimate is much further from the real cost, and the search much longer: on ten random stacks of 12 pancakes `astar` needs 27 seconds in total.
@@ -88,13 +94,13 @@ This estimate is much further from the real cost, and the search much longer: on
 If the best path isn't necessary, a `weight` greater than 1 makes the search faster. The cost is at most `weight` times the best one:
 
 ```julia
-result = astar(flips, start, goal; heuristic = effort, cost = flipsize, weight = 2)
+result = solve(puzzle; weight = 2)
 ```
 
 [`anytime_astar`](@ref) doesn't need to choose between a fast search and a good path: it finds a first path, and it improves it until the time is over.
 
 ```julia
-result = anytime_astar(flips, start, goal; heuristic = effort, cost = flipsize, timeout = 0.1)
+result = solve(puzzle, anytime_astar; timeout = 0.1)
 
 result.status # :success, a path was found
 result.cost

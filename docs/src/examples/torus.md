@@ -4,7 +4,7 @@ The **Torus Puzzle** is a sliding-tile puzzle played on an N×M grid containing 
 Unlike the classic 15-puzzle there is **no empty cell** — every cell is occupied.
 Rows and columns wrap around (cyclic shifts), so the grid behaves like the surface of a torus.
 
-The complete, runnable code can be found in [`examples/torus.jl`](https://github.com/PaoloSarti/AStarSearch.jl/blob/main/examples/torus.jl).
+This puzzle is in the [puzzles package](../puzzles.md), as `Torus`. The complete code can be found in [`torus.jl`](https://github.com/PaoloSarti/AStarSearch.jl/blob/main/lib/AStarSearchPuzzles/src/torus.jl).
 
 ## Problem Setup
 
@@ -225,7 +225,7 @@ end
 
 # Sum the tables of the groups, and keep the best among the different ways to split the tiles.
 # Admissible and consistent, but only for GOAL_STATE, that the tables are made for.
-function heuristic(board::Board, goal::Board)
+function torusheuristic(board::Board, goal::Board)
   cells = tilecells(board)
   best = 0
   for groups in TABLES
@@ -253,21 +253,26 @@ code of this page:
 | 100              | 2             | 10           | 85 s              | 3.3 s            |
 
 The best solutions of the grids scrambled with 100 moves only need 12 or 14 moves. Filling the
-tables takes about 0.3 seconds plus the compilation, once, when the example is loaded.
+tables takes about 0.3 seconds plus the compilation, once, when the package is installed.
 
 ## Solving the Puzzle
 
 ```julia
-using AStarSearch
+using AStarSearch, AStarSearchPuzzles
 
-result = astar(nextstates, start, GOAL_STATE; heuristic = heuristic)
+puzzle = Torus([
+  3 4 1 2
+  5 6 7 8
+  9 10 11 12
+  13 14 15 16
+])
 
-if result.status == :success
-  println("Solved in $(length(result.path) - 1) moves!")
-else
-  println("No solution found: $(result.status)")
-end
+result = solve(puzzle)
+result.cost # 2
+moves(puzzle, result.path) # ["row 1 left", "row 1 left"]
 ```
+
+`Torus(20)` is instead a grid shuffled with 20 random moves.
 
 ## Speedup via Weighted A\*
 
@@ -276,15 +281,15 @@ With `weight` you can trade optimality for speed:
 
 ```julia
 # usually much faster, solution at most 2× optimal
-result = astar(nextstates, start, GOAL_STATE; heuristic = heuristic, weight = 2)
+result = solve(puzzle; weight = 2)
 
 # the best solution found in 0.1 seconds
-result = anytime_astar(nextstates, start, GOAL_STATE; heuristic = heuristic, timeout = 0.1)
+result = solve(puzzle, anytime_astar; timeout = 0.1)
 ```
 
 With `cost = (_, _) -> 0` the search only follows the heuristic (greedy best-first search), but there is
 no guarantee on the length of the solution, and it isn't always faster than a `weight`. These are the
-results of the complete example on a grid scrambled with 20 moves:
+results on a grid scrambled with 20 moves:
 
 | Search            | Moves of the solution | States explored |
 |:----------------- |:--------------------- |:--------------- |
@@ -292,29 +297,3 @@ results of the complete example on a grid scrambled with 20 moves:
 | `weight = 2`      | 12                    | 55              |
 | `weight = 5`      | 22                    | 290             |
 | Greedy, no costs  | 32                    | 2678            |
-
-## Random Puzzle Generation
-
-```julia
-function random_torus(n_moves::Int; seed::Union{Int, Nothing} = nothing)
-  seed !== nothing && Random.seed!(seed)
-  board = GOAL_STATE
-  all_ops = vcat(
-    [(:row, i, d) for i = 1:ROWS for d in (-1, 1)],
-    [(:col, j, d) for j = 1:COLS for d in (-1, 1)],
-  )
-  for _ = 1:n_moves
-    (type, idx, dir) = rand(all_ops)
-    if type == :row
-      board = dir == 1 ? right(board, idx) : left(board, idx)
-    else
-      board = dir == 1 ? down(board, idx) : up(board, idx)
-    end
-  end
-  return board
-end
-
-# 10-move scramble, reproducible
-start = random_torus(10; seed = 42)
-result = astar(nextstates, start, GOAL_STATE; heuristic = heuristic)
-```

@@ -54,6 +54,9 @@
     @test (second, third) == (2 => 4, 1 => 4)
     @test moves(puzzle, path[1:1]) == []
 
+    @test repr("text/plain", puzzle) == "Hanoi:\n1 | 2 1\n2 |\n3 |\n4 |"
+    @test shown(puzzle, path[2]) in ("1 | 2\n2 | 1\n3 |\n4 |", "1 | 2\n2 |\n3 | 1\n4 |")
+
     @test_throws ArgumentError Hanoi(0)
     @test_throws ArgumentError Hanoi(33)
     @test AStarSearchPuzzles.goal(Hanoi(32)) == typemax(UInt64)

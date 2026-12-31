@@ -4,8 +4,12 @@
 # tile into the empty cell. There are about 8 * 10^24 boards that can be solved, and a random one
 # needs about 100 moves, so it takes a strong heuristic: the pattern databases.
 
-using Random
+module TwentyFourPuzzle
+
 using AStarSearch
+using Random
+import ..AStarSearchPuzzles: Once, Puzzle, printtable
+import ..AStarSearchPuzzles: goal, heuristic, moves, neighbours, showstate, start
 
 # ---- State representation ----
 
@@ -30,8 +34,8 @@ const GOAL = pack(permutedims(reshape([1:(CELLS - 1); 0], SIDE, SIDE)))
 
 # ---- Moves ----
 
-# The cells next to each one
-const ADJACENT = map(0:(CELLS - 1)) do cell
+# The cells next to another one
+function adjacentcells(cell)
   row, col = divrem(cell, SIDE)
   adjacent = Int[]
   row > 0 && push!(adjacent, cell - SIDE)
@@ -41,6 +45,8 @@ const ADJACENT = map(0:(CELLS - 1)) do cell
   return adjacent
 end
 
+const ADJACENT = map(adjacentcells, 0:(CELLS - 1))
+
 function emptycell(board::Board)
   cell = 0
   while tile(board, cell) != 0
@@ -49,7 +55,7 @@ function emptycell(board::Board)
   return cell
 end
 
-function neighbours(board::Board)
+function nextboards(board::Board)
   empty = emptycell(board)
   # the tile in `cell` goes to the empty cell, whose bits are all 0
   function move(cell)
@@ -139,10 +145,8 @@ const GROUPS = (
 const MIRROREDCELL = [SIDE * col + row for row = 0:(SIDE - 1) for col = 0:(SIDE - 1)]
 mirroredtile(tile) = MIRROREDCELL[tile] + 1
 
-"""
-The sum of the databases of some groups, that must have all the tiles exactly once. The same
-databases also estimate the mirrored board, and the result is the highest of the two sums.
-"""
+# The sum of the databases of some groups, that must have all the tiles exactly once. The same
+# databases also estimate the mirrored board, and the result is the highest of the two sums
 struct TileHeuristic{TGroups, TDatabases}
   groups::TGroups
   mirrored::TGroups
@@ -178,59 +182,62 @@ function (heuristic::TileHeuristic)(board::Board, goal::Board = GOAL)
   return max(direct, mirrored)
 end
 
-# ---- Random boards ----
+# ---- Puzzle ----
+
+"""
+    Puzzle24(table::AbstractMatrix)
+    Puzzle24(shuffles::Integer; rng = Random.default_rng())
+
+The 24 puzzle, the 5x5 version of `Puzzle15`. The board can be a matrix, where the empty cell
+is 0, or the solved one after some random moves. With `astar` up to about 80 of them are usually
+solved in some seconds, while most of the boards are out of reach.
+
+The states are boards packed in a `UInt128`, and the heuristic is made of pattern databases. They take
+100 MB and up to half a minute the first time, then all the puzzles use the same ones. A move is the
+number of the tile that slides.
+
+To use smaller databases, pass `heuristic = AStarSearchPuzzles.TwentyFourPuzzle.TileHeuristic(groups)`
+to `solve`, with other groups of tiles.
+"""
+struct Puzzle24 <: Puzzle
+  board::Board
+  # a number alone would be ambiguous: the shuffles or a packed board
+  global packedpuzzle(board::Board) = new(board)
+end
+
+function Puzzle24(table::AbstractMatrix)
+  size(table) == (SIDE, SIDE) && sort(vec(table)) == 0:(CELLS - 1) ||
+    throw(ArgumentError("expected a 5x5 matrix with the numbers from 0 to 24"))
+  issolvable(table) || throw(ArgumentError("this board can't be solved"))
+  return packedpuzzle(pack(table))
+end
 
 # Random moves from the goal, without undoing the last one
-function random_board(moves; seed = nothing)
-  rng = isnothing(seed) ? Random.default_rng() : MersenneTwister(seed)
+function Puzzle24(shuffles::Integer; rng = Random.default_rng())
   previous = board = GOAL
-  for _ = 1:moves
-    next = rand(rng, filter(!=(previous), neighbours(board)))
+  for _ = 1:shuffles
+    next = rand(rng, filter(!=(previous), nextboards(board)))
     previous, board = board, next
   end
-  return board
+  return packedpuzzle(board)
 end
 
-function showboard(board::Board)
-  for row in eachrow(unpack(board))
-    println(join(lpad.(replace(row, 0 => "."), 3)))
-  end
-  println()
-  return nothing
+# Moving a tile by a row makes it pass 4 others, so the pairs in the wrong order are always even
+function issolvable(table)
+  tiles = filter(!=(0), vec(permutedims(table)))
+  return iseven(count(tiles[i] > tiles[j] for j = 2:(CELLS - 1) for i = 1:(j - 1)))
 end
 
-# ---- Solver ----
+const DEFAULTHEURISTIC = Once(TileHeuristic)
 
-function solve(board::Board, heuristic; search = astar, timeout = 30)
-  time = @elapsed result = search(neighbours, board, GOAL; heuristic, timeout)
-  println(
-    "$search: $(result.status), $(result.cost) moves, ",
-    "$(result.closedsetsize) boards explored in $(round(time, digits = 2)) s",
-  )
-  return result
-end
+start(puzzle::Puzzle24) = puzzle.board
+goal(::Puzzle24) = GOAL
+neighbours(::Puzzle24, board) = nextboards(board)
+heuristic(::Puzzle24) = DEFAULTHEURISTIC()
 
-# julia --threads=auto 24puzzle.jl
-if abspath(PROGRAM_FILE) == @__FILE__
-  println("Making the pattern databases")
-  @time heuristic = TileHeuristic()
+# the tile that slides goes where the empty cell was
+moves(::Puzzle24, path) = [tile(b, emptycell(a)) for (a, b) in zip(path, path[2:end])]
 
-  for (moves, seed) in ((60, 1), (80, 1), (100, 3))
-    start = random_board(moves; seed)
-    println("\nShuffled with $moves moves, at least $(heuristic(start)) needed")
-    showboard(start)
-    for search in (astar, memory_bounded_astar)
-      solve(start, heuristic; search)
-    end
-  end
+showstate(io::IO, ::Puzzle24, board) = printtable(io, unpack(board))
 
-  # the best path is too hard to find, but not a good one
-  println("\nShuffled with 10000 moves")
-  board = random_board(10_000; seed = 1)
-  showboard(board)
-  for timeout in (1, 10)
-    result = anytime_astar(neighbours, board, GOAL; heuristic, timeout)
-    bound = round(result.bound, digits = 2)
-    println("after $timeout s: $(result.cost) moves, at most $bound times the best")
-  end
-end
+end # module

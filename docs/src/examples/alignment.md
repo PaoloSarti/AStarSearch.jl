@@ -11,7 +11,7 @@ MYG_MUSAN   V---DWEK--VNSVWSAVESDLTAIGQNILLRLFEQYPESQNHFPKFKNK-SLGELKDTADIKAQADT
 
 With two sequences it only takes a small table. With more of them the table is too large, about 10^17 entries for 8 globins, but it is also a shortest path problem, where A\* only visits a tiny part of it. It is different from the puzzles: the moves have many different costs, there are up to 255 of them in each state, and a huge number of paths leads to the same states.
 
-The complete, runnable code can be found in [`examples/alignment.jl`](https://github.com/PaoloSarti/AStarSearch.jl/blob/main/examples/alignment.jl).
+This puzzle is in the [puzzles package](../puzzles.md), as `Alignment`. The complete code can be found in [`alignment.jl`](https://github.com/PaoloSarti/AStarSearch.jl/blob/main/lib/AStarSearchPuzzles/src/alignment.jl).
 
 ## Costs
 
@@ -43,7 +43,7 @@ A move adds a column to the alignment. Each sequence puts there its next residue
 
 ```julia
 # A 1 for each sequence that satisfies the condition
-flags(condition, problem::Problem) =
+flags(condition, problem::Alignment) =
   sum(i -> Cell(condition(i)) << 8(i - 1), eachindex(problem.sequences))
 
 # All the ways to choose at least one of the sequences that have a 1 in `available`
@@ -59,7 +59,7 @@ end
 
 # A move adds a column: each sequence puts there either its next residue or a gap, but at least one
 # has a residue
-function columns(problem::Problem, cell::Cell)
+function columns(problem::Alignment, cell::Cell)
   unfinished = flags(i -> aligned(cell, i) < aligned(problem.goal, i), problem)
   next = choices(unfinished)
   next .+= cell
@@ -67,13 +67,13 @@ function columns(problem::Problem, cell::Cell)
 end
 
 # The opposite, that is only needed to search from the goal
-function previouscolumns(problem::Problem, cell::Cell)
+function previouscolumns(problem::Alignment, cell::Cell)
   started = flags(i -> aligned(cell, i) > 0, problem)
   return cell .- choices(started)
 end
 
 # The sum of the costs of all the pairs of sequences. Two gaps cost nothing
-function columncost(problem::Problem, from::Cell, to::Cell)
+function columncost(problem::Alignment, from::Cell, to::Cell)
   sequences = problem.sequences
   moved = to - from
   residues = count_ones(moved)
@@ -172,7 +172,7 @@ There are many ways to choose the triples. The best ones are those that add the 
 # Three sequences together cost at least as much as their three pairs: this difference is what a
 # triple adds to the estimate. Choose the triples that add the most at the start, without using a
 # pair twice
-function tripleheuristic(problem::Problem)
+function tripleheuristic(problem::Alignment)
   n = length(problem.sequences)
   pairs = allpairs(problem)
   paircost = Dict(group.members => group(problem.start) for group in pairs)
@@ -219,25 +219,13 @@ These are the states explored by `astar` and the time, for the first proteins in
 ## Solving It
 
 ```julia
-function align(
-  problem::Problem;
-  heuristic = tripleheuristic(problem),
-  search = astar,
-  kwargs...,
-)
-  return search(
-    cell -> columns(problem, cell),
-    problem.start,
-    problem.goal;
-    heuristic,
-    cost = (from, to) -> columncost(problem, from, to),
-    kwargs...,
-  )
-end
+using AStarSearch, AStarSearchPuzzles
+using AStarSearchPuzzles.AlignmentPuzzle: score, showalignment
 
-problem = Problem(["VLSPADKTNVKTAW", "VHLSGGEKSAVTNL", "VDWEKVNSVWSAV"]; gap = 8)
-result = align(problem)
+problem = Alignment(["VLSPADKTNVKTAW", "VHLSGGEKSAVTNL", "VDWEKVNSVWSAV"]; gap = 8)
+result = solve(problem)
 score(problem, result.cost)
+showalignment(problem, result.path; names = ["HBA", "HBB", "MYG"])
 ```
 
 A lower penalty for the gaps makes the problem harder, because there are more alignments with nearly the same cost.
@@ -258,7 +246,7 @@ Time to align the globins with the heuristic from triples, without the tables:
   - [`parallel_astar`](@ref) is about 4 times faster than `astar`, but it isn't worth it when the search only takes a few milliseconds
   - A [`weight`](@ref astar) just over 1 is enough. The heuristic is already more than 99% of the cost, and with 1.01 the cost is less than 0.05% more than the best one. Higher weights don't make it much faster, and the alignments are worse
   - [`idastar`](@ref) is a bad fit, because many paths lead to the same states and the costs are almost all different
-  - [`bidirectional_astar`](@ref) needs the `predecessors`, and it's slower than `astar` because the heuristic is strong
+  - [`bidirectional_astar`](@ref) needs `predecessors = cell -> previouscolumns(problem, cell)`, and it's slower than `astar` because the heuristic is strong
 
 ### Saving Memory
 
@@ -267,7 +255,7 @@ Each explored state has up to 255 neighbours, and most of them are too expensive
 [`anytime_astar`](@ref) ignores the states that can't improve the best path found. If it starts from a low weight, that path is good from the beginning and nearly all the useless states are never stored. The default of 3 doesn't save any memory here, because the first path is too far from the best one:
 
 ```julia
-align(problem; search = anytime_astar, weight = 1.02)
+solve(problem, anytime_astar; weight = 1.02)
 ```
 
 | Proteins | Gap penalty | Memory of `astar` | Memory of `anytime_astar`, `weight = 1.02` |
@@ -279,8 +267,9 @@ align(problem; search = anytime_astar, weight = 1.02)
 `astar` can do the same if it already knows an alignment, whose cost is the [`upperbound`](@ref "Starting from a Known Path"). A search with a `weight` finds a good one in a few milliseconds:
 
 ```julia
-known = align(problem; heuristic, weight = 1.02)
-better = align(problem; heuristic, upperbound = known.cost)
+heuristic = AStarSearchPuzzles.heuristic(problem) # to make the tables only once
+known = solve(problem; heuristic, weight = 1.02)
+better = solve(problem; heuristic, upperbound = known.cost)
 ```
 
 With 8 proteins and a penalty of 5, this leaves 116,000 states in the open set instead of 913,000.
@@ -288,17 +277,17 @@ With 8 proteins and a penalty of 5, this leaves 116,000 states in the open set i
 With 8 proteins and a penalty of 3 the same bound also makes the search fit in memory. With 4 threads, `parallel_astar` finds the best alignment, that costs 43,075, in about a minute with less than 4 GB:
 
 ```julia
-known = align(problem; heuristic, weight = 1.02)
-best = align(problem; heuristic, search = parallel_astar, upperbound = known.cost)
+known = solve(problem; heuristic, weight = 1.02)
+best = solve(problem, parallel_astar; heuristic, upperbound = known.cost)
 ```
 
 Harder problems, such as more proteins or a lower penalty, can need more memory than there is. [`disk_astar`](@ref) keeps the states on the disk, so the limit becomes the time. It needs about 3 minutes for this one, with a `maxmemory` of 500 MB:
 
 ```julia
-best = align(
-  problem;
+best = solve(
+  problem,
+  disk_astar;
   heuristic,
-  search = disk_astar,
   upperbound = known.cost,
   folder = "/data",
   maxmemory = 500 * 10^6,

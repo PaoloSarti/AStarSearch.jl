@@ -3,12 +3,9 @@ module BenchmarkAStarSearchRubik
 using BenchmarkTools
 using AStarSearch
 
-module RubikExample
-include(joinpath(dirname(@__DIR__), "examples", "rubik.jl"))
-end
-
-using .RubikExample: CubeHeuristic, EDGETURNS, SOLVED
-using .RubikExample: apply, neighbours, piecesdatabase
+push!(LOAD_PATH, joinpath(dirname(@__DIR__), "lib"))
+using AStarSearchPuzzles
+using AStarSearchPuzzles.RubikPuzzle: CubeHeuristic, EDGETURNS, piecesdatabase
 
 const HEURISTIC = CubeHeuristic(5, 5)
 
@@ -19,8 +16,8 @@ const CUBES = [
   12 => "L2 U L F' L2 U B' F D' B F' U'",
 ]
 
-function solve(search, start, best)
-  res = search(neighbours, start, SOLVED; heuristic = HEURISTIC)
+function check(search, puzzle, best)
+  res = solve(puzzle, search; heuristic = HEURISTIC)
   @assert res.status == :success && res.cost == best
   return res
 end
@@ -30,9 +27,9 @@ suite = BenchmarkGroup()
 for search in (astar, idastar, memory_bounded_astar, bidirectional_astar),
   (best, turns) in CUBES
 
-  start = apply(SOLVED, turns)
+  puzzle = RubiksCube(turns)
   suite[string(search)]["$best turns"] =
-    @benchmarkable(solve($search, $start, $best), evals = 1, samples = 20, seconds = 5,)
+    @benchmarkable(check($search, $puzzle, $best), evals = 1, samples = 20, seconds = 5,)
 end
 
 suite["pattern database, 4 edges"] = @benchmarkable(

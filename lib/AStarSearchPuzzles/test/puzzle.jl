@@ -39,10 +39,32 @@ AStarSearchPuzzles.moves(::Steps, path) = diff(path)
     @test all(method -> fieldtype(method.sig, 2) <: Puzzle, own)
   end
 
+  @testset "Display" begin
+    # by default the states are displayed as any other value
+    @test repr("text/plain", puzzle) == "Steps:\n0"
+    @test shown(puzzle, 3) == "3"
+    # without an io it prints a whole line
+    printed = mktemp() do _, io
+      redirect_stdout(() -> showstate(puzzle, 3), io)
+      seekstart(io)
+      return read(io, String)
+    end
+    @test printed == "3\n"
+  end
+
+  @testset "Slow values are made once" begin
+    count = Ref(0)
+    once = AStarSearchPuzzles.Once(() -> count[] += 1)
+    @test count[] == 0
+    # also when more threads need it at the same time, and only the first one says it
+    results = @test_logs (:info, r"databases") fetch.([Threads.@spawn(once()) for _ = 1:10])
+    @test results == fill(1, 10)
+  end
+
   @testset "Precompiled searches" begin
-    hanoi, sokoban, puzzle15 = AStarSearchPuzzles.solvesmall()
-    @test length(hanoi) == 3
-    @test sokoban == ["R"]
-    @test length(puzzle15) in (0, 2)
+    solutions = AStarSearchPuzzles.solvesmall()
+    @test length(solutions[2]) == 3 # two discs
+    @test ["R"] in solutions        # Sokoban
+    @test all(solution -> solution isa Vector, solutions)
   end
 end

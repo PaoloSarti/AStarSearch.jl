@@ -1,6 +1,6 @@
 # Maze Pathfinding Example
 
-This example shows how to use AStarSearch.jl to solve a simple maze pathfinding problem. The complete code can be found in the [`examples/maze.jl`](https://github.com/PaoloSarti/AStarSearch.jl/blob/main/examples/maze.jl) file in the repository.
+This example shows how to use AStarSearch.jl to solve a simple maze pathfinding problem. This puzzle is in the [puzzles package](../puzzles.md), as `Maze`. The complete code can be found in [`maze.jl`](https://github.com/PaoloSarti/AStarSearch.jl/blob/main/lib/AStarSearchPuzzles/src/maze.jl).
 
 We'll represent the maze as a 2D grid where `true` represents walls and `false` represents open paths.
 
@@ -21,13 +21,13 @@ const DIRECTIONS = [UP, DOWN, LEFT, RIGHT]
 For each position in the maze, we need to generate valid neighboring positions:
 
 ```julia
-function mazeneighbours(maze, p)
-  res = CartesianIndex[]
-  for d in DIRECTIONS
-    n = p + d
+function mazeneighbours(walls, place)
+  res = CartesianIndex{2}[]
+  for direction in DIRECTIONS
+    next = place + direction
     # Check if neighbor is within bounds and not a wall
-    if 1 ≤ n[1] ≤ size(maze)[1] && 1 ≤ n[2] ≤ size(maze)[2] && !maze[n]
-      push!(res, n)
+    if checkbounds(Bool, walls, next) && !walls[next]
+      push!(res, next)
     end
   end
   return res
@@ -39,7 +39,7 @@ end
 We'll use Manhattan distance as our heuristic:
 
 ```julia
-manhattan(p, s) = abs(p[1] - s[1]) + abs(p[2] - s[2])
+manhattan(a, b) = abs(a[1] - b[1]) + abs(a[2] - b[2])
 ```
 
 ## Solving the Maze
@@ -62,13 +62,8 @@ maze = [
 start = CartesianIndex(1, 1)
 goal = CartesianIndex(1, 5)
 
-# Helper function to solve the maze
-function solvemaze(m, s, g)
-  return astar(p -> mazeneighbours(m, p), s, g; heuristic = manhattan)
-end
-
 # Find the path
-result = solvemaze(maze, start, goal)
+result = astar(place -> mazeneighbours(maze, place), start, goal; heuristic = manhattan)
 
 if result.status == :success
   println("Path found with length $(result.cost)!")
@@ -81,43 +76,40 @@ else
 end
 ```
 
-## Visualizing the Solution
+## With the Puzzles Package
 
-Here's a simple way to visualize the path in the maze:
+The [puzzles package](../puzzles.md) already has all of this:
 
 ```julia
-function printmaze(maze, path)
-  chars = fill('.', size(maze))
-  chars[maze] .= '█'
+using AStarSearch, AStarSearchPuzzles
 
-  # Mark the path with numbers
-  for (i, pos) in enumerate(path)
-    chars[pos] = '*'
-  end
-
-  # Print the maze
-  for row in eachrow(chars)
-    println(join(row))
-  end
-end
-
-# Example visualization
-printmaze(maze, result.path)
+puzzle = Maze(maze, start, goal)
+result = solve(puzzle)
+moves(puzzle, result.path) # ["down", "down", "down", "right", ...]
 ```
 
-This will produce output like:
+It can also make random mazes and print the solution:
+
+```julia
+puzzle = Maze(4, 9)
+AStarSearchPuzzles.MazePuzzle.showpath(puzzle, solve(puzzle).path)
+```
 
 ```
-*.█**
-*█**.
-*█*.█
-***██
-█.█..
+###################
+#*  #       #   # #
+#*# ####### # ### #
+#*#     #   # #   #
+#*##### # ### # ###
+#***#     #   #   #
+# #*####### ##### #
+# #***************#
+###################
 ```
 
 ## Visual Example
 
-The example code includes a function to generate and visualize random mazes with their solutions using GLMakie:
+[`examples/maze.jl`](https://github.com/PaoloSarti/AStarSearch.jl/blob/main/examples/maze.jl) draws the solution of a random maze with Makie:
 
 ![Solved Maze](./solved_maze.png)
 
