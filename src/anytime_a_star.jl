@@ -330,10 +330,10 @@ function anytime_astar(
   hashfn = nothing,
 )
   key = _choosekey(key, hashfn)
-  if !(weight >= 1)
-    throw(ArgumentError("the weight has to be at least 1, got $weight"))
+  if !(1 <= weight < Inf)
+    throw(ArgumentError("the weight has to be at least 1 and finite, got $weight"))
   end
-  start_time = time()
+  start_time = _starttime(timeout)
   # the weight is applied later, because it changes
   checkedheuristic = _checked(heuristic)
   start_heuristic = checkedheuristic(start, goal)

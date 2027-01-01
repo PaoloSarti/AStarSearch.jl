@@ -9,6 +9,9 @@ discs of [`Hanoi`](@ref), and these functions tell how to search its solution:
   - `AStarSearchPuzzles.neighbours(puzzle, state)`: the states that can be reached with a move
   - `AStarSearchPuzzles.heuristic(puzzle)`: a function of a state and the goal that estimates the
     cost between them. It is called once for each search, so it can prepare some tables
+  - `AStarSearchPuzzles.predecessors(puzzle, state)`: the states that can reach this one with a move,
+    for `bidirectional_astar`. By default they are the neighbours, that is wrong if some moves can't
+    be undone
   - `AStarSearchPuzzles.options(puzzle)`: other arguments of the search, such as `cost` or `isgoal`,
     in a named tuple. It is empty by default
   - `moves(puzzle, path)`: the moves between the states of a path, see [`moves`](@ref)
@@ -25,7 +28,13 @@ function start end
 function goal end
 function neighbours end
 function heuristic end
+predecessors(puzzle::Puzzle, state) = neighbours(puzzle, state)
 options(::Puzzle) = (;)
+
+# The arguments that only some of the algorithms know
+algorithmoptions(::Puzzle, algorithm) = (;)
+algorithmoptions(puzzle::Puzzle, ::typeof(bidirectional_astar)) =
+  (; predecessors = state -> predecessors(puzzle, state))
 
 """
     moves(puzzle::Puzzle, path)
@@ -113,6 +122,7 @@ function CommonSolve.solve(
     goal(puzzle);
     heuristic,
     options(puzzle)...,
+    algorithmoptions(puzzle, algorithm)...,
     kwargs...,
   )
 end

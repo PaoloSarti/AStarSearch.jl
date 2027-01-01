@@ -158,7 +158,7 @@ With a `weight` greater than 1 or `reopen_closedset = true` each side is instead
 The second search has some requirements:
 
   - The goal has to be a state, not a condition checked by `isgoal`
-  - If some moves can't be undone, it needs to know from which states a state can be reached:
+  - If some moves can't be undone, it needs to know from which states a state can be reached. Otherwise it uses the `neighbours` for the second search too, and it can return `:nopath` even if there is a path:
 
 ```julia
 # n can become n + 1 or 2n
@@ -225,6 +225,8 @@ For example, on the alignment of proteins with a gap penalty of 3, with 4 thread
 | 8 proteins                          | 2 min, 2.1 GB       | 3 min, 0.9 GB   | 500 MB      |
 | 9 proteins                          | 14 min, 7.5 GB      | 21 min, 1.1 GB  | 500 MB      |
 | 10 proteins                         | more than 14 GB     | 87 min, 2.6 GB  | 2 GB        |
+
+The peak of `parallel_astar` also depends on how often Julia collects the garbage: with 8 proteins it can be twice as high, and the search faster, if there is a lot of free memory (see the [sequence alignment example](examples/alignment.md)).
 
 The memory of `disk_astar` doesn't grow with the search: with 10 proteins it was the same from the first quarter of an hour to the end. About 0.6 GB of it are of Julia and the tables of the heuristic. The files took up to 23 GB, but in total it wrote 290 GB, because each path to a state is written before knowing if it is useful.
 

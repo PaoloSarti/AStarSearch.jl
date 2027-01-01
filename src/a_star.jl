@@ -46,7 +46,7 @@ return it, except [`anytime_astar`](@ref).
 - `status::Symbol`: Search result - `:success`, `:timeout`, or `:nopath`
 - `path::Vector{TState}`: Sequence of states from start to goal (or best found)
 - `cost::TCost`: Total cost of the path
-- `closedsetsize::Int64`: Number of states explored (size of closed set)
+- `closedsetsize::Int64`: Number of states explored (size of closed set). Without a closed set the same state can be counted more than once
 - `opensetsize::Int64`: Number of states still to explore when search ended
 """
 struct AStarResult{TState, TCost <: Number}
@@ -224,9 +224,8 @@ function _astar!(
     end
 
     closed[index] = true
-    if enable_closedset
-      astar_state.closedsetsize += 1
-    else
+    astar_state.closedsetsize += 1
+    if !enable_closedset
       _delete!(indexes, nodes, key(node.data))
     end
 
@@ -360,7 +359,7 @@ It returns a structure in which the `status` field is a Symbol that can be eithe
 The other fields are:
 - `path`: an array of states from the start state to the goal or the best found state
 - `cost`: the cost of the returned path
-- `closedsetsize`: how many states the algorithm tested if they were a goal (size of the closed set)
+- `closedsetsize`: how many states the algorithm explored (size of the closed set). If `enable_closedset` is false the same state can be counted more than once
 - `opensetsize`: how many states were still in the open set when the algorithm ended
 
 # Arguments
@@ -400,7 +399,7 @@ function astar(
   hashfn = nothing,
 )
   key = _choosekey(key, hashfn)
-  start_time = time()
+  start_time = _starttime(timeout)
   limits = CostLimits(maxcost, upperbound)
   heuristicweight = _checkweight(weight)
   checkedheuristic = _checked(heuristic)

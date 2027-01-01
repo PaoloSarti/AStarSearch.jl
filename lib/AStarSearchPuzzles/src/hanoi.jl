@@ -76,15 +76,28 @@ function distances(discs)
   return table
 end
 
-# Pattern databases: split the discs in two groups, the `small` smallest ones and the others. The
-# moves of a group are at least the ones needed if the other didn't exist, and each move belongs to
-# only one group, so they can be summed. It is only valid to reach the last peg
-function hanoiheuristic(discs, small = min(discs - 1, 8))
-  smalltable = distances(small)
-  bigtable = distances(discs - small)
-  mask = lastpeg(small)
+# The discs are split in groups of consecutive ones, from the smallest: the first has `small` of them,
+# and the others up to `largest`, because their tables have 4^largest entries
+function groupsizes(discs, small, largest)
+  sizes = [small]
+  while sum(sizes) < discs
+    push!(sizes, min(discs - sum(sizes), largest))
+  end
+  return sizes
+end
+
+# Pattern databases: the moves of a group are at least the ones needed if the others didn't exist, and
+# each move belongs to only one group, so they can be summed. It is only valid to reach the last peg
+function hanoiheuristic(discs, small = min(discs - 1, 8); largest = 12)
+  sizes = groupsizes(discs, small, largest)
+  tables = Dict(size => distances(size) for size in unique(sizes))
+  # each group with the number of its first bit in the state
+  groups = [
+    (; table = tables[size], mask = lastpeg(size), shift) for
+    (size, shift) in zip(sizes, 2 .* (cumsum(sizes) .- sizes))
+  ]
   return (state, goal) ->
-    Int(smalltable[(state & mask) + 1]) + Int(bigtable[(state >> 2small) + 1])
+    sum(group -> Int(group.table[((state >> group.shift) & group.mask) + 1]), groups)
 end
 
 # ---- Puzzle ----

@@ -287,7 +287,7 @@ _contains(bucket::DiskBucket, hash) = (hash ⊻ bucket.prefix) >> (64 - bucket.d
 end
 
 @inline _f(node::DiskAStarNode{TState, TCost}, weight) where {TState, TCost} =
-  convert(TCost, node.g + weight * node.h)
+  convert(TCost, node.g + _applyweight(weight, node.h))
 
 ## Files
 
@@ -1168,7 +1168,7 @@ function disk_astar(
 )
   ntasks >= 1 || throw(ArgumentError("ntasks must be at least 1, not $ntasks"))
   maxmemory > 0 || throw(ArgumentError("maxmemory must be positive, not $maxmemory"))
-  start_time = time()
+  start_time = _starttime(timeout)
   heuristicweight = _checkweight(weight)
   checkedheuristic = _checked(heuristic)
   start_heuristic = checkedheuristic(start, goal)

@@ -85,8 +85,9 @@ end
 
 # The goal only has the facts that matter, the others can be either true or false
 function Planning(actions, start, goal)
-  facts =
-    unique([start; goal; reduce(vcat, [[a.needs; a.adds; a.removes] for a in actions])])
+  isempty(goal) && throw(ArgumentError("the goal has to contain at least a fact"))
+  used = [[a.needs; a.adds; a.removes] for a in actions]
+  facts = unique([start; goal; reduce(vcat, used; init = String[])])
   length(facts) <= MAXFACTS ||
     throw(ArgumentError("$(length(facts)) facts, but there can only be $MAXFACTS"))
   numbers = Dict(fact => i for (i, fact) in enumerate(facts))

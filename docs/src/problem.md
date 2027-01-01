@@ -129,7 +129,7 @@ The search functions return a structure with these fields:
       + `:nopath`: the search ended without finding a path to the goal
   - `path`: the states from the start to the goal. If the goal wasn't reached, the variants of A* return the path to the state with the lowest heuristic
   - `cost`: the cost of `path`. The uninformed searches compute it with your `cost` function too, but they don't try to lower it
-  - `closedsetsize`: how many states were explored
+  - `closedsetsize`: how many states were explored. Some searches explore the same state more than once, and so do all of them with `enable_closedset = false`: then it is counted each time
   - `opensetsize`: how many states were still open when the search ended
 
 The REPL only displays a summary, with the first and the last state of the path: use `result.path` to see all of them.

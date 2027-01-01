@@ -62,15 +62,27 @@ function distances(discs)
 end
 ```
 
-Then the discs are split in two groups. The moves of a group are at least the ones needed if the other didn't exist, and each move belongs to only one group, so the two numbers can be summed and the result is still optimistic:
+The table has an entry for each of the 4^n states of n discs, so the discs are split in groups, that are two up to 20 discs: the 8 smallest ones, then up to 12 in each of the others. The moves of a group are at least the ones needed if the others didn't exist, and each move belongs to only one group, so the numbers can be summed and the result is still optimistic:
 
 ```julia
-function hanoiheuristic(discs, small = min(discs - 1, 8))
-  smalltable = distances(small)
-  bigtable = distances(discs - small)
-  mask = lastpeg(small)
+function groupsizes(discs, small, largest)
+  sizes = [small]
+  while sum(sizes) < discs
+    push!(sizes, min(discs - sum(sizes), largest))
+  end
+  return sizes
+end
+
+function hanoiheuristic(discs, small = min(discs - 1, 8); largest = 12)
+  sizes = groupsizes(discs, small, largest)
+  tables = Dict(size => distances(size) for size in unique(sizes))
+  # each group with the number of its first bit in the state
+  groups = [
+    (; table = tables[size], mask = lastpeg(size), shift) for
+    (size, shift) in zip(sizes, 2 .* (cumsum(sizes) .- sizes))
+  ]
   return (state, goal) ->
-    Int(smalltable[(state & mask) + 1]) + Int(bigtable[(state >> 2small) + 1])
+    sum(group -> Int(group.table[((state >> group.shift) & group.mask) + 1]), groups)
 end
 ```
 

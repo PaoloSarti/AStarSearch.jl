@@ -5,6 +5,20 @@
     return sum((cost(a, b) for (a, b) in zip(path, path[2:end])); init = 0)
   end
 
+  @testset "the start is always expanded" begin
+    # without the heuristic the search doesn't depend on its value
+    heuristic(n, goal) = n == 0 ? Inf : 0.0
+    line(n) = [n - 1, n + 1]
+    for search in
+        (astar, parallel_astar, (args...; kw...) -> disk_astar(args...; folder, kw...)),
+      weight in (0, 1)
+
+      res = search(line, 0, 5; heuristic, weight)
+      @test res.status == :success
+      @test res.cost == 5
+    end
+  end
+
   # so little memory that only 32 states of a bucket can be in it
   tiny = 1
 
@@ -178,6 +192,9 @@
   @testset "wrong arguments" begin
     next(n) = [n + 1]
     @test_throws ArgumentError disk_astar(next, 1, 1; folder, ntasks = 0)
+    @test_throws ArgumentError disk_astar(next, 1, 1; folder, weight = Inf)
+    @test_throws ArgumentError disk_astar(next, 1, 1; folder, maxcost = NaN)
+    @test_throws ArgumentError disk_astar(next, 1, 1; folder, timeout = NaN)
     @test_throws ArgumentError disk_astar(next, 1, 1; folder, maxmemory = 0)
     # these can't be written in a file
     @test_throws "isbitstype" disk_astar(s -> [s * "a"], "a", "aa"; folder)

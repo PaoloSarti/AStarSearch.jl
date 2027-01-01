@@ -14,7 +14,8 @@
 module AlignmentPuzzle
 
 import ..AStarSearchPuzzles: Puzzle
-import ..AStarSearchPuzzles: goal, heuristic, moves, neighbours, options, showstate, start
+import ..AStarSearchPuzzles:
+  goal, heuristic, moves, neighbours, options, predecessors, showstate, start
 
 # ---- Scores ----
 
@@ -77,8 +78,6 @@ of the alignment, and these functions of `AStarSearchPuzzles.AlignmentPuzzle` re
   - `score(puzzle, result.cost)`: the usual score, that is better when it is higher
   - `rows(puzzle, result.path)`: a string for each sequence, with a `-` for each gap
   - `showalignment(puzzle, result.path; names)`: prints them
-
-`bidirectional_astar` also needs `predecessors = cell -> previouscolumns(puzzle, cell)`.
 
 ```julia
 puzzle = Alignment(["VLSPADKTNVKTAW", "VHLSGGEKSAVTNL", "VDWEKVNSVWSAV"])
@@ -352,6 +351,7 @@ const GLOBINS = [
 start(problem::Alignment) = problem.start
 goal(problem::Alignment) = problem.goal
 neighbours(problem::Alignment, cell) = columns(problem, cell)
+predecessors(problem::Alignment, cell) = previouscolumns(problem, cell)
 heuristic(problem::Alignment) = tripleheuristic(problem)
 options(problem::Alignment) = (; cost = (from, to) -> columncost(problem, from, to))
 moves(problem::Alignment, path) = map(join, zip(rows(problem, path)...))

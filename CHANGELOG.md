@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Added
+
+  - `AStarSearchPuzzles`: a puzzle with moves that can't be undone can define `predecessors(puzzle, state)`, that `solve` passes to `bidirectional_astar`
+
+### Changed
+
+  - `closedsetsize` is the number of expanded states also with `enable_closedset = false`. Before, it was 0 in some of the search functions
+  - A `weight` that is infinite, and a `maxcost` or a `timeout` that is `NaN`, throw an `ArgumentError`. Before, most searches returned `:nopath` with the first one, and ignored the others
+  - The documentation explains that `bidirectional_astar` can return `:nopath` when a move can't be undone and `predecessors` is missing
+  - `AStarSearchPuzzles`: `Rover` doesn't accept a start or a goal in a rock, and `Planning` a goal without facts. A `Planning` problem can have no actions
+
+### Fixed
+
+  - `disk_astar` never ended, and ignored the `timeout`, with a `weight` of 0 and a heuristic that is infinite in the start
+  - `AStarSearchPuzzles`: `solve(Alignment(sequences), bidirectional_astar)` always returned `:nopath`
+  - `AStarSearchPuzzles`: the heuristic of `Hanoi` needed several minutes or all the memory with more than about 22 discs, now it takes some seconds up to 32
+
 ## [0.12.0](https://github.com/PaoloSarti/AStarSearch.jl/compare/v0.11.0...v0.12.0) - 2027-01-01
 
 Nothing breaks: the code written for 0.11 works without changes. Packages that depend on this one have to allow 0.12 in their `[compat]`, because before 1.0 Julia treats it as a breaking version.
