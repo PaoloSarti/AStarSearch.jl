@@ -16,3 +16,9 @@ jobs:
           # Tags pushed with GITHUB_TOKEN don't start other workflows, so without this key
           # the documentation of a new version is not deployed automatically
           ssh: ${{ secrets.DOCUMENTER_KEY }}
+      # The puzzles package, whose tags are like AStarSearchPuzzles-v0.1.0
+      - uses: JuliaRegistries/TagBot@v1
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          ssh: ${{ secrets.DOCUMENTER_KEY }}
+          subdir: lib/AStarSearchPuzzles
