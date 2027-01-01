@@ -5,11 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
+## [0.12.0](https://github.com/PaoloSarti/AStarSearch.jl/compare/v0.11.0...v0.12.0) - 2027-01-01
+
+Nothing breaks: the code written for 0.11 works without changes. Packages that depend on this one have to allow 0.12 in their `[compat]`, because before 1.0 Julia treats it as a breaking version.
 
 ### Added
 
-  - `AStarSearchPuzzles`, a separate package in `lib/AStarSearchPuzzles`, not registered yet: all the puzzles and the other problems that were examples to copy can be loaded and solved with `solve(puzzle, algorithm)`. `showstate(puzzle, state)` displays a state, that is often packed in a number, in a readable way
+  - `AStarSearchPuzzles`, a separate package in `lib/AStarSearchPuzzles`: all the puzzles and the other problems that were examples to copy can be loaded and solved with `solve(puzzle, algorithm)`. `showstate(puzzle, state)` displays a state, that is often packed in a number, in a readable way
   - `disk_astar`, that keeps the states in files instead of in memory, to run for hours or days with a limit on the memory (`maxmemory`). It uses more threads and finds paths with the same cost as `astar`. On the alignment of 10 proteins with a gap penalty of 3 it finds the best one in 87 minutes with 2.6 GB, while 14 GB aren't enough for `parallel_astar`
   - Planning example: a small planner for any problem described by facts and actions, with a heuristic (LM-cut) computed from the actions. It solves blocks world, logistics and gripper
   - Path smoothing example: `astar` finds the path of a rover on a grid, and an optimizer of Metaheuristics.jl makes it smooth and faster
@@ -19,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+  - The guide explains how each algorithm works, and the uninformed searches have their own sections
   - The REPL and the notebooks display the result of a search as a short summary, with only the first and the last state of the path. The whole path is still in `result.path` and in the output of `print` and `repr`
   - `astar`, `parallel_astar` and `memory_bounded_astar` recognize the known states with a more compact table, when the states have a fixed size (such as numbers, tuples and structs of them) and there is no custom `key`. The larger the states, the higher the gain: on a hard 15 puzzle with states of 72 bytes `astar` uses 3.2 GB instead of 5.7 GB and is 1.5 times faster. Most of the other searches are 5-20% faster, while on dense graphs, where nearly all the neighbours are already known, they can be 5% slower
 
