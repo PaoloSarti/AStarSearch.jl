@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Added
+
+  - `Minimum` in `AStarSearchPuzzles`: a drone that looks for a low enough point of an unknown function, with long steps and then with shorter ones around the best points. The cost is the distance that it travels, plus a pause for each measure
+
 ## [0.12.0](https://github.com/PaoloSarti/AStarSearch.jl/compare/v0.11.0...v0.12.0) - 2027-01-01
 
 Nothing breaks: the code written for 0.11 works without changes. Packages that depend on this one have to allow 0.12 in their `[compat]`, because before 1.0 Julia treats it as a breaking version.

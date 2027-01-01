@@ -1,6 +1,6 @@
 # AStarSearchPuzzles.jl
 
-Puzzles ready to be solved with the search functions of [AStarSearch.jl](https://github.com/PaoloSarti/AStarSearch.jl): mazes, the 15 and the 24 puzzle, the Rubik's Cube, the torus puzzle, pancake sorting, the Tower of Hanoi with four pegs, Sokoban, sequence alignment, a rover between rocks and planning.
+Puzzles ready to be solved with the search functions of [AStarSearch.jl](https://github.com/PaoloSarti/AStarSearch.jl): mazes, the 15 and the 24 puzzle, the Rubik's Cube, the torus puzzle, pancake sorting, the Tower of Hanoi with four pegs, Sokoban, sequence alignment, a rover between rocks, the lowest point of an unknown function and planning.
 
 ```julia
 using AStarSearch, AStarSearchPuzzles
