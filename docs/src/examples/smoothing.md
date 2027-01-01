@@ -11,6 +11,8 @@ A rover has to cross a field in the shortest time. It can't touch the rocks, in 
 
 The optimizer comes from [Metaheuristics.jl](https://github.com/jmejia8/Metaheuristics.jl). AStarSearch.jl doesn't depend on it, only the example does. The complete code is in two files: [`rover.jl`](https://github.com/PaoloSarti/AStarSearch.jl/blob/main/lib/AStarSearchPuzzles/src/rover.jl), in the [puzzles package](../puzzles.md), has the field and the search on the grid, as the puzzle `Rover`, and [`examples/smoothing.jl`](https://github.com/PaoloSarti/AStarSearch.jl/blob/main/examples/smoothing.jl) the optimization and the images.
 
+There is also a way that only needs `astar`: [more launches](#More-Launches) on finer and finer grids, each one around the path of the previous one.
+
 ## Travel Time
 
 The field has a list of rocks and one of soft areas, both with a center and a radius. Without sand a meter takes a second, and up to 4 in the center of a soft area. Both the search and the optimizer minimize the same travel time:
@@ -51,18 +53,23 @@ The states are the cells of the grid, as integers. Positions in meters would be 
 ```julia
 const Cell = Tuple{Int, Int}
 
-const DIRECTIONS = [(x, y) for x = -1:1 for y = -1:1 if (x, y) != (0, 0)]
-
-function gridneighbours(field, step, cell::Cell)
-  free(next) = inside(field, step .* next) && depth(field, step .* cell, step .* next) == 0
-  return filter(free, [cell .+ direction for direction in DIRECTIONS])
-end
+# The moves of at most `reach` cells for each axis. A move in the same direction as a shorter one, such as
+# (2, 2), isn't needed
+directions(reach) = [(x, y) for x = (-reach):reach for y = (-reach):reach if gcd(x, y) == 1]
 ```
 
-The heuristic is the time in a straight line without sand, that is never more than the real one:
+With a `reach` of 1, the default, there are 8 directions. The heuristic is the time in a straight line without sand, that is never more than the real one:
 
 ```julia
-neighbours(puzzle::Rover, cell) = gridneighbours(puzzle.field, puzzle.step, cell)
+function neighbours(puzzle::Rover, cell)
+  (; field, step, cells) = puzzle
+  # the check of the rocks is the slowest one
+  free(next) =
+    (isnothing(cells) || next in cells) &&
+    inside(field, step .* next) &&
+    depth(field, step .* cell, step .* next) == 0
+  return filter(free, [cell .+ direction for direction in puzzle.directions])
+end
 
 heuristic(puzzle::Rover) = (a, b) -> puzzle.step * distance(a, b)
 
@@ -81,6 +88,53 @@ AStarSearchPuzzles.RoverPuzzle.positions(puzzle, result.path) # in meters
 ```
 
 To draw the animation, the complete code also saves the cells in the order in which `astar` calls `neighbours`: it calls it once for each state that it explores. The second argument of `solve` can be any function with the same arguments as `astar`, so it is a small one that saves the cell and then calls `astar`.
+
+## More Launches
+
+The path on the grid is blocky for two reasons. The points are far from each other, and there are only 8 directions: this one doesn't change with a finer grid. So each launch of `astar` halves the distance between the points, and also allows longer moves, in more directions. To keep it fast, it only uses the points near the path of the previous launch, in a corridor:
+
+```julia
+# The cells of the grid that are at most `width` meters away from a path
+function corridor(path, step, width)
+  cells = Set{Cell}()
+  # with only one position it is the area around it
+  for (a, b) in zip(path, [path[2:end]; path[end]])
+    (x1, x2), (y1, y2) = minmax.(a, b)
+    columns = ceil(Int, (x1 - width) / step):floor(Int, (x2 + width) / step)
+    rows = ceil(Int, (y1 - width) / step):floor(Int, (y2 + width) / step)
+    # a rock as large as the corridor touches the move
+    near(cell) = depth(Disk(step .* cell, width), a, b) > 0
+    union!(cells, Iterators.filter(near, Iterators.product(columns, rows)))
+  end
+  return cells
+end
+```
+
+`Rover(puzzle, path; reach)` makes the puzzle for the next launch. By default the corridor is 4 points wide on each side:
+
+```julia
+function launches(puzzle = Rover(); reaches = (3, 4, 5, 5))
+  steps = [(puzzle, solve(puzzle))]
+  for reach in reaches
+    previous, result = steps[end]
+    puzzle = Rover(previous, result.path; reach)
+    push!(steps, (puzzle, solve(puzzle)))
+  end
+  return steps
+end
+```
+
+![The first, the second and the fifth launch, with the corridor where each one searches](./launches.png)
+
+| Launch | Distance between the points | Directions | Travel time | Cells explored |
+|:------ |:--------------------------- |:---------- |:----------- |:-------------- |
+| 1      | 50 cm                       | 8          | 39.20 s     | 441            |
+| 2      | 25 cm                       | 32         | 36.09 s     | 543            |
+| 3      | 12.5 cm                     | 48         | 35.53 s     | 1,198          |
+| 4      | 6.25 cm                     | 80         | 35.18 s     | 2,621          |
+| 5      | 3.1 cm                      | 80         | 35.02 s     | 5,751          |
+
+The result is the best path near the previous one, not always the best of the whole fine grid. The first launch chooses the way around the obstacles: if its grid is too coarse to see a narrow gap, the other ones won't use it.
 
 ## Smooth Path
 
@@ -157,17 +211,20 @@ These are the results with 5 different random seeds. The run time is with a sing
 
 | Method                                   | Travel time    | Valid paths | Run time |
 |:---------------------------------------- |:-------------- |:----------- |:-------- |
-| `astar`, a point every 50 cm             | 39.2 s         | always      | 1.5 ms   |
-| Optimizer that starts from `astar`       | 35.1 to 35.6 s | 5 of 5      | 2.4 s    |
-| Optimizer that starts from random points | 38.5 to 40.9 s | 3 of 5      | 2.9 s    |
+| `astar`, a point every 50 cm             | 39.2 s         | always      | 1.8 ms   |
+| `astar`, 5 launches                      | 35.0 s         | always      | 0.22 s   |
+| Optimizer that starts from `astar`       | 35.1 to 35.6 s | 5 of 5      | 2.8 s    |
+| Optimizer that starts from random points | 38.5 to 40.9 s | 3 of 5      | 4.3 s    |
 
 The optimizer needs 0.1 to 0.3 seconds to do better than the path on the grid, and about 1 second to get within 1% of its final result.
 
 The random start only finds longer ways around, or paths that go through the rocks. A different optimizer, or more time, could do better, but the path of `astar` is almost free.
 
+On this field the launches are as good as the optimizer, and much faster. The optimizer only moves 12 points, with more of them it could find a slightly better path in more time.
+
 ## When to Use It
 
-First try a finer grid, that is simpler and keeps the guarantee of the best path on that grid. Here `astar` is so fast that it goes a long way:
+First try a finer grid, that is simpler and keeps the guarantee of the best path on that grid, then more launches. With a single launch and 8 directions `astar` is fast, but it isn't enough:
 
 | Distance between the points | Travel time | Cells explored | Run time |
 |:--------------------------- |:----------- |:-------------- |:-------- |
@@ -177,9 +234,9 @@ First try a finer grid, that is simpler and keeps the guarantee of the best path
 | 6.25 cm                     | 36.8 s      | 24,193         | 66 ms    |
 | 3.1 cm                      | 36.5 s      | 96,168         | 280 ms   |
 
-It gets closer, but slowly: the moves only have 8 directions, so a line at any other angle is always longer. The optimizer is worth it when:
+It gets closer, but slowly: the moves only have 8 directions, so a line at any other angle is always longer. The launches solve this problem, so the optimizer is worth it when:
 
-  - The path has to be smooth, or can go in any direction
+  - The path has to be really smooth: the one of the launches is still made of short straight moves
   - The cost depends on the shape of the whole path, like a limit on how tight the turns are. In `astar` it would have to be a part of the state
   - There are more dimensions, where a fine grid has too many points
 
