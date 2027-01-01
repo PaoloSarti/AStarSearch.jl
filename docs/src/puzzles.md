@@ -1,9 +1,15 @@
 # Puzzles Package
 
-The examples of these pages are in a package of their own, `AStarSearchPuzzles`, so you can try them without copying the code. It is in the same repository, in [`lib/AStarSearchPuzzles`](https://github.com/PaoloSarti/AStarSearch.jl/tree/main/lib/AStarSearchPuzzles). It isn't registered yet, but it can be installed from there:
+The examples of these pages are in a package of their own, `AStarSearchPuzzles`, so you can try them without copying the code. It is in the same repository, in [`lib/AStarSearchPuzzles`](https://github.com/PaoloSarti/AStarSearch.jl/tree/main/lib/AStarSearchPuzzles). To install it:
 
 ```julia
 using Pkg
+Pkg.add(["AStarSearch", "AStarSearchPuzzles"])
+```
+
+If Julia doesn't find it, because it isn't in the registry yet, install it from the repository:
+
+```julia
 Pkg.add("AStarSearch")
 Pkg.add(url = "https://github.com/PaoloSarti/AStarSearch.jl", subdir = "lib/AStarSearchPuzzles")
 ```
