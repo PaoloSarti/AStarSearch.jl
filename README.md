@@ -1,5 +1,10 @@
 # AStarSearch.jl
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/src/assets/logo-dark.svg">
+  <img src="docs/src/assets/logo.svg" alt="AStarSearch.jl logo" width="150" align="right">
+</picture>
+
 [![Build Status](https://github.com/PaoloSarti/AStarSearch.jl/workflows/CI/badge.svg)](https://github.com/PaoloSarti/AStarSearch.jl/actions?query=workflow%3ACI+branch%3Amain)
 [![codecov](https://codecov.io/gh/PaoloSarti/AStarSearch.jl/branch/main/graph/badge.svg?token=So4UrAd64G)](https://codecov.io/gh/PaoloSarti/AStarSearch.jl)
 [![Aqua QA](https://raw.githubusercontent.com/JuliaTesting/Aqua.jl/master/badge.svg)](https://github.com/JuliaTesting/Aqua.jl)
