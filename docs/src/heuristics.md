@@ -42,6 +42,8 @@ database = PatternDatabase(
 heuristic(state, goal) = database(pattern(state))
 ```
 
+**How it works**: a search starts from the pattern of the goal and goes backwards, from each pattern to the ones that can reach it, until it has found them all. It expands them from the cheapest (it is Dijkstra's algorithm), and writes the cost of each one in the table, in the position given by `index`. During the search on the complete problem, an estimate is then only a read from the table. If the moves can't be undone, going backwards needs the `predecessors` too.
+
   - The estimate is optimistic and consistent if every move of the problem is also a move between patterns, or leaves the pattern as it is, with the same cost or a lower one
   - The table only works for the goal it was made for
   - More databases are better than one: take the highest of their costs or, if each move is counted by only one of them, their sum

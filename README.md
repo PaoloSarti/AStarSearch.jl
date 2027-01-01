@@ -69,7 +69,7 @@ Start with `astar`. It finds the best path, with or without a heuristic, and wit
 
 "The best one" needs an optimistic heuristic, that is never more than the real cost, and for some algorithms also a [consistent one](https://paolosarti.github.io/AStarSearch.jl/dev/heuristics/).
 
-All of them take the same arguments, so you can change algorithm without rewriting the problem. [Choosing an Algorithm](https://paolosarti.github.io/AStarSearch.jl/dev/algorithms/) explains when each one is a good or a bad fit, how fast it is and the few differences in the arguments. The [to-do list](TODO.md) has the algorithms that could come next.
+All of them take the same arguments, so you can change algorithm without rewriting the problem. [Choosing an Algorithm](https://paolosarti.github.io/AStarSearch.jl/dev/algorithms/) explains how each one works, when it is a good or a bad fit, how fast it is and the few differences in the arguments. The [to-do list](TODO.md) has the algorithms that could come next.
 
 ## Heuristics
 

@@ -6,7 +6,7 @@ You describe the problem with a function that returns the neighbours of a state,
 
   - **One interface**: all the algorithms take the same arguments, so you can change algorithm without rewriting the problem
   - **Fast**: your functions are compiled together with the search, that can explore millions of states in a few seconds
-  - **More than one core**: `parallel_astar` and `parallel_idastar` use all the threads of Julia
+  - **More than one core**: `parallel_astar`, `parallel_idastar` and `disk_astar` use all the threads of Julia
   - **Limits** on the time, the cost and the memory of the search
   - **Tools for strong heuristics**: [`PatternDatabase`](@ref) computes one from a simplified version of the problem
   - **No dependencies**
@@ -86,7 +86,7 @@ Start with [`astar`](@ref). It finds the best path, with or without a heuristic,
 
 "The best one" needs an optimistic heuristic, that is never more than the real cost, and for some algorithms also a consistent one: see [Heuristics](heuristics.md).
 
-[Choosing an Algorithm](algorithms.md) has more details on each one: when it is a good or a bad fit, how fast it is and how its arguments are different. The papers behind them are in the [References](references.md).
+[Choosing an Algorithm](algorithms.md) has more details on each one: how it works, when it is a good or a bad fit, how fast it is and how its arguments are different. The papers behind them are in the [References](references.md).
 
 ## Performance
 
