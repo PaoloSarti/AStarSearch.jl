@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img">
+<title>AStarSearch.jl</title>
+<g fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path d="M200 54 L295 200" stroke="#C9CDD3" stroke-width="13"/>
+<path d="M105 200 L41 346" stroke="#C9CDD3" stroke-width="13"/>
+<path d="M295 200 L253 346" stroke="#C9CDD3" stroke-width="13"/>
+<path d="M295 200 L359 346" stroke="#C9CDD3" stroke-width="13"/>
+<path d="M200 54 L105 200 L147 346" stroke="#3B4048" stroke-width="24"/>
+</g>
+<circle cx="295" cy="200" r="27" fill="#A3A9B2"/>
+<circle cx="41" cy="346" r="27" fill="#A3A9B2"/>
+<circle cx="253" cy="346" r="27" fill="#A3A9B2"/>
+<circle cx="359" cy="346" r="27" fill="#A3A9B2"/>
+<circle cx="200" cy="54" r="46" fill="#389826"/>
+<circle cx="105" cy="200" r="46" fill="#CB3C33"/>
+<circle cx="147" cy="346" r="46" fill="#9558B2"/>
+</svg>

@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="referrer" content="no-referrer"/><title>Sokoban · AStarSearch.jl</title><meta name="title" content="Sokoban · AStarSearch.jl"/><meta property="og:title" content="Sokoban · AStarSearch.jl"/><meta property="twitter:title" content="Sokoban · AStarSearch.jl"/><meta name="description" content="Documentation for AStarSearch.jl."/><meta property="og:description" content="Documentation for AStarSearch.jl."/><meta property="twitter:description" content="Documentation for AStarSearch.jl."/><script data-outdated-warner src="../../assets/warner.js"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/lato-font/3.0.0/css/lato-font.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/juliamono/0.63.2/juliamono.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/fontawesome.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/solid.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/brands.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.css" rel="stylesheet" type="text/css"/><script>documenterBaseURL="../.."</script><script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" data-main="../../assets/documenter.js"></script><script src="../../search_index.js"></script><script src="../../siteinfo.js"></script><script src="../../../versions.js"></script><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-mocha.css" data-theme-name="catppuccin-mocha"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-macchiato.css" data-theme-name="catppuccin-macchiato"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-frappe.css" data-theme-name="catppuccin-frappe"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-latte.css" data-theme-name="catppuccin-latte"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-dark.css" data-theme-name="documenter-dark" data-theme-primary-dark/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-light.css" data-theme-name="documenter-light" data-theme-primary/><script src="../../assets/themeswap.js"></script><link href="../../assets/favicon.ico" rel="icon" type="image/x-icon"/></head><body><div id="documenter"><nav class="docs-sidebar"><a class="docs-logo" href="../../"><img class="docs-light-only" src="../../assets/logo.svg" alt="AStarSearch.jl logo"/><img class="docs-dark-only" src="../../assets/logo-dark.svg" alt="AStarSearch.jl logo"/></a><div class="docs-package-name"><span class="docs-autofit"><a href="../../">AStarSearch.jl</a></span></div><button class="docs-search-query input is-rounded is-small is-clickable my-2 mx-auto py-1 px-2" id="documenter-search-query">Search docs (Ctrl + /)</button><ul class="docs-menu"><li><a class="tocitem" href="../../">Home</a></li><li><span class="tocitem">Guide</span><ul><li><a class="tocitem" href="../../problem/">Defining a Problem</a></li><li><a class="tocitem" href="../../algorithms/">Choosing an Algorithm</a></li><li><a class="tocitem" href="../../heuristics/">Heuristics</a></li></ul></li><li><span class="tocitem">Examples</span><ul><li><a class="tocitem" href="../../puzzles/">Puzzles Package</a></li><li><a class="tocitem" href="../maze/">Maze Pathfinding</a></li><li><a class="tocitem" href="../15puzzle/">15-Puzzle</a></li><li><a class="tocitem" href="../24puzzle/">24-Puzzle</a></li><li><a class="tocitem" href="../rubik/">Rubik&#39;s Cube</a></li><li><a class="tocitem" href="../torus/">Torus Puzzle</a></li><li><a class="tocitem" href="../pancake/">Pancake Sorting</a></li><li><a class="tocitem" href="../hanoi/">Four-Peg Tower of Hanoi</a></li><li class="is-active"><a class="tocitem" href>Sokoban</a><ul class="internal"><li><a class="tocitem" href="#State-Representation"><span>State Representation</span></a></li><li><a class="tocitem" href="#Moves"><span>Moves</span></a></li><li><a class="tocitem" href="#Heuristic"><span>Heuristic</span></a></li><li><a class="tocitem" href="#Results"><span>Results</span></a></li><li><a class="tocitem" href="#References"><span>References</span></a></li></ul></li><li><a class="tocitem" href="../alignment/">Sequence Alignment</a></li><li><a class="tocitem" href="../smoothing/">Path Smoothing</a></li><li><a class="tocitem" href="../planning/">Planning</a></li></ul></li><li><a class="tocitem" href="../../api/">API Reference</a></li><li><a class="tocitem" href="../../references/">References</a></li><li><a class="tocitem" href="../../comparison/">Comparison with Node and Python</a></li><li><a class="tocitem" href="../../related/">Related Packages</a></li></ul><div class="docs-version-selector field has-addons"><div class="control"><span class="docs-label button is-static is-size-7">Version</span></div><div class="docs-selector control is-expanded"><div class="select is-fullwidth is-size-7"><select id="documenter-version-selector"></select></div></div></div></nav><div class="docs-main"><header class="docs-navbar"><a class="docs-sidebar-button docs-navbar-link fa-solid fa-bars is-hidden-desktop" id="documenter-sidebar-button" href="#"></a><nav class="breadcrumb"><ul class="is-hidden-mobile"><li><a class="is-disabled">Examples</a></li><li class="is-active"><a href>Sokoban</a></li></ul><ul class="is-hidden-tablet"><li class="is-active"><a href>Sokoban</a></li></ul></nav><div class="docs-right"><a class="docs-navbar-link" href="https://github.com/PaoloSarti/AStarSearch.jl" title="View the repository on GitHub"><span class="docs-icon fa-brands"></span><span class="docs-label is-hidden-touch">GitHub</span></a><a class="docs-navbar-link" href="https://github.com/PaoloSarti/AStarSearch.jl/blob/main/docs/src/examples/sokoban.md" title="Edit source on GitHub"><span class="docs-icon fa-solid"></span></a><a class="docs-settings-button docs-navbar-link fa-solid fa-gear" id="documenter-settings-button" href="#" title="Settings"></a><a class="docs-article-toggle-button fa-solid fa-chevron-up" id="documenter-article-toggle-button" href="javascript:;" title="Collapse all docstrings"></a></div></header><article class="content" id="documenter-page"><h1 id="Sokoban-Example"><a class="docs-heading-anchor" href="#Sokoban-Example">Sokoban Example</a><a id="Sokoban-Example-1"></a><a class="docs-heading-anchor-permalink" href="#Sokoban-Example" title="Permalink"></a></h1><p>The player pushes boxes in a warehouse until each one is on a goal. A box can only be pushed, one at a time, and never pulled, so a wrong push can&#39;t be undone: a box in a corner stays there forever, and the level becomes impossible. In the other puzzles of these examples every state can still reach the goal. Here most of the work is to find out early which ones can&#39;t.</p><p>The example looks for the solution with the fewest pushes, no matter how many steps the player walks. This puzzle is in the <a href="../../puzzles/">puzzles package</a>, as <code>Sokoban</code>. The complete code can be found in <a href="https://github.com/PaoloSarti/AStarSearch.jl/blob/main/lib/AStarSearchPuzzles/src/sokoban.jl"><code>sokoban.jl</code></a>. It reads the usual text format, so you can try it on other levels:</p><pre><code class="nohighlight hljs">##########
+#        #
+# #  .  .#
+#. #   # #
+#  #     #
+#    $$. #
+#*$## $# #
+# @ #    #
+##########
+
+############
+###   # ## #
+##### #    #
+#@#.       #
+#**..#$   ##
+#.*###  #  #
+#  ## $    #
+# $     $ ##
+#         ##
+############
+
+##########
+#  .     #
+# $.#$ $ #
+#....  $ #
+# #.$##  #
+#  #    ##
+## #  $$ #
+#    # @ #
+##########</code></pre><p><code>#</code> is a wall, <code>@</code> the player, <code>$</code> a box and <code>.</code> a goal. A box already on a goal is <code>*</code>, and the player on a goal is <code>+</code>.</p><h2 id="State-Representation"><a class="docs-heading-anchor" href="#State-Representation">State Representation</a><a id="State-Representation-1"></a><a class="docs-heading-anchor-permalink" href="#State-Representation" title="Permalink"></a></h2><p>The squares inside the walls are numbered, up to 128, so the boxes are the bits of an integer. The walls and the goals never change, so they aren&#39;t in the state.</p><p>Where the player is exactly doesn&#39;t matter, only which squares can be reached without pushing. All the positions that can reach each other are the same state, that keeps only the first one:</p><pre><code class="language-julia hljs"># A set of squares, one bit for each. Only the squares inside the walls count, up to 128
+const Squares = UInt128
+
+single(square) = one(Squares) &lt;&lt; (square - 1)
+
+contains(squares::Squares, square) = (squares &gt;&gt; (square - 1)) &amp; 1 == 1</code></pre><pre><code class="language-julia hljs"># Where the player is doesn&#39;t matter, only which squares can be reached without pushing: `player` is
+# the first one of them, so that the same situation is always the same state
+struct Warehouse
+  boxes::Squares
+  player::UInt8
+end</code></pre><h2 id="Moves"><a class="docs-heading-anchor" href="#Moves">Moves</a><a id="Moves-1"></a><a class="docs-heading-anchor-permalink" href="#Moves" title="Permalink"></a></h2><p>Each move is a push, so all of them cost 1. First find where the player can go, then try to push each box in the four directions. <code>level.around</code> has the squares next to each one, and <code>level.next</code> the one in each direction, or 0 if it&#39;s a wall:</p><pre><code class="language-julia hljs"># The squares where the player can go without pushing
+function reachable(around, boxes::Squares, player)
+  reached = todo = single(player)
+  while todo != 0
+    square = trailing_zeros(todo) + 1
+    todo &amp;= todo - 1
+    new = around[square] &amp; ~boxes &amp; ~reached
+    reached |= new
+    todo |= new
+  end
+  return reached
+end
+
+firstsquare(squares::Squares) = trailing_zeros(squares) + 1
+
+# A move is a push, no matter how many steps the player needs to get there
+function neighbours(level::Sokoban, state::Warehouse)
+  states = Warehouse[]
+  reached = reachable(level.around, state.boxes, state.player)
+  for box in each(state.boxes), direction = 1:4
+    from, to = level.next[opposite(direction), box], level.next[direction, box]
+    if from != 0 &amp;&amp; to != 0 &amp;&amp; contains(reached, from) &amp;&amp; !contains(state.boxes, to)
+      boxes = state.boxes ⊻ single(box) ⊻ single(to)
+      # the player is now where the box was
+      push!(states, Warehouse(boxes, firstsquare(reachable(level.around, boxes, box))))
+    end
+  end
+  return states
+end</code></pre><p>The goal is a condition, because the player can end anywhere:</p><pre><code class="language-julia hljs">start(level::Sokoban) = level.start
+goal(level::Sokoban) = Warehouse(level.goals, 0)
+options(::Sokoban) = (; isgoal = (state, goal) -&gt; state.boxes == goal.boxes)</code></pre><h2 id="Heuristic"><a class="docs-heading-anchor" href="#Heuristic">Heuristic</a><a id="Heuristic-1"></a><a class="docs-heading-anchor-permalink" href="#Heuristic" title="Permalink"></a></h2><h3 id="Dead-Squares"><a class="docs-heading-anchor" href="#Dead-Squares">Dead Squares</a><a id="Dead-Squares-1"></a><a class="docs-heading-anchor-permalink" href="#Dead-Squares" title="Permalink"></a></h3><p>From some squares a box can&#39;t reach any goal, even if it is alone: the corners, but also all the squares along a wall without goals. To find them, start from each goal and pull a box in all the possible ways. This also gives the number of pushes from each square to each goal:</p><pre><code class="language-julia hljs"># The pushes to bring a box from each square to each goal, if it was the only one. The search starts
+# from the goal and pulls the box, that needs a free square for the player too
+function pushtable(next, goals::Squares)
+  table = fill(UNREACHABLE, count_ones(goals), size(next, 2))
+  for (i, goal) in enumerate(each(goals))
+    table[i, goal] = 0
+    queue = [goal]
+    for square in queue, direction = 1:4 # it grows during the loop
+      from = next[direction, square]
+      if from != 0 &amp;&amp; next[direction, from] != 0 &amp;&amp; table[i, from] == UNREACHABLE
+        table[i, from] = table[i, square] + 1
+        push!(queue, from)
+      end
+    end
+  end
+  return table
+end</code></pre><p>The heuristic returns <code>Inf</code> for the states that can&#39;t reach the goal, and A* <a href="../../heuristics/#Dead-Ends">ignores them</a>:</p><pre><code class="language-julia hljs"># The simplest dead ends: a box that can&#39;t reach any goal, for example in a corner
+deadsquares(level::Sokoban, state::Warehouse) = state.boxes &amp; level.dead == 0 ? 0.0 : Inf</code></pre><h3 id="Matching-Boxes-and-Goals"><a class="docs-heading-anchor" href="#Matching-Boxes-and-Goals">Matching Boxes and Goals</a><a id="Matching-Boxes-and-Goals-1"></a><a class="docs-heading-anchor-permalink" href="#Matching-Boxes-and-Goals" title="Permalink"></a></h3><p>Each box needs a different goal. The heuristic is the cheapest way to match them, as if the boxes could overlap. It is optimistic, and consistent because a push changes the distances of a single box by at most 1.</p><p>It also finds more dead ends: if two boxes can only reach the same goal, there is no way to match them.</p><pre><code class="language-julia hljs"># The fewest pushes to bring each box to a different goal, if the boxes could overlap. It&#39;s Inf if
+# there aren&#39;t enough goals, for example with two boxes that can only reach the same one
+function matching(level::Sokoban, state::Warehouse)
+  state.boxes &amp; level.dead == 0 || return Inf
+  boxes = each(state.boxes)
+  # the fewest pushes to fill each set of goals, whose bits are the index, with the first boxes
+  costs = fill(UNREACHABLE, 1 &lt;&lt; length(boxes))
+  costs[1] = 0
+  for filled = 0:(length(costs) - 2)
+    cost = costs[filled + 1]
+    cost &lt; UNREACHABLE || continue
+    box = boxes[count_ones(filled) + 1]
+    for goal in eachindex(boxes)
+      with = filled | 1 &lt;&lt; (goal - 1)
+      if with != filled
+        costs[with + 1] = min(costs[with + 1], cost + level.pushes[goal, box])
+      end
+    end
+  end
+  return costs[end] &lt; UNREACHABLE ? Float64(costs[end]) : Inf
+end</code></pre><p>The time doubles with each box. It is fine for the levels here, but with more than about 10 boxes the <a href="https://en.wikipedia.org/wiki/Hungarian_algorithm">Hungarian algorithm</a> is a better choice.</p><h3 id="Frozen-Boxes"><a class="docs-heading-anchor" href="#Frozen-Boxes">Frozen Boxes</a><a id="Frozen-Boxes-1"></a><a class="docs-heading-anchor-permalink" href="#Frozen-Boxes" title="Permalink"></a></h3><p>Boxes can also block each other. For example four of them in a square can&#39;t be pushed anymore, and unless they are all on goals the level is impossible:</p><pre><code class="language-julia hljs"># If a box can never be pushed again without making the level impossible. It must be blocked in both
+# axes: by a wall, by dead squares on both sides or by another box that is blocked too. The boxes
+# already being checked are in `blocked` and count as walls
+function isfrozen(level::Sokoban, boxes::Squares, box, blocked = zero(Squares))
+  blocked |= single(box)
+  return all(1:2) do direction
+    sides = (level.next[direction, box], level.next[opposite(direction), box])
+    return any(==(0), sides) ||
+           all(side -&gt; contains(level.dead, side), sides) ||
+           any(side -&gt; contains(blocked, side), sides) ||
+           any(sides) do side
+             return contains(boxes, side) &amp;&amp; isfrozen(level, boxes, side, blocked)
+           end
+  end
+end
+
+# The matching, and Inf also if a box is frozen out of the goals
+function matchingandfrozen(level::Sokoban, state::Warehouse)
+  outside = each(state.boxes &amp; ~level.goals)
+  return any(box -&gt; isfrozen(level, state.boxes, box), outside) ? Inf :
+         matching(level, state)
+end</code></pre><h2 id="Results"><a class="docs-heading-anchor" href="#Results">Results</a><a id="Results-1"></a><a class="docs-heading-anchor-permalink" href="#Results" title="Permalink"></a></h2><p>These are the states explored by <code>astar</code> in the three levels above, with the time on a single core:</p><table><tr><th style="text-align: left">Heuristic</th><th style="text-align: left">Level 1, 22 pushes</th><th style="text-align: left">Level 2, 33 pushes</th><th style="text-align: left">Level 3, 31 pushes</th></tr><tr><td style="text-align: left">None</td><td style="text-align: left">831,858 (4.2 s)</td><td style="text-align: left">not solved in 25 s</td><td style="text-align: left">not solved in 25 s</td></tr><tr><td style="text-align: left">Dead squares</td><td style="text-align: left">103,884 (0.36 s)</td><td style="text-align: left">1,237,500 (7.7 s)</td><td style="text-align: left">3,406,566 (16 s)</td></tr><tr><td style="text-align: left">Matching</td><td style="text-align: left">9,753 (0.04 s)</td><td style="text-align: left">13,075 (0.06 s)</td><td style="text-align: left">104,183 (0.5 s)</td></tr><tr><td style="text-align: left">Matching and frozen boxes</td><td style="text-align: left">8,684 (0.04 s)</td><td style="text-align: left">7,981 (0.04 s)</td><td style="text-align: left">74,222 (0.4 s)</td></tr></table><p>Only knowing which squares are dead makes the first level 8 times smaller, without any estimate of the pushes. The frozen boxes matter less here, because the matching is already close to the real cost. They help more when the boxes are in each other&#39;s way, like in the second level.</p><p><code>moves</code> returns the steps of the player before each push, and the push in uppercase. Together they are a solution in the usual format, that most Sokoban programs can play:</p><pre><code class="language-julia hljs">using AStarSearch, AStarSearchPuzzles
+
+level = Sokoban(AStarSearchPuzzles.SokobanPuzzle.LEVELS[1])
+join(moves(level, solve(level).path))</code></pre><h3 id="Other-Algorithms"><a class="docs-heading-anchor" href="#Other-Algorithms">Other Algorithms</a><a id="Other-Algorithms-1"></a><a class="docs-heading-anchor-permalink" href="#Other-Algorithms" title="Permalink"></a></h3><p>A higher <a href="../../api/#AStarSearch.astar-Tuple{Any, Any, Any}"><code>weight</code></a> usually trades the quality of the solution for time. Here it depends on the level:</p><table><tr><th style="text-align: left"><code>weight</code></th><th style="text-align: left">Level 1</th><th style="text-align: left">Level 2</th><th style="text-align: left">Level 3</th></tr><tr><td style="text-align: left">1</td><td style="text-align: left">22 pushes, 8,684</td><td style="text-align: left">33 pushes, 7,981</td><td style="text-align: left">31 pushes, 74,222</td></tr><tr><td style="text-align: left">2</td><td style="text-align: left">24 pushes, 810</td><td style="text-align: left">37 pushes, 9,890</td><td style="text-align: left">37 pushes, 389,436</td></tr><tr><td style="text-align: left">5</td><td style="text-align: left">28 pushes, 335</td><td style="text-align: left">37 pushes, 21,625</td><td style="text-align: left">39 pushes, 550,310</td></tr></table><p>In the third level a weight of 2 explores 5 times more states, and the solution is worse. We took 31 of those states at random, and the level was already impossible in all of them, without the heuristic seeing it. A likely reason is that the search hurries to put the boxes on the nearest goals, where they close the way to the others. Then it has to try everything that is left before it goes back.</p><ul><li><a href="../../api/#AStarSearch.anytime_astar-Tuple{Any, Any, Any}"><code>anytime_astar</code></a> starts from a high weight, so it has the same problem: 5 s instead of 0.4 s in the third level</li><li><a href="../../api/#AStarSearch.idastar-Tuple{Any, Any, Any}"><code>idastar</code></a> uses very little memory and is 5 to 6 times slower</li><li><a href="../../api/#AStarSearch.bidirectional_astar-Tuple{Any, Any, Any}"><code>bidirectional_astar</code></a> can&#39;t be used, because there isn&#39;t a single goal state</li></ul><h2 id="References"><a class="docs-heading-anchor" href="#References">References</a><a id="References-1"></a><a class="docs-heading-anchor-permalink" href="#References" title="Permalink"></a></h2><ul><li>Junghanns, A. and Schaeffer, J. (2001). <a href="https://doi.org/10.1016/S0004-3702%2801%2900109-6">Sokoban: Enhancing general single-agent search methods using domain knowledge</a>. Artificial Intelligence 129(1-2), 219-251</li><li>Culberson, J. (1997). <a href="https://era.library.ualberta.ca/items/f551dfd8-c8e6-4e78-883d-3afbee5bce83">Sokoban is PSPACE-complete</a>. Technical Report TR97-02, University of Alberta</li></ul><p>Junghanns and Schaeffer use the matching and the dead squares with IDA*, and add many other techniques, such as tables of small groups of boxes and walls that make a level impossible. Even so, with a limit of 20 million states they solve 57 of the 90 classic levels: the ones here are random rooms, with fewer boxes. Culberson proves that deciding if a level can be solved is PSPACE-complete.</p></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../hanoi/">« Four-Peg Tower of Hanoi</a><a class="docs-footer-nextpage" href="../alignment/">Sequence Alignment »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Friday 1 January 2027 14:38">Friday 1 January 2027</span>. Using Julia version 1.13.6.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>

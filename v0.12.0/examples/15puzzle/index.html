@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="referrer" content="no-referrer"/><title>15-Puzzle · AStarSearch.jl</title><meta name="title" content="15-Puzzle · AStarSearch.jl"/><meta property="og:title" content="15-Puzzle · AStarSearch.jl"/><meta property="twitter:title" content="15-Puzzle · AStarSearch.jl"/><meta name="description" content="Documentation for AStarSearch.jl."/><meta property="og:description" content="Documentation for AStarSearch.jl."/><meta property="twitter:description" content="Documentation for AStarSearch.jl."/><script data-outdated-warner src="../../assets/warner.js"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/lato-font/3.0.0/css/lato-font.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/juliamono/0.63.2/juliamono.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/fontawesome.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/solid.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/brands.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.css" rel="stylesheet" type="text/css"/><script>documenterBaseURL="../.."</script><script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" data-main="../../assets/documenter.js"></script><script src="../../search_index.js"></script><script src="../../siteinfo.js"></script><script src="../../../versions.js"></script><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-mocha.css" data-theme-name="catppuccin-mocha"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-macchiato.css" data-theme-name="catppuccin-macchiato"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-frappe.css" data-theme-name="catppuccin-frappe"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-latte.css" data-theme-name="catppuccin-latte"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-dark.css" data-theme-name="documenter-dark" data-theme-primary-dark/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-light.css" data-theme-name="documenter-light" data-theme-primary/><script src="../../assets/themeswap.js"></script><link href="../../assets/favicon.ico" rel="icon" type="image/x-icon"/></head><body><div id="documenter"><nav class="docs-sidebar"><a class="docs-logo" href="../../"><img class="docs-light-only" src="../../assets/logo.svg" alt="AStarSearch.jl logo"/><img class="docs-dark-only" src="../../assets/logo-dark.svg" alt="AStarSearch.jl logo"/></a><div class="docs-package-name"><span class="docs-autofit"><a href="../../">AStarSearch.jl</a></span></div><button class="docs-search-query input is-rounded is-small is-clickable my-2 mx-auto py-1 px-2" id="documenter-search-query">Search docs (Ctrl + /)</button><ul class="docs-menu"><li><a class="tocitem" href="../../">Home</a></li><li><span class="tocitem">Guide</span><ul><li><a class="tocitem" href="../../problem/">Defining a Problem</a></li><li><a class="tocitem" href="../../algorithms/">Choosing an Algorithm</a></li><li><a class="tocitem" href="../../heuristics/">Heuristics</a></li></ul></li><li><span class="tocitem">Examples</span><ul><li><a class="tocitem" href="../../puzzles/">Puzzles Package</a></li><li><a class="tocitem" href="../maze/">Maze Pathfinding</a></li><li class="is-active"><a class="tocitem" href>15-Puzzle</a><ul class="internal"><li><a class="tocitem" href="#Problem-Setup"><span>Problem Setup</span></a></li><li><a class="tocitem" href="#State-Manipulation"><span>State Manipulation</span></a></li><li><a class="tocitem" href="#Performance-and-correctness-Considerations"><span>Performance and correctness Considerations</span></a></li><li><a class="tocitem" href="#Heuristic-Function"><span>Heuristic Function</span></a></li><li><a class="tocitem" href="#Solving-the-Puzzle"><span>Solving the Puzzle</span></a></li><li><a class="tocitem" href="#A-Faster-State-Representation"><span>A Faster State Representation</span></a></li><li><a class="tocitem" href="#A-Stronger-Heuristic"><span>A Stronger Heuristic</span></a></li><li><a class="tocitem" href="#Harder-Puzzles"><span>Harder Puzzles</span></a></li></ul></li><li><a class="tocitem" href="../24puzzle/">24-Puzzle</a></li><li><a class="tocitem" href="../rubik/">Rubik&#39;s Cube</a></li><li><a class="tocitem" href="../torus/">Torus Puzzle</a></li><li><a class="tocitem" href="../pancake/">Pancake Sorting</a></li><li><a class="tocitem" href="../hanoi/">Four-Peg Tower of Hanoi</a></li><li><a class="tocitem" href="../sokoban/">Sokoban</a></li><li><a class="tocitem" href="../alignment/">Sequence Alignment</a></li><li><a class="tocitem" href="../smoothing/">Path Smoothing</a></li><li><a class="tocitem" href="../planning/">Planning</a></li></ul></li><li><a class="tocitem" href="../../api/">API Reference</a></li><li><a class="tocitem" href="../../references/">References</a></li><li><a class="tocitem" href="../../comparison/">Comparison with Node and Python</a></li><li><a class="tocitem" href="../../related/">Related Packages</a></li></ul><div class="docs-version-selector field has-addons"><div class="control"><span class="docs-label button is-static is-size-7">Version</span></div><div class="docs-selector control is-expanded"><div class="select is-fullwidth is-size-7"><select id="documenter-version-selector"></select></div></div></div></nav><div class="docs-main"><header class="docs-navbar"><a class="docs-sidebar-button docs-navbar-link fa-solid fa-bars is-hidden-desktop" id="documenter-sidebar-button" href="#"></a><nav class="breadcrumb"><ul class="is-hidden-mobile"><li><a class="is-disabled">Examples</a></li><li class="is-active"><a href>15-Puzzle</a></li></ul><ul class="is-hidden-tablet"><li class="is-active"><a href>15-Puzzle</a></li></ul></nav><div class="docs-right"><a class="docs-navbar-link" href="https://github.com/PaoloSarti/AStarSearch.jl" title="View the repository on GitHub"><span class="docs-icon fa-brands"></span><span class="docs-label is-hidden-touch">GitHub</span></a><a class="docs-navbar-link" href="https://github.com/PaoloSarti/AStarSearch.jl/blob/main/docs/src/examples/15puzzle.md" title="Edit source on GitHub"><span class="docs-icon fa-solid"></span></a><a class="docs-settings-button docs-navbar-link fa-solid fa-gear" id="documenter-settings-button" href="#" title="Settings"></a><a class="docs-article-toggle-button fa-solid fa-chevron-up" id="documenter-article-toggle-button" href="javascript:;" title="Collapse all docstrings"></a></div></header><article class="content" id="documenter-page"><h1 id="15-Puzzle-Example"><a class="docs-heading-anchor" href="#15-Puzzle-Example">15-Puzzle Example</a><a id="15-Puzzle-Example-1"></a><a class="docs-heading-anchor-permalink" href="#15-Puzzle-Example" title="Permalink"></a></h1><p>The 15-puzzle is a classic sliding puzzle that consists of a 4×4 grid with 15 numbered tiles and one empty space. The goal is to rearrange the tiles from a given starting configuration to reach a specific goal state by sliding tiles into the empty space.</p><h2 id="Problem-Setup"><a class="docs-heading-anchor" href="#Problem-Setup">Problem Setup</a><a id="Problem-Setup-1"></a><a class="docs-heading-anchor-permalink" href="#Problem-Setup" title="Permalink"></a></h2><p>First, we define the state structure and some helper functions:</p><pre><code class="language-julia hljs">struct State
+  table::Array{Int8, 2}
+end
+
+# Define movement directions
+UP = CartesianIndex(-1, 0)
+DOWN = CartesianIndex(1, 0)
+LEFT = CartesianIndex(0, -1)
+RIGHT = CartesianIndex(0, 1)
+DIRECTIONS = [UP, DOWN, LEFT, RIGHT]
+
+# Goal state configuration
+GOALSTATE = State([
+  1 2 3 4
+  5 6 7 8
+  9 10 11 12
+  13 14 15 0
+])
+FINALSTATEINDEXES = [findfirst(x -&gt; x == i, GOALSTATE.table) for i = 1:15]</code></pre><h2 id="State-Manipulation"><a class="docs-heading-anchor" href="#State-Manipulation">State Manipulation</a><a id="State-Manipulation-1"></a><a class="docs-heading-anchor-permalink" href="#State-Manipulation" title="Permalink"></a></h2><p>We need functions to find valid moves and generate next states:</p><pre><code class="language-julia hljs"># Find empty tile position
+emptyposition(s::State) = findfirst(x -&gt; x == 0, s.table)
+
+# Check if a position is valid on the board
+isvalidindex(c) = (0 &lt; c[1] &lt; 5) &amp;&amp; (0 &lt; c[2] &lt; 5)
+
+# Get available moves from current empty position
+availablemoves(e::CartesianIndex) =
+  [direction for direction in DIRECTIONS if isvalidindex(e + direction)]
+availablemoves(s::State) = s |&gt; emptyposition |&gt; availablemoves
+
+function move(s::State, direction::CartesianIndex)
+  next = copy(s.table)
+  cur = emptyposition(s)
+  emptydest = cur + direction
+  next[cur], next[emptydest] = next[emptydest], next[cur]
+  return State(next)
+end
+
+function move!(s::State, direction::CartesianIndex)
+  cur = emptyposition(s)
+  emptydest = cur + direction
+  s.table[cur], s.table[emptydest] = s.table[emptydest], s.table[cur]
+  return nothing
+end
+
+function randominitialstate(n)
+  s = copy(GOALSTATE)
+  for _ = 1:n
+    curavailablemoves = availablemoves(s)
+    selectedmove = rand(curavailablemoves)
+    move!(s, selectedmove)
+  end
+  return s
+end
+
+# Generate next states by applying available moves
+nextstates(s::State) = map(x -&gt; move(s, x), availablemoves(s))</code></pre><h2 id="Performance-and-correctness-Considerations"><a class="docs-heading-anchor" href="#Performance-and-correctness-Considerations">Performance and correctness Considerations</a><a id="Performance-and-correctness-Considerations-1"></a><a class="docs-heading-anchor-permalink" href="#Performance-and-correctness-Considerations" title="Permalink"></a></h2><p>The search recognizes the states that it has already visited with <code>==</code> and <code>hash</code>, like a <code>Dict</code>. A struct that contains an array needs both of them, otherwise two equal boards would count as different. The whole board fits in a 64-bit integer, that is fast to hash:</p><pre><code class="language-julia hljs">Base.copy(s::State) = State(copy(s.table))
+Base.:(==)(s1::State, s2::State) = s1.table == s2.table
+
+function Base.hash(s::State, h::UInt)
+  # the whole board fits in 64 bits, 4 for each cell
+  board = UInt64(0)
+  for tile in s.table
+    board = board &lt;&lt; 4 | UInt64(tile)
+  end
+  return hash(board, h)
+end</code></pre><p>The search uses them by itself, without passing a <code>key</code>. See <a href="../../problem/#Choosing-the-State">Choosing the State</a> for what happens without them.</p><h2 id="Heuristic-Function"><a class="docs-heading-anchor" href="#Heuristic-Function">Heuristic Function</a><a id="Heuristic-Function-1"></a><a class="docs-heading-anchor-permalink" href="#Heuristic-Function" title="Permalink"></a></h2><p>For efficient pathfinding, we use a combination of Manhattan distance and swap count:</p><pre><code class="language-julia hljs">manhattan(c1::CartesianIndex, c2::CartesianIndex) = c1 - c2 |&gt; x -&gt; x.I .|&gt; abs |&gt; sum
+
+function countswaps(s::State)
+  acc = 0
+  for j = 1:3, i = 1:3
+    # horizontal swap
+    if (s.table[i, j] == GOALSTATE.table[i + 1, j]) &amp;&amp;
+       (s.table[i + 1, j] == GOALSTATE.table[i, j])
+      acc += 1
+    end
+    #vertical swap
+    if (s.table[i, j] == GOALSTATE.table[i, j + 1]) &amp;&amp;
+       (s.table[i, j + 1] == GOALSTATE.table[i, j])
+      acc += 1
+    end
+  end
+  return acc
+end
+
+function heuristicmanhattanandswaps(s::State)
+  # Manhattan distance component
+  manhattan_sum =
+    sum(manhattan(findfirst(x -&gt; x == i, s.table), FINALSTATEINDEXES[i]) for i = 1:15)
+
+  # Swap count component
+  swaps = countswaps(s)
+
+  return manhattan_sum + 2*swaps
+end
+
+# For A* search interface
+heuristic(s, goal) = heuristicmanhattanandswaps(s)</code></pre><h2 id="Solving-the-Puzzle"><a class="docs-heading-anchor" href="#Solving-the-Puzzle">Solving the Puzzle</a><a id="Solving-the-Puzzle-1"></a><a class="docs-heading-anchor-permalink" href="#Solving-the-Puzzle" title="Permalink"></a></h2><p>Now we can solve the puzzle using A* search:</p><pre><code class="language-julia hljs">using AStarSearch
+
+# Example starting state
+start = State([
+  1 2 3 4
+  5 7 11 8
+  9 6 0 12
+  13 10 14 15
+])
+
+function solve_15_puzzle(start::State, heuristic = heuristic; kwargs...)
+  return astar(nextstates, start, GOALSTATE; heuristic = heuristic, kwargs...)
+end
+
+# Find solution path
+result = solve_15_puzzle(start)
+
+function print_result(result)
+  if result.status == :success
+    println(&quot;Solution found in $(result.cost) moves!&quot;)
+    # Path contains the sequence of states from start to goal
+    for state in result.path
+      display(state.table)
+      println()
+    end
+  else
+    println(&quot;No solution found.&quot;)
+  end
+end
+
+print_result(result)</code></pre><h2 id="A-Faster-State-Representation"><a class="docs-heading-anchor" href="#A-Faster-State-Representation">A Faster State Representation</a><a id="A-Faster-State-Representation-1"></a><a class="docs-heading-anchor-permalink" href="#A-Faster-State-Representation" title="Permalink"></a></h2><p>The hash function above already packs the whole board in 64 bits. The next step is to use that number as the state itself: a <code>UInt64</code> can be stored inline and copied for free, while each <code>State</code> allocates a matrix.</p><pre><code class="language-julia hljs"># cells are numbered by row from 0 to 15
+tile(board::UInt64, cell) = (board &gt;&gt; 4cell) % Int &amp; 0xf
+
+pack(table) =
+  sum(UInt64(table[row + 1, col + 1]) &lt;&lt; 4(4row + col) for row = 0:3 for col = 0:3)
+
+function emptycell(board::UInt64)
+  cell = 0
+  while tile(board, cell) != 0
+    cell += 1
+  end
+  return cell
+end
+
+function neighbours(board::UInt64)
+  empty = emptycell(board)
+  row, col = divrem(empty, 4)
+  # the tile in `cell` goes to the empty cell, whose bits are all 0
+  function move(cell)
+    moved = UInt64(tile(board, cell))
+    return board - (moved &lt;&lt; 4cell) + (moved &lt;&lt; 4empty)
+  end
+  states = UInt64[]
+  sizehint!(states, 4)
+  row &gt; 0 &amp;&amp; push!(states, move(empty - 4))
+  row &lt; 3 &amp;&amp; push!(states, move(empty + 4))
+  col &gt; 0 &amp;&amp; push!(states, move(empty - 1))
+  col &lt; 3 &amp;&amp; push!(states, move(empty + 1))
+  return states
+end
+
+# Manhattan distance, plus 2 for each pair of neighbour tiles that have to be swapped
+function heuristic(board::UInt64, goal)
+  distance = 0
+  for cell = 0:15
+    t = tile(board, cell)
+    t == 0 &amp;&amp; continue
+    row, col = divrem(cell, 4)
+    goalrow, goalcol = divrem(t - 1, 4)
+    distance += abs(row - goalrow) + abs(col - goalcol)
+    if row &lt; 3 &amp;&amp; col &lt; 3
+      if t == cell + 5 &amp;&amp; tile(board, cell + 4) == cell + 1
+        distance += 2
+      end
+      if t == cell + 2 &amp;&amp; tile(board, cell + 1) == cell + 1
+        distance += 2
+      end
+    end
+  end
+  return distance
+end</code></pre><p>The search doesn&#39;t change, only the types and functions passed to <code>astar</code>:</p><pre><code class="language-julia hljs">goal = pack(GOALSTATE.table)
+result = astar(neighbours, pack(start.table), goal; heuristic = heuristic)</code></pre><p>Both representations expand the same states in the same order, but in our benchmarks (<code>benchmark/15puzzle.jl</code>) this one is about 4 times faster.</p><h2 id="A-Stronger-Heuristic"><a class="docs-heading-anchor" href="#A-Stronger-Heuristic">A Stronger Heuristic</a><a id="A-Stronger-Heuristic-1"></a><a class="docs-heading-anchor-permalink" href="#A-Stronger-Heuristic" title="Permalink"></a></h2><p>The heuristic above only notices neighbour tiles that have to be swapped. More generally, when some tiles are already in their goal row or column but in the wrong order, some of them have to leave the line to let the others pass, and each one needs at least 2 more moves than its Manhattan distance. This is called linear conflict:</p><ul><li><code>3 2 1 4</code> in the first row has a Manhattan distance of 4, but two tiles have to move away and come back, so it needs at least 8 moves. Counting the swaps gives only 4</li><li>The tiles that can stay are the longest group already in the right order, all the others have to leave</li><li>Rows and columns can be added together, because leaving a row takes vertical moves and leaving a column takes horizontal ones</li></ul><p>The 4 tiles of a line fit in 16 bits, so the cost of every possible line can be computed once and stored in a table. Then the heuristic only has to add 8 numbers, 4 for the rows and 4 for the columns:</p><pre><code class="language-julia hljs"># Moves needed along a row or a column with these 4 tiles: the distance of each tile from its
+# goal position in that direction, plus 2 for each tile that has to leave the line to let the
+# others pass. `goalof(tile)` returns the goal line of a tile and its goal position in that line.
+function linecost(goalof, line, tiles)
+  distance = 0
+  goals = Int[] # goal positions of the tiles that are already in their goal line
+  ordered = Int[] # for each one of them, how many can stay up to there, itself included
+  for (i, t) in enumerate(tiles)
+    t == 0 &amp;&amp; continue
+    goalline, goal = goalof(t)
+    distance += abs(i - 1 - goal)
+    if goalline == line
+      stay = maximum(ordered[goals .&lt; goal]; init = 0) + 1
+      push!(goals, goal)
+      push!(ordered, stay)
+    end
+  end
+  return distance + 2(length(goals) - maximum(ordered; init = 0))
+end
+
+# A line has only 2^16 possible values: compute all the costs once
+linecosts(goalof) = [
+  UInt8(linecost(goalof, line, [(tiles &gt;&gt; 4i) &amp; 0xf for i = 0:3])) for
+  tiles = 0:0xffff, line = 0:3
+]
+
+rowgoal(tile) = divrem(tile - 1, 4)
+columngoal(tile) = reverse(rowgoal(tile))
+
+const ROWCOSTS = linecosts(rowgoal)
+const COLUMNCOSTS = linecosts(columngoal)
+
+rowtiles(board::UInt64, row) = (board &gt;&gt; 16row) % Int &amp; 0xffff
+
+function columntiles(board::UInt64, col)
+  tiles = (board &gt;&gt; 4col) &amp; 0x000f000f000f000f
+  tiles |= tiles &gt;&gt; 12
+  return (tiles &amp; 0xff | (tiles &gt;&gt; 24) &amp; 0xff00) % Int
+end
+
+# Manhattan distance, plus 2 for each tile that has to leave its goal row or column to let
+# others pass (linear conflict)
+function linearconflict(board::UInt64, goal)
+  distance = 0
+  for line = 0:3
+    distance += ROWCOSTS[rowtiles(board, line) + 1, line + 1]
+    distance += COLUMNCOSTS[columntiles(board, line) + 1, line + 1]
+  end
+  return distance
+end</code></pre><p>It never overestimates and it is consistent, so <code>astar</code> still finds the shortest solution:</p><pre><code class="language-julia hljs">result = astar(neighbours, pack(start.table), goal; heuristic = linearconflict)</code></pre><p>On ten boards shuffled with 1000 random moves <code>astar</code> expands 5.5 times fewer states than with the heuristic above, and it is about 7 times faster in total. The table also makes each evaluation cheaper.</p><p>This version is in the <a href="../../puzzles/">puzzles package</a>, as <code>Puzzle15</code>. The complete code can be found in <a href="https://github.com/PaoloSarti/AStarSearch.jl/blob/main/lib/AStarSearchPuzzles/src/packedboard.jl"><code>packedboard.jl</code></a> and <a href="https://github.com/PaoloSarti/AStarSearch.jl/blob/main/lib/AStarSearchPuzzles/src/puzzle15.jl"><code>puzzle15.jl</code></a>:</p><pre><code class="language-julia hljs">using AStarSearchPuzzles
+
+puzzle = Puzzle15([
+  1 2 3 4
+  5 7 11 8
+  9 6 0 12
+  13 10 14 15
+])
+moves(puzzle, solve(puzzle).path) # the tiles to slide</code></pre><h2 id="Harder-Puzzles"><a class="docs-heading-anchor" href="#Harder-Puzzles">Harder Puzzles</a><a id="Harder-Puzzles-1"></a><a class="docs-heading-anchor-permalink" href="#Harder-Puzzles" title="Permalink"></a></h2><p>The number of states to explore grows very quickly with the length of the solution. Boards shuffled with about 200 random moves are usually solved in less than a second, while after 1000 moves the best solution often has more than 50 moves, and finding it can take many seconds and gigabytes of memory. There are a few ways to deal with them:</p><pre><code class="language-julia hljs"># stop after 10 seconds, `result.status` is `:timeout` if the solution wasn&#39;t found
+result = astar(neighbours, board, goal; heuristic = linearconflict, timeout = 10)
+
+# give up on the shortest solution: a weighted heuristic finds a longer one much faster
+result = astar(neighbours, board, goal; heuristic = linearconflict, weight = 2)
+
+# the shortest solution found in 1 second: it has at most `result.bound` times the best moves
+result = anytime_astar(neighbours, board, goal; heuristic = linearconflict, timeout = 1)
+
+# still find the shortest solution, keeping at most a million boards in memory
+result = memory_bounded_astar(neighbours, board, goal; heuristic = linearconflict)
+
+# the same, more slowly but with very little memory
+result = idastar(neighbours, board, goal; heuristic = linearconflict)
+
+# faster, if Julia was started with more threads
+result = parallel_idastar(neighbours, board, goal; heuristic = linearconflict)</code></pre><p><a href="../../api/#AStarSearch.idastar-Tuple{Any, Any, Any}"><code>idastar</code></a> visits the same boards many times instead of keeping them in memory. These are the times and the peak memory of the whole Julia process (about 0.3 GB even for a small search) on three boards shuffled with 1000 random moves, with both heuristics:</p><table><tr><th style="text-align: left">Moves of the solution</th><th style="text-align: left"><code>astar</code>, <code>heuristic</code></th><th style="text-align: left"><code>astar</code>, <code>linearconflict</code></th><th style="text-align: left"><code>idastar</code>, <code>heuristic</code></th><th style="text-align: left"><code>idastar</code>, <code>linearconflict</code></th></tr><tr><td style="text-align: left">56</td><td style="text-align: left">5.5 s, 1.1 GB</td><td style="text-align: left">1.1 s, 0.6 GB</td><td style="text-align: left">10 s, 0.3 GB</td><td style="text-align: left">1.2 s, 0.3 GB</td></tr><tr><td style="text-align: left">54</td><td style="text-align: left">7.1 s, 1.3 GB</td><td style="text-align: left">1.0 s, 0.6 GB</td><td style="text-align: left">27 s, 0.3 GB</td><td style="text-align: left">2.2 s, 0.3 GB</td></tr><tr><td style="text-align: left">56</td><td style="text-align: left">27 s, 3.7 GB</td><td style="text-align: left">1.0 s, 0.5 GB</td><td style="text-align: left">more than 100 s, 0.3 GB</td><td style="text-align: left">3.5 s, 0.3 GB</td></tr></table><p>With a timeout of 10 seconds and <code>linearconflict</code> both functions solved 10 of 10 of these shuffled boards, while with the simpler heuristic <code>astar</code> solved 5 and <code>idastar</code> 3 or 4, since one board takes about 10 seconds. A better heuristic often pays off more than a different algorithm. With more time, a bigger table (e.g. <code>tablesize = 2^20</code>, about 25 MB) saves a good part of the repeated visits of <code>idastar</code>.</p><p><a href="../../api/#AStarSearch.memory_bounded_astar-Tuple{Any, Any, Any}"><code>memory_bounded_astar</code></a> is usually the best choice for these boards. It keeps the first million of them, that is enough to avoid most of the repeated visits, and after that it is faster than <code>astar</code>, because looking at a board again takes less time than storing it. These are the total time on the ten boards and the peak memory of the process, with <code>linearconflict</code>:</p><table><tr><th style="text-align: left">Algorithm</th><th style="text-align: left">Time</th><th style="text-align: left">Peak memory</th><th style="text-align: left">States expanded</th></tr><tr><td style="text-align: left"><code>astar</code></td><td style="text-align: left">14.4 s</td><td style="text-align: left">1.0 GB</td><td style="text-align: left">13.5 million</td></tr><tr><td style="text-align: left"><code>memory_bounded_astar</code></td><td style="text-align: left">7.3 s</td><td style="text-align: left">0.6 GB</td><td style="text-align: left">13.9 million</td></tr><tr><td style="text-align: left"><code>memory_bounded_astar</code>, <code>maxstates = 100_000</code></td><td style="text-align: left">8.9 s</td><td style="text-align: left">0.4 GB</td><td style="text-align: left">22.6 million</td></tr><tr><td style="text-align: left"><code>idastar</code></td><td style="text-align: left">17.0 s</td><td style="text-align: left">0.4 GB</td><td style="text-align: left">81.7 million</td></tr></table><p><a href="../../api/#AStarSearch.parallel_idastar-Tuple{Any, Any, Any}"><code>parallel_idastar</code></a> uses more threads and as little memory as <code>idastar</code>. These are the total times on the same ten boards, on another machine with 4 cores:</p><table><tr><th style="text-align: left">Algorithm</th><th style="text-align: left">Time</th><th style="text-align: left">Peak memory</th><th style="text-align: left">States expanded</th></tr><tr><td style="text-align: left"><code>idastar</code></td><td style="text-align: left">14.5 s</td><td style="text-align: left">0.3 GB</td><td style="text-align: left">81.7 million</td></tr><tr><td style="text-align: left"><code>parallel_idastar</code> on 2 threads</td><td style="text-align: left">9.5 s</td><td style="text-align: left">0.3 GB</td><td style="text-align: left">102 million</td></tr><tr><td style="text-align: left"><code>parallel_idastar</code> on 4 threads</td><td style="text-align: left">4.3 s</td><td style="text-align: left">0.3 GB</td><td style="text-align: left">78 million</td></tr></table><p><a href="../../api/#AStarSearch.parallel_astar-Tuple{Any, Any, Any}"><code>parallel_astar</code></a> uses more threads and more memory than <code>astar</code>. On the same boards and with the same 4 cores, but measured on another day:</p><table><tr><th style="text-align: left">Algorithm</th><th style="text-align: left">Time</th><th style="text-align: left">Peak memory</th><th style="text-align: left">States expanded</th></tr><tr><td style="text-align: left"><code>astar</code></td><td style="text-align: left">9.5 s</td><td style="text-align: left">0.9 GB</td><td style="text-align: left">13.5 million</td></tr><tr><td style="text-align: left"><code>parallel_astar</code> on 2 threads</td><td style="text-align: left">7.3 s</td><td style="text-align: left">1.2 GB</td><td style="text-align: left">14.5 million</td></tr><tr><td style="text-align: left"><code>parallel_astar</code> on 4 threads</td><td style="text-align: left">5.0 s</td><td style="text-align: left">1.6 GB</td><td style="text-align: left">17.7 million</td></tr><tr><td style="text-align: left"><code>parallel_idastar</code> on 4 threads</td><td style="text-align: left">4.3 s</td><td style="text-align: left">0.3 GB</td><td style="text-align: left">80 million</td></tr></table><p>Here <code>parallel_idastar</code> is a better choice, because few paths lead to the same board and expanding one is very fast. <code>parallel_astar</code> is meant for the problems where that isn&#39;t true.</p><p>The number of expanded states of both changes with the threads. For <code>parallel_idastar</code> it is because the last iteration ends as soon as one of them finds the solution. The speedup on a single board can be much higher or lower for the same reason.</p><p><a href="../../api/#AStarSearch.anytime_astar-Tuple{Any, Any, Any}"><code>anytime_astar</code></a> finds a solution of all these ten boards within 10 milliseconds, on average with 9 to 13% more moves than the shortest one. In a second it is already the shortest one for all of them, even if for some it isn&#39;t sure of it yet. <code>astar</code> solves 7 of them in a second. To be sure, <code>anytime_astar</code> needs about the same time as <code>astar</code>.</p><p><a href="../../api/#AStarSearch.bidirectional_astar-Tuple{Any, Any, Any}"><code>bidirectional_astar</code></a> also starts from the solved board. It is useful when there isn&#39;t a good heuristic: on ten boards shuffled with 50 random moves and no heuristic at all it needs 0.1 seconds in total, while <code>astar</code> doesn&#39;t solve three of them in 3 seconds each. With <code>linearconflict</code> it is instead about 3 times slower than <code>astar</code> on the hard boards above.</p><p>This example demonstrates how AStarSearch.jl can be used to solve complex puzzles while maintaining good performance through careful state representation and heuristic design.</p></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../maze/">« Maze Pathfinding</a><a class="docs-footer-nextpage" href="../24puzzle/">24-Puzzle »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Friday 1 January 2027 14:38">Friday 1 January 2027</span>. Using Julia version 1.13.6.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
