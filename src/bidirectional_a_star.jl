@@ -239,9 +239,8 @@ function _expand!(
   node = nodes[index]
   search_state.opensetsize -= 1
   closed[index] = true
-  if enable_closedset
-    search_state.closedsetsize += 1
-  else
+  search_state.closedsetsize += 1
+  if !enable_closedset
     delete!(indexes, key(node.data))
   end
 
@@ -550,7 +549,7 @@ It returns the same structure as `astar`, with these differences:
 The arguments are the same as `astar`, except for:
 - `goal`: it has to be a state, of the same type as `start`, because the second search begins from it
 - `isgoal`: it can only be `==`, like the default, because it can't tell where the second search should begin. Use `astar` if the goal is a condition
-- `predecessors`: a function that takes a state and returns the ones that have it as a neighbour. By default it is the same as `neighbours`, that is right when every move can be undone. An `ArgumentError` is thrown if the path has a move that isn't allowed by `neighbours`, but if some predecessors are missing the path might not be the best one
+- `predecessors`: a function that takes a state and returns the ones that have it as a neighbour. By default it is the same as `neighbours`, that is right when every move can be undone. *WARNING* if some moves can't be undone and this is missing, or it doesn't return all the predecessors, the result can be `:nopath` even if there is a path, or the path might not be the best one. An `ArgumentError` is thrown if the path has a move that isn't allowed by `neighbours`
 - `heuristic`: the search from the goal calls it as `heuristic(start, state)`, to estimate the cost from the start to a state. So both its arguments can change, and it should be optimistic and consistent for both. If it only works for one goal, and ignores its second argument, `heuristic(start, start)` isn't 0: in this case the second search only uses `heuristic(state, goal)`, and the path is still the best one
 - `cost`: it is always called in the direction of the real move, also by the search from the goal
 - `key`: it can merge equivalent states, like in `astar`, but the moves that arrive in them must be equivalent too, not only the ones that leave from them. It is always true for a symmetry, like a mirror image. The first time that two different states have the same key the search restarts, and from then on it doesn't call `heuristic(start, state)`, that could be wrong for the equivalent ones. An `ArgumentError` is thrown if the path can't be completed because the merged states aren't equivalent
@@ -587,7 +586,7 @@ function bidirectional_astar(
       ),
     )
   end
-  start_time = time()
+  start_time = _starttime(timeout)
   # with other names, because assigning a variable used by the functions below makes them slow
   statekey = _choosekey(key, hashfn)
   goalstate = convert(typeof(start), goal)

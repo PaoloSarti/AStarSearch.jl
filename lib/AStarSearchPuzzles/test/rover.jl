@@ -54,6 +54,8 @@
     @test_throws ArgumentError Rover(; step = 0)
     @test_throws ArgumentError Rover(empty, (-1, 0))
     @test_throws ArgumentError Rover(empty, (1, 1), (1, 13))
+    @test_throws ArgumentError Rover(FIELD, (5, 0))
+    @test_throws ArgumentError Rover(FIELD, (1, 1), (5, 0))
     path = [(1, 1), (1, 2), (2, 2), (1, 1), (1, 0), (0, 0), (0, 1), (1, 0), (0, 1)]
     @test moves(Rover(), path) == ["N", "E", "SW", "S", "W", "N", "SE", "NW"]
     field = Field(4, 2, [Disk((2.0, 0.0), 0.5)], [Disk((2.0, 2.0), 0.5)])

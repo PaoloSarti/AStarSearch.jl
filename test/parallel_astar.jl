@@ -229,7 +229,7 @@ Base.hash(s::WeakHash, ::UInt) = UInt(s.value) << 32
     res = parallel_astar(next, 0, 15; maxcost = 8, enable_closedset = false, ntasks = 3)
     @test res.status == :success
     @test res.cost == 8
-    @test res.closedsetsize == 0
+    @test res.closedsetsize > 8
   end
 
   @testset "cost and heuristic of different types" begin

@@ -142,7 +142,7 @@
   end
 
   @testset "the weight can't be lower than 1" begin
-    for weight in (0, 0.9, NaN)
+    for weight in (0, 0.9, NaN, Inf)
       @test_throws ArgumentError anytime_astar(n -> [n + 1], 0, 3; weight)
     end
   end

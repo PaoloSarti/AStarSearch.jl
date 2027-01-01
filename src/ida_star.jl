@@ -297,7 +297,7 @@ function idastar(
   hashfn = nothing,
 )
   key = _choosekey(key, hashfn)
-  start_time = time()
+  start_time = _starttime(timeout)
   limits = CostLimits(maxcost, upperbound)
   heuristicweight = _checkweight(weight)
   checkedheuristic = _checked(heuristic)

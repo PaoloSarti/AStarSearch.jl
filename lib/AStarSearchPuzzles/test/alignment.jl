@@ -122,7 +122,7 @@
           (parallel_idastar, (;)),
           (memory_bounded_astar, (; maxstates = 50)),
           (anytime_astar, (;)),
-          (bidirectional_astar, (; predecessors = cell -> previouscolumns(problem, cell))),
+          (bidirectional_astar, (;)),
         )
 
         res = solve(problem, search; heuristic, kwargs...)

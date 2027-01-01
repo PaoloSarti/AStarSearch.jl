@@ -53,6 +53,14 @@
     @test_throws ArgumentError Planning([Action("a", [], ["x"], [])], ["y"], ["x"])
   end
 
+  @testset "Without actions or goal" begin
+    @test_throws ArgumentError Planning([Action("a", ["x"], ["y"], [])], ["x"], [])
+    for actions in (Action[], [])
+      @test solve(Planning(actions, ["x"], ["x"])).cost == 0
+      @test solve(Planning(actions, ["x"], ["y"])).status == :nopath
+    end
+  end
+
   @testset "Cheapest action" begin
     actions = [
       Action("expensive", ["a"], ["b"], ["a"]; cost = 3),

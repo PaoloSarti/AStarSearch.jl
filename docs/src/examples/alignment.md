@@ -246,7 +246,7 @@ Time to align the globins with the heuristic from triples, without the tables:
   - [`parallel_astar`](@ref) is about 4 times faster than `astar`, but it isn't worth it when the search only takes a few milliseconds
   - A [`weight`](@ref astar) just over 1 is enough. The heuristic is already more than 99% of the cost, and with 1.01 the cost is less than 0.05% more than the best one. Higher weights don't make it much faster, and the alignments are worse
   - [`idastar`](@ref) is a bad fit, because many paths lead to the same states and the costs are almost all different
-  - [`bidirectional_astar`](@ref) needs `predecessors = cell -> previouscolumns(problem, cell)`, and it's slower than `astar` because the heuristic is strong
+  - [`bidirectional_astar`](@ref) needs to know from which cells a cell can be reached: `solve` passes it `previouscolumns`. It's slower than `astar` because the heuristic is strong
 
 ### Saving Memory
 
@@ -274,7 +274,7 @@ better = solve(problem; heuristic, upperbound = known.cost)
 
 With 8 proteins and a penalty of 5, this leaves 116,000 states in the open set instead of 913,000.
 
-With 8 proteins and a penalty of 3 the same bound also makes the search fit in memory. With 4 threads, `parallel_astar` finds the best alignment, that costs 43,075, in about a minute with less than 4 GB:
+With 8 proteins and a penalty of 3 the same bound also makes the search fit in memory. With 4 threads, `parallel_astar` finds the best alignment, that costs 43,075, in 73 seconds with 4.1 GB. A part of that memory is garbage that Julia hasn't collected yet: with `julia --threads=4 --heap-size-hint=2G` it takes 88 seconds and 2.8 GB.
 
 ```julia
 known = solve(problem; heuristic, weight = 1.02)

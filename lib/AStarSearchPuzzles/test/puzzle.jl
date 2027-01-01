@@ -6,6 +6,7 @@ end
 AStarSearchPuzzles.start(::Steps) = 0
 AStarSearchPuzzles.goal(puzzle::Steps) = puzzle.last
 AStarSearchPuzzles.neighbours(puzzle::Steps, n) = [n + 1, n + 2]
+AStarSearchPuzzles.predecessors(::Steps, n) = [n - 1, n - 2]
 AStarSearchPuzzles.heuristic(::Steps) = (n, goal) -> max(goal - n, 0)
 AStarSearchPuzzles.options(::Steps) = (; cost = (a, b) -> b - a == 1 ? 1 : 3)
 AStarSearchPuzzles.moves(::Steps, path) = diff(path)
@@ -26,6 +27,10 @@ AStarSearchPuzzles.moves(::Steps, path) = diff(path)
       @test solve(puzzle, algorithm; timeout = 10).status == :success
     end
     @test solve(puzzle; maxcost = 3).status == :nopath
+    # the steps can't be undone
+    @test solve(puzzle, bidirectional_astar).path == 0:4
+    res = solve(puzzle, bidirectional_astar; predecessors = n -> Int[], isgoal = ==)
+    @test res.status == :nopath
     @test solve(puzzle, memory_bounded_astar; maxstates = 2).cost == 4
     # only the ones that it knows
     @test_throws MethodError solve(puzzle, astar; maxstates = 2)
