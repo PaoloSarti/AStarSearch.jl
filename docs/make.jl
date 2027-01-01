@@ -8,7 +8,8 @@ using AStarSearchPuzzles
 
 makedocs(
   sitename = "AStarSearch.jl",
-  format = Documenter.HTML(),
+  # the logo is found by its name, src/assets/logo.svg and logo-dark.svg
+  format = Documenter.HTML(assets = ["assets/favicon.ico"]),
   modules = [AStarSearch, AStarSearchPuzzles],
   authors = "Paolo Sarti and contributors",
   repo = GitHub("PaoloSarti", "AStarSearch.jl"),
