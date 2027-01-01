@@ -12,6 +12,7 @@
     @test_throws ArgumentError minimum((0, 0), (1, 1); step = 0)
     @test_throws ArgumentError minimum((0, 0), (1, 1); levels = 0)
     @test_throws ArgumentError minimum((0, 0), (1, 1); pause = -1)
+    @test_throws ArgumentError minimum((0, 0), (1, 1); detail = -1)
     @test_throws ArgumentError Minimum(bowl, (0, 0), (1, 1); target = -Inf)
     @test_throws ArgumentError Minimum(x -> NaN, (0, 0), (1, 1); target = 0)
     # 3^n - 1 or 2n directions
@@ -72,6 +73,31 @@
     # only the order of the values matters
     scaled = Minimum(x -> 7himmelblau(x), (-5, -5), (5, 5); target = 0.7, travel = false)
     @test solve(scaled).path == result.path
+
+    # the same value is worse with more detail, unless it has no price
+    h = AStarSearchPuzzles.heuristic(puzzle)
+    levels = [h(Sample((32, 0), level), 0.1) for level = 1:6]
+    @test issorted(levels) && allunique(levels)
+    free = Minimum(himmelblau, (-5, -5), (5, 5); target = 0.1, travel = false, detail = 0)
+    h = AStarSearchPuzzles.heuristic(free)
+    @test h(Sample((32, 0), 1), 0.1) == h(Sample((32, 0), 6), 0.1)
+    @test solve(free).status == :success
+
+    # many valleys: without the price of the detail it is stuck in one of them
+    rastrigin(x) = sum(t -> t^2 - 10cospi(2t) + 10, x)
+    start = (3.3, -2.7, 1.1, -4)
+    valleys(detail) = Minimum(
+      rastrigin,
+      (-5.12, -5.12, -5.12, -5.12),
+      (5.12, 5.12, 5.12, 5.12);
+      target = 2,
+      start,
+      detail,
+      travel = false,
+      evaluations = 20_000,
+    )
+    @test solve(valleys(0)).status == :nopath
+    @test solve(valleys(0.3)).status == :success
   end
 
   @testset "Limits" begin

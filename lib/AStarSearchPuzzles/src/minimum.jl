@@ -34,7 +34,7 @@ end
 
 """
     Minimum(f, lower, upper; target, start, slope, step, levels = 6, pause = step / 10,
-            travel = true, evaluations = Inf, diagonals)
+            travel = true, detail = 0.3, evaluations = Inf, diagonals)
 
 A drone that looks for a point where `f` is at most `target`, between the corners `lower` and `upper`,
 without knowing anything else about `f`. `f` takes a point, a tuple with a number for each dimension,
@@ -45,8 +45,13 @@ and returns a number. Where it is `Inf` or `NaN` the drone can't go.
   - `levels`: how many lengths a step can have, each one is half of the previous one
   - `pause`: the cost to stop and measure `f`, in the same unit as the distances
   - `travel`: whether moving has a cost. Without it the search is a greedy best-first one: the next point to
-    explore is always the lowest one, wherever it is, and `slope` and `pause` aren't used. The cost
-    of the path is 0, and there is no guarantee on its length
+    explore is the lowest one, wherever it is, corrected by `detail`, and `slope` and `pause` aren't
+    used. The cost of the path is 0, and there is no guarantee on its length
+  - `detail`: how much the greedy search prefers the points reached with long steps, so that it doesn't refine
+    the same valley forever. It is a fraction of the difference between the start and the target: a
+    point reached with the shortest steps counts as higher by nearly this much, one with half of the
+    longest step by half of it. With 0 only the value matters: often it is faster, but it gets stuck
+    more easily with many valleys
   - `slope`: how much `f` changes at most in a unit of distance. By default it is a low guess, that prefers
     few measures to a short path: a tenth of the average slope from the start to the target, if they
     were as far as the opposite corners of the field
@@ -58,7 +63,8 @@ The cost of a path is the distance plus the pauses. With the real `slope`, or a 
 is optimistic, so `astar` finds the cheapest path of the grid to a low enough point. With a lower one it
 usually measures fewer points: if it is `w` times too low, the cost is at most `w` times the best.
 
-If the target isn't reached, the path goes to the lowest point that was explored. To get as low as
+If the target isn't reached, the path goes to the lowest point that was explored, or to the best one after
+the correction by `detail` in the greedy search. To get as low as
 possible use a target that can't be reached, with a limit: `evaluations`, or the `timeout` of `solve`.
 
 The path is the way to go once the point is known. A drone that has to fly to each point to measure it
@@ -89,6 +95,7 @@ struct Minimum{N} <: Puzzle
   levels::Int
   pause::Float64
   travel::Bool
+  detail::Float64
   evaluations::Float64
   directions::Vector{NTuple{N, Int}}
   values::Dict{NTuple{N, Int}, Float64}
@@ -107,6 +114,7 @@ function Minimum(
   levels = 6,
   pause = step / 10,
   travel = true,
+  detail = 0.3,
   evaluations = Inf,
   diagonals = N <= 3,
 ) where {N}
@@ -118,6 +126,7 @@ function Minimum(
   check(step > 0, "the step has to be positive")
   check(1 <= levels <= 32, "the levels have to be between 1 and 32")
   check(pause >= 0, "the pause can't be negative")
+  check(detail >= 0, "the detail can't be negative")
 
   value = Float64(f(Float64.(start)))
   check(isfinite(value), "the function has to be a finite number at the start")
@@ -135,6 +144,7 @@ function Minimum(
     levels,
     pause,
     travel,
+    detail,
     evaluations,
     griddirections(Val(N), diagonals),
     Dict(ntuple(_ -> 0, N) => value),
@@ -181,14 +191,25 @@ function neighbours(puzzle::Minimum{N}, sample) where {N}
   return Iterators.filter(next -> isreachable(puzzle, next), around)
 end
 
-# The target is at least as far as it would be by going straight down with the maximum slope, and each
-# of the steps to get there, that can't be longer than the longest one, needs a pause
-function heuristic(puzzle::Minimum)
+# With a cost for the travel: the target is at least as far as it would be by going straight down with the
+# maximum slope, and each of the steps to get there, that can't be longer than the longest one, needs a
+# pause
+function travelheuristic(puzzle)
   longest = puzzle.step * maximum(direction -> hypot(direction...), puzzle.directions)
-  # without a cost for the travel only the order of the values matters
-  factor = puzzle.travel ? (1 + puzzle.pause / longest) / puzzle.slope : 1.0
+  factor = (1 + puzzle.pause / longest) / puzzle.slope
   return (sample, target) -> factor * max(0.0, measure(puzzle, sample) - target)
 end
+
+# Without it, the value and a price for the level of detail. It isn't a cost, because it depends only on the
+# state and not on how it was reached
+function greedyheuristic(puzzle)
+  price = puzzle.detail * max(0.0, measure(puzzle, start(puzzle)) - puzzle.target)
+  return (sample, target) ->
+    max(0.0, measure(puzzle, sample) - target) + price * (1 - 2.0^(1 - sample.level))
+end
+
+heuristic(puzzle::Minimum) =
+  puzzle.travel ? travelheuristic(puzzle) : greedyheuristic(puzzle)
 
 function options(puzzle::Minimum)
   distance(a, b) = shortest(puzzle) * hypot((b.cell .- a.cell)...)
