@@ -122,7 +122,7 @@ end
 
 A rover that crosses a field in the shortest time, going around the rocks and slowing down on the sand.
 It moves on a grid with a point every `step` meters: the finer it is, the shorter the path. `start` and
-`goal` are positions in meters, moved to the closest points of the grid.
+`goal` are positions in meters, moved to the closest points of the grid, that can't be in a rock.
 
 The field is an `AStarSearchPuzzles.RoverPuzzle.Field(width, height, rocks, sand)`, with vectors of
 `AStarSearchPuzzles.RoverPuzzle.Disk(center, radius)`.
@@ -144,6 +144,8 @@ function Rover(field::Field = FIELD, start = START, goal = GOAL; step = 0.5)
   cells = map((start, goal)) do position
     cell = Cell(round.(Int, position ./ step))
     inside(field, step .* cell) || throw(ArgumentError("$position is out of the field"))
+    depth(field, step .* cell, step .* cell) == 0 ||
+      throw(ArgumentError("$position is in a rock"))
     return cell
   end
   return Rover(field, step, cells...)

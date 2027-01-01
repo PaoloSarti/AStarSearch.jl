@@ -1,6 +1,6 @@
 @testset "Tower of Hanoi with four pegs" begin
   using AStarSearchPuzzles.HanoiPuzzle:
-    distances, firstpeg, hanoiheuristic, hanoimoves, lastpeg, peg
+    distances, firstpeg, groupsizes, hanoiheuristic, hanoimoves, lastpeg, peg
 
   @testset "Moves" begin
     # only the smallest disc can be moved from the initial tower
@@ -17,14 +17,25 @@
     discs = 6
     goal = lastpeg(discs)
     exact = distances(discs)
-    for small in (3, 5)
-      heuristic = hanoiheuristic(discs, small)
+    for (small, largest) in ((3, 12), (5, 12), (2, 2), (1, 3))
+      heuristic = hanoiheuristic(discs, small; largest)
       @test all(heuristic(s, goal) <= exact[s + 1] for s = firstpeg(discs):goal)
       @test all(
         heuristic(s, goal) <= 1 + heuristic(next, goal) for s = firstpeg(discs):goal for
         next in hanoimoves(s, discs)
       )
     end
+  end
+
+  @testset "The tables have a limited size" begin
+    @test groupsizes(1, 0, 12) == [0, 1]
+    @test groupsizes(6, 3, 12) == [3, 3]
+    @test groupsizes(20, 8, 12) == [8, 12]
+    @test groupsizes(32, 8, 12) == [8, 12, 12]
+    # small tables, to not take too long. The last peg has all the bits
+    heuristic = hanoiheuristic(32, 8; largest = 8)
+    @test heuristic(lastpeg(32), lastpeg(32)) == 0
+    @test heuristic(firstpeg(32), lastpeg(32)) == 4 * 33
   end
 
   @testset "Best paths" begin

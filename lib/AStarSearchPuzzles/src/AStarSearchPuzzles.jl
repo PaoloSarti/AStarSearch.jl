@@ -16,7 +16,7 @@ using CommonSolve: CommonSolve, solve
 using PrecompileTools: @compile_workload
 
 export Puzzle, solve, moves, showstate
-export Alignment, Hanoi, Maze, Minimum, Pancakes, Planning, Puzzle15, Puzzle24
+export Alignment, Hanoi, Maze, Pancakes, Planning, Puzzle15, Puzzle24
 export Rover, RubiksCube, Sokoban, Torus
 
 include("puzzle.jl")
@@ -25,7 +25,6 @@ include("puzzle.jl")
 include("alignment.jl")
 include("hanoi.jl")
 include("maze.jl")
-include("minimum.jl")
 include("packedboard.jl")
 include("pancake.jl")
 include("planning.jl")
@@ -39,7 +38,6 @@ include("torus.jl")
 using .AlignmentPuzzle: Alignment
 using .HanoiPuzzle: Hanoi
 using .MazePuzzle: Maze
-using .MinimumPuzzle: Minimum
 using .PancakePuzzle: Pancakes
 using .PlanningPuzzle: Planning
 using .FifteenPuzzle: Puzzle15
@@ -57,7 +55,6 @@ function solvesmall()
     Alignment(["AR", "A", "R"]),
     Hanoi(2),
     Maze(2, 2),
-    Minimum(x -> sum(abs2, x), (-1, -1), (2, 2); target = 0.1),
     Pancakes([2, 1, 3]),
     Pancakes([2, 1, 3]; effort = true),
     PlanningPuzzle.gripper(1),

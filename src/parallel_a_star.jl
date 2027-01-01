@@ -314,7 +314,7 @@ end
   f = if status == PARALLEL_REOPENED && !reopen_closedset
     convert(TCost, weight * (g + h))
   else
-    convert(TCost, g + weight * h)
+    convert(TCost, g + _applyweight(weight, h))
   end
   if !_canimprove(pool, f)
     return nothing
@@ -467,9 +467,8 @@ function _parallel_astar_worker!(
       return nothing
     end
 
-    if enable_closedset
-      worker.closedsetsize += 1
-    else
+    worker.closedsetsize += 1
+    if !enable_closedset
       _delete!(worker.indexes, nodes, key(node.data))
     end
 
@@ -654,7 +653,7 @@ function parallel_astar(
 )
   key = _choosekey(key, hashfn)
   ntasks >= 1 || throw(ArgumentError("ntasks must be at least 1, not $ntasks"))
-  start_time = time()
+  start_time = _starttime(timeout)
   heuristicweight = _checkweight(weight)
   # the weight is applied later, because it's different for the states expanded again
   checkedheuristic = _checked(heuristic)

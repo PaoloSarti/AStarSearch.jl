@@ -14,7 +14,7 @@ function _uninformedresult(
     status,
     reconstructpath(node),
     node.g,
-    length(search_state.closedset),
+    length(search_state.closedset) + search_state.expanded,
     length(search_state.openset),
   )
 end
@@ -37,11 +37,13 @@ struct UninformedVisit{TCost <: Number}
   lowest::TCost
 end
 
-struct DepthFirstSearchState{TState, TCost <: Number, TKey}
+mutable struct DepthFirstSearchState{TState, TCost <: Number, TKey}
   # last in, first out
-  openset::Vector{UninformedSearchNode{TState, TCost}}
+  const openset::Vector{UninformedSearchNode{TState, TCost}}
   # the last time that each state was expanded
-  closedset::Dict{TKey, UninformedVisit{TCost}}
+  const closedset::Dict{TKey, UninformedVisit{TCost}}
+  # how many states were expanded, only counted without the closed set
+  expanded::Int64
 end
 
 # With a limit on the depth or on the cost, a state already expanded has to be expanded again
@@ -91,6 +93,8 @@ function _depthfirst!(
       previous = get(closedset, node_key, nothing)
       lowest = isnothing(previous) ? node.g : min(previous.lowest, node.g)
       closedset[node_key] = UninformedVisit{TCost}(node.depth, node.g, lowest)
+    else
+      search_state.expanded += 1
     end
 
     firstneighbour = length(openset) + 1
@@ -128,6 +132,7 @@ function _depthfirststate(::Type{TCost}, start::TState, ::TKey) where {TCost, TS
   return DepthFirstSearchState{TState, TCost, TKey}(
     [UninformedSearchNode{TState, TCost}(start, zero(TCost), 0, nothing)],
     Dict{TKey, UninformedVisit{TCost}}(),
+    0,
   )
 end
 
@@ -198,7 +203,7 @@ function depthfirst(
       cost,
       isgoal,
       _choosekey(key, hashfn),
-      time(),
+      _starttime(timeout),
       timeout,
       CostLimits(maxcost, upperbound),
       maxdepth,
@@ -302,7 +307,7 @@ function iterative_deepening(
       cost,
       isgoal,
       _choosekey(key, hashfn),
-      time(),
+      _starttime(timeout),
       timeout,
       CostLimits(maxcost, upperbound),
       maxdepth,
@@ -311,11 +316,13 @@ function iterative_deepening(
   )
 end
 
-struct BreadthFirstSearchState{TState, TCost <: Number, TKey}
+mutable struct BreadthFirstSearchState{TState, TCost <: Number, TKey}
   # first in, first out. Removing the first element of a vector doesn't move the others
-  openset::Vector{UninformedSearchNode{TState, TCost}}
+  const openset::Vector{UninformedSearchNode{TState, TCost}}
   # lowest cost at which each state was expanded
-  closedset::Dict{TKey, TCost}
+  const closedset::Dict{TKey, TCost}
+  # same as the one of `DepthFirstSearchState`
+  expanded::Int64
 end
 
 # The states are expanded from the closest to the start, so only a limit on the cost can require to
@@ -340,7 +347,7 @@ function _breadthfirst(
   enable_closedset,
 ) where {TCost, TState}
   start_node = UninformedSearchNode{TState, TCost}(start, zero(TCost), 0, nothing)
-  search_state = BreadthFirstSearchState([start_node], Dict{typeof(key(start)), TCost}())
+  search_state = BreadthFirstSearchState([start_node], Dict{typeof(key(start)), TCost}(), 0)
   openset = search_state.openset
 
   while !isempty(openset)
@@ -358,6 +365,8 @@ function _breadthfirst(
       # the same state can be pushed more than once before being expanded
       _isclosed(search_state, node_key, node.g, limits) && continue
       search_state.closedset[node_key] = node.g
+    else
+      search_state.expanded += 1
     end
 
     new_depth = node.depth + 1
@@ -419,7 +428,7 @@ function breadthfirst(
       cost,
       isgoal,
       _choosekey(key, hashfn),
-      time(),
+      _starttime(timeout),
       timeout,
       CostLimits(maxcost, upperbound),
       maxdepth,

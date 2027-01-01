@@ -72,6 +72,7 @@ struct CostLimits{TMax, TUpper}
   upperbound::TUpper
 
   function CostLimits(maxcost, upperbound)
+    isnan(maxcost) && throw(ArgumentError("the maxcost can't be NaN"))
     isnan(upperbound) && throw(ArgumentError("the upperbound can't be NaN"))
     return new{typeof(maxcost), typeof(upperbound)}(maxcost, upperbound)
   end
@@ -92,6 +93,12 @@ end
 # Whether the limits could have cut the paths that go through a state reached with an expensive path,
 # but not the ones that go through it after a cheaper one
 _islimited(limits::CostLimits) = limits.maxcost < Inf || limits.upperbound < Inf
+
+# The time when a search starts, if the timeout is valid: it would be ignored if it was NaN
+function _starttime(timeout)
+  isnan(timeout) && throw(ArgumentError("the timeout can't be NaN"))
+  return time()
+end
 
 # The heuristic without the weight. The result is never a small integer, that could overflow when
 # the costs are added to it
@@ -114,7 +121,9 @@ end
   throw(ArgumentError("the heuristic of $state is NaN, but it has to be a number"))
 
 function _checkweight(weight)
-  weight >= 0 || throw(ArgumentError("the weight can't be negative or NaN, got $weight"))
+  # with an infinite one every state would look like a dead end
+  0 <= weight < Inf ||
+    throw(ArgumentError("the weight has to be at least 0 and finite, got $weight"))
   # small integers become `Int64`
   return first(promote(weight, one(Int64)))
 end

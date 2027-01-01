@@ -224,7 +224,7 @@ Base.hash(::SameHash, h::UInt) = hash(1, h)
       @test expanded == [1, 3, 2]
       # the outdated copy of 2 is not counted
       @test res.opensetsize == 0
-      @test res.closedsetsize == (enable_closedset ? 3 : 0)
+      @test res.closedsetsize == 3
     end
   end
 
@@ -512,7 +512,7 @@ Base.hash(::SameHash, h::UInt) = hash(1, h)
       end
       @test thrown(() -> search(neighbours, 0, 5; heuristic = (a, b) -> NaN)) isa
             ArgumentError
-      for weight in (-1, NaN)
+      for weight in (-1, NaN, Inf)
         @test thrown(() -> search(neighbours, 0, 5; weight)) isa ArgumentError
       end
     end

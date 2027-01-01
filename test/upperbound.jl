@@ -37,6 +37,8 @@
       @test search(line, 0, 0; upperbound = 1).path == [0]
       @test search(line, 0, 0; upperbound = 0).status == :nopath
       @test_throws ArgumentError search(line, 0, 5; upperbound = NaN)
+      @test_throws ArgumentError search(line, 0, 5; maxcost = NaN)
+      @test_throws ArgumentError search(line, 0, 5; timeout = NaN)
     end
   end
 
