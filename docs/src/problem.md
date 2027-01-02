@@ -96,6 +96,7 @@ If the whole state fits in an integer or in a tuple, prefer it to an array: it a
   - Merge equivalent states, for example a board and its mirror image
   - Ignore the fields that don't change what can happen next, for example a value saved to avoid computing it again
   - Use a compact key, for example a board packed in an integer
+  - Put continuous positions in bins, as in the [parking example](examples/parking.md). The states of a bin aren't really equivalent, so the path isn't always the best one
 
 For example, a knight that has to go from `(0, 0)` to `(20, 20)` can swap the two coordinates in all of its remaining moves, and still arrive in the same number of moves. So the search only needs one of `(x, y)` and `(y, x)`, and with the `neighbours` of the [Quick Start](index.md) without a heuristic it explores 1336 states instead of 2317:
 

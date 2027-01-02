@@ -16,7 +16,7 @@ using CommonSolve: CommonSolve, solve
 using PrecompileTools: @compile_workload
 
 export Puzzle, solve, moves, showstate
-export Alignment, Hanoi, Knight, Maze, Pancakes, Planning, Puzzle15, Puzzle24
+export Alignment, Hanoi, Knight, Maze, Pancakes, Parking, Planning, Puzzle15, Puzzle24
 export Rover, RubiksCube, Sokoban, Torus
 
 include("puzzle.jl")
@@ -28,6 +28,7 @@ include("knight.jl")
 include("maze.jl")
 include("packedboard.jl")
 include("pancake.jl")
+include("parking.jl")
 include("planning.jl")
 include("puzzle15.jl")
 include("puzzle24.jl")
@@ -41,6 +42,7 @@ using .HanoiPuzzle: Hanoi
 using .KnightPuzzle: Knight
 using .MazePuzzle: Maze
 using .PancakePuzzle: Pancakes
+using .ParkingPuzzle: Parking
 using .PlanningPuzzle: Planning
 using .FifteenPuzzle: Puzzle15
 using .TwentyFourPuzzle: Puzzle24
@@ -60,6 +62,11 @@ function solvesmall()
     Maze(2, 2),
     Pancakes([2, 1, 3]),
     Pancakes([2, 1, 3]; effort = true),
+    Parking(
+      ParkingPuzzle.Lot(8, 4, [ParkingPuzzle.Box(7, 3, 1, 1)]),
+      ParkingPuzzle.Pose(1.2, 1.5, 0),
+      ParkingPuzzle.Pose(1.8, 1.5, 0),
+    ),
     PlanningPuzzle.gripper(1),
     Puzzle15(2),
     Rover(RoverPuzzle.Field(1, 1, [], []), (0, 0), (1, 1)),

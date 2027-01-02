@@ -7,7 +7,13 @@
 using AStarSearch
 using AStarSearchPuzzles
 using AStarSearchPuzzles:
-  AlignmentPuzzle, HanoiPuzzle, PancakePuzzle, PlanningPuzzle, RubikPuzzle, SokobanPuzzle
+  AlignmentPuzzle,
+  HanoiPuzzle,
+  PancakePuzzle,
+  ParkingPuzzle,
+  PlanningPuzzle,
+  RubikPuzzle,
+  SokobanPuzzle
 using AStarSearchPuzzles: FifteenPuzzle, TorusPuzzle, TwentyFourPuzzle, start
 using CairoMakie
 using Random
@@ -416,6 +422,96 @@ function searches(; framerate = 15)
   end
 end
 
+# ---- Parking ----
+
+# The positions between two states, with the last one
+function carposes(a, b; frames)
+  distance = ParkingPuzzle.STEP * b.gear
+  steering = argmin(ParkingPuzzle.STEERING) do steering
+    next = ParkingPuzzle.drive(a, steering, distance)
+    return hypot(next.x - b.x, next.y - b.y)
+  end
+  return [ParkingPuzzle.drive(a, steering, distance * i / frames) for i = 1:frames]
+end
+
+carpolygon(box) = Point2f.(collect(ParkingPuzzle.corners(box)))
+
+"""
+Save an animation of the solution of a puzzle, with the states that the search explored. The path is blue
+where the car goes forwards and orange where it goes backwards.
+"""
+function animateparking(filename, puzzle; frames = 3, pixels = 30, kwargs...)
+  # where the rear axle was, in squares of 20 cm
+  explored = Set{Point2f}()
+  function search(neighbours, args...; kwargs...)
+    return astar(args...; kwargs...) do pose
+      push!(explored, 0.2f0 * floor.(Point2f(pose.x, pose.y) / 0.2f0) .+ 0.1f0)
+      return neighbours(pose)
+    end
+  end
+  path = solve(puzzle, search; kwargs...).path
+  poses = [path[1]; [carposes(a, b; frames) for (a, b) in zip(path, path[2:end])]...]
+
+  (; width, height, boxes) = puzzle.lot
+  figure = Figure(; size = (pixels * width, pixels * height + 16), figure_padding = 8)
+  axis = Axis(
+    figure[1, 1];
+    aspect = DataAspect(),
+    limits = (0, width, 0, height),
+    backgroundcolor = "#f2f2f2",
+  )
+  hidedecorations!(axis)
+  scatter!(
+    axis,
+    collect(explored);
+    color = "#bfe8de",
+    marker = Rect,
+    markersize = 0.2,
+    markerspace = :data,
+  )
+  for box in boxes
+    poly!(axis, carpolygon(box); color = "#8c8c8c")
+  end
+  parked = carpolygon(ParkingPuzzle.carbox(puzzle.goal))
+  poly!(axis, parked; color = :transparent, strokecolor = INK, strokewidth = 2)
+
+  car = Observable(carpolygon(ParkingPuzzle.carbox(path[1])))
+  front = Observable(Point2f[])
+  forward, backward = Observable(Point2f[]), Observable(Point2f[])
+  lines!(axis, forward; color = BLUE, linewidth = 3)
+  lines!(axis, backward; color = ORANGE, linewidth = 3)
+  poly!(axis, car; color = (INK, 0.75))
+  lines!(axis, front; color = :white, linewidth = 4)
+
+  wait = 12
+  steps = [fill(1, wait); 2:(length(poses) - 1); fill(length(poses), 2wait)]
+  return record(
+    figure,
+    joinpath(IMAGES, filename),
+    steps;
+    framerate = 15,
+    px_per_unit = 1,
+  ) do i
+    box = carpolygon(ParkingPuzzle.carbox(poses[i]))
+    car[] = box
+    # a line near the front of the car
+    front[] = [0.9f0 * box[1] + 0.1f0 * box[2], 0.9f0 * box[4] + 0.1f0 * box[3]]
+    # the line is interrupted where the other one is drawn
+    for (line, gear) in ((forward, 1), (backward, -1))
+      line[] = map(1:i) do j
+        # the first point of a part is the end of the previous one
+        mine = poses[j].gear == gear || (j < i && poses[j + 1].gear == gear)
+        return mine ? Point2f(poses[j].x, poses[j].y) : Point2f(NaN)
+      end
+    end
+  end
+end
+
+function parking()
+  animateparking("parking.gif", ParkingPuzzle.street(; bin = 0.125); weight = 2)
+  return animateparking("garage.gif", ParkingPuzzle.garage())
+end
+
 # ---- Speed ----
 
 # States expanded in a second by `astar`, and by `parallel_idastar` with 4 threads, measured by
@@ -431,6 +527,7 @@ const SPEEDS = [
   ("Torus puzzle", 260e3, 2.2e6),
   ("Rubik's Cube", 170e3, 2.0e6),
   ("Sokoban", 130e3, 200e3),
+  ("Parking", 110e3, 300e3),
   ("Sequence alignment", 33e3, 190e3),
   ("Planning", 2.7e3, 4.0e3),
 ]
@@ -543,6 +640,7 @@ const PICTURES = Dict(
   "pancake" => pancake,
   "hanoi" => hanoi,
   "sokoban" => sokoban,
+  "parking" => parking,
   "planning" => planning,
   "alignment" => alignment,
   "searches" => searches,

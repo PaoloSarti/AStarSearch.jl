@@ -9,7 +9,7 @@ AStarSearch.jl searches paths between states of any type, that are generated dur
 ## Planning
 
   - [SymbolicPlanners.jl](https://github.com/JuliaPlanners/SymbolicPlanners.jl): many forward, backward and bidirectional planners, for problems written in the PDDL language
-  - [HybridAStar.jl](https://github.com/CU-ADCL/HybridAStar.jl): paths for vehicles, in a continuous space
+  - [HybridAStar.jl](https://github.com/CU-ADCL/HybridAStar.jl): paths for vehicles, in a continuous space. The [parking example](examples/parking.md) does it with this package
 
 ## Grids and Maps
 

@@ -33,6 +33,7 @@ makedocs(
       "Sokoban" => "examples/sokoban.md",
       "Sequence Alignment" => "examples/alignment.md",
       "Path Smoothing" => "examples/smoothing.md",
+      "Parking a Car" => "examples/parking.md",
       "Planning" => "examples/planning.md",
     ],
     "Speed" => "speed.md",

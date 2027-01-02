@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+  - `AStarSearchPuzzles`: `Parking`, a car that parks between others, also in reverse, with a page in the documentation. Its positions are continuous, and the `key` puts them in bins like in the Hybrid A\* algorithm
   - `AStarSearchPuzzles`: `Knight(start, goal)`, the knight on an infinite chessboard of the quick start, with a page in the documentation
   - `AStarSearchPuzzles`: a puzzle with moves that can't be undone can define `predecessors(puzzle, state)`, that `solve` passes to `bidirectional_astar`
   - `AStarSearchPuzzles`: `Rover` can move in more directions (`reach`), and search again on a finer grid only around a path that is already known, with `Rover(puzzle, path)`. After 5 launches its path is as fast as the one of an optimizer, in a tenth of the time
