@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="referrer" content="no-referrer"/><title>Sequence Alignment · AStarSearch.jl</title><meta name="title" content="Sequence Alignment · AStarSearch.jl"/><meta property="og:title" content="Sequence Alignment · AStarSearch.jl"/><meta property="twitter:title" content="Sequence Alignment · AStarSearch.jl"/><meta name="description" content="Documentation for AStarSearch.jl."/><meta property="og:description" content="Documentation for AStarSearch.jl."/><meta property="twitter:description" content="Documentation for AStarSearch.jl."/><script data-outdated-warner src="../../assets/warner.js"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/lato-font/3.0.0/css/lato-font.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/juliamono/0.63.2/juliamono.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/fontawesome.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/solid.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/brands.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.css" rel="stylesheet" type="text/css"/><script>documenterBaseURL="../.."</script><script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" data-main="../../assets/documenter.js"></script><script src="../../search_index.js"></script><script src="../../siteinfo.js"></script><script src="../../../versions.js"></script><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-mocha.css" data-theme-name="catppuccin-mocha"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-macchiato.css" data-theme-name="catppuccin-macchiato"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-frappe.css" data-theme-name="catppuccin-frappe"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-latte.css" data-theme-name="catppuccin-latte"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-dark.css" data-theme-name="documenter-dark" data-theme-primary-dark/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-light.css" data-theme-name="documenter-light" data-theme-primary/><script src="../../assets/themeswap.js"></script><link href="../../assets/favicon.ico" rel="icon" type="image/x-icon"/></head><body><div id="documenter"><nav class="docs-sidebar"><a class="docs-logo" href="../../"><img class="docs-light-only" src="../../assets/logo.svg" alt="AStarSearch.jl logo"/><img class="docs-dark-only" src="../../assets/logo-dark.svg" alt="AStarSearch.jl logo"/></a><div class="docs-package-name"><span class="docs-autofit"><a href="../../">AStarSearch.jl</a></span></div><button class="docs-search-query input is-rounded is-small is-clickable my-2 mx-auto py-1 px-2" id="documenter-search-query">Search docs (Ctrl + /)</button><ul class="docs-menu"><li><a class="tocitem" href="../../">Home</a></li><li><span class="tocitem">Guide</span><ul><li><a class="tocitem" href="../../problem/">Defining a Problem</a></li><li><a class="tocitem" href="../../algorithms/">Choosing an Algorithm</a></li><li><a class="tocitem" href="../../heuristics/">Heuristics</a></li></ul></li><li><span class="tocitem">Examples</span><ul><li><a class="tocitem" href="../../puzzles/">Puzzles Package</a></li><li><a class="tocitem" href="../knight/">Knight Moves</a></li><li><a class="tocitem" href="../maze/">Maze Pathfinding</a></li><li><a class="tocitem" href="../15puzzle/">15-Puzzle</a></li><li><a class="tocitem" href="../24puzzle/">24-Puzzle</a></li><li><a class="tocitem" href="../rubik/">Rubik&#39;s Cube</a></li><li><a class="tocitem" href="../torus/">Torus Puzzle</a></li><li><a class="tocitem" href="../pancake/">Pancake Sorting</a></li><li><a class="tocitem" href="../hanoi/">Four-Peg Tower of Hanoi</a></li><li><a class="tocitem" href="../sokoban/">Sokoban</a></li><li class="is-active"><a class="tocitem" href>Sequence Alignment</a><ul class="internal"><li><a class="tocitem" href="#Costs"><span>Costs</span></a></li><li><a class="tocitem" href="#State-Representation"><span>State Representation</span></a></li><li><a class="tocitem" href="#Moves"><span>Moves</span></a></li><li><a class="tocitem" href="#Heuristic-from-Pairs"><span>Heuristic from Pairs</span></a></li><li><a class="tocitem" href="#Heuristic-from-Triples"><span>Heuristic from Triples</span></a></li><li><a class="tocitem" href="#Solving-It"><span>Solving It</span></a></li><li><a class="tocitem" href="#Choosing-the-Algorithm"><span>Choosing the Algorithm</span></a></li><li><a class="tocitem" href="#References"><span>References</span></a></li></ul></li><li><a class="tocitem" href="../smoothing/">Path Smoothing</a></li><li><a class="tocitem" href="../parking/">Parking a Car</a></li><li><a class="tocitem" href="../planning/">Planning</a></li></ul></li><li><a class="tocitem" href="../../speed/">Speed</a></li><li><a class="tocitem" href="../../comparison/">Comparison with Node and Python</a></li><li><a class="tocitem" href="../../api/">API Reference</a></li><li><a class="tocitem" href="../../references/">References</a></li><li><a class="tocitem" href="../../related/">Related Packages</a></li></ul><div class="docs-version-selector field has-addons"><div class="control"><span class="docs-label button is-static is-size-7">Version</span></div><div class="docs-selector control is-expanded"><div class="select is-fullwidth is-size-7"><select id="documenter-version-selector"></select></div></div></div></nav><div class="docs-main"><header class="docs-navbar"><a class="docs-sidebar-button docs-navbar-link fa-solid fa-bars is-hidden-desktop" id="documenter-sidebar-button" href="#"></a><nav class="breadcrumb"><ul class="is-hidden-mobile"><li><a class="is-disabled">Examples</a></li><li class="is-active"><a href>Sequence Alignment</a></li></ul><ul class="is-hidden-tablet"><li class="is-active"><a href>Sequence Alignment</a></li></ul></nav><div class="docs-right"><a class="docs-navbar-link" href="https://github.com/PaoloSarti/AStarSearch.jl" title="View the repository on GitHub"><span class="docs-icon fa-brands"></span><span class="docs-label is-hidden-touch">GitHub</span></a><a class="docs-navbar-link" href="https://github.com/PaoloSarti/AStarSearch.jl/blob/main/docs/src/examples/alignment.md" title="Edit source on GitHub"><span class="docs-icon fa-solid"></span></a><a class="docs-settings-button docs-navbar-link fa-solid fa-gear" id="documenter-settings-button" href="#" title="Settings"></a><a class="docs-article-toggle-button fa-solid fa-chevron-up" id="documenter-article-toggle-button" href="javascript:;" title="Collapse all docstrings"></a></div></header><article class="content" id="documenter-page"><h1 id="Sequence-Alignment-Example"><a class="docs-heading-anchor" href="#Sequence-Alignment-Example">Sequence Alignment Example</a><a id="Sequence-Alignment-Example-1"></a><a class="docs-heading-anchor-permalink" href="#Sequence-Alignment-Example" title="Permalink"></a></h1><p>Proteins that have the same origin are similar, but in millions of years some of their residues (the letters of the sequence) changed, and others were added or removed. An alignment writes each protein in a row, and adds gaps so that the residues in a column match as well as possible. This is the beginning of the best one for four globins, the proteins that carry the oxygen:</p><pre><code class="nohighlight hljs">MYG_ESCGI   V-LSDAEWQLVLNIWAKVEADVAGHGQDILIRLFKGHPETLEKFDKFKHLKTEAEMKASEDLKKHGNTVLTALGGILKKK
+HBA_PONPY   V-LSPADKTNVKTAWGKVGAHAGDYGAEALERMFLSFPTTKTYFPHF-DL-SHG----SAQVKDHGKKVADALTNAVAHV
+HBB_ORNAN   VHLSGGEKSAVTNLWGKV--NINELGGEALGRLLVVYPWTQRFFEAFGDLSSAGAVMGNPKVKAHGAKVLTSFGDALKNL
+MYG_MUSAN   V---DWEK--VNSVWSAVESDLTAIGQNILLRLFEQYPESQNHFPKFKNK-SLGELKDTADIKAQADTVLSALGNIVKKK</code></pre><p>The same alignment in colors, darker where more proteins have the same residue:</p><p><img src="../alignment.png" alt="The first 60 columns of the alignment of four globins"/></p><div class="admonition is-success" id="Speed-758f04e8b315a989"><header class="admonition-header">Speed<a class="admonition-anchor" href="#Speed-758f04e8b315a989" title="Permalink"></a></header><div class="admonition-body"><p><code>astar</code> expands about 33,000 states per second, each one with up to 255 neighbours: it aligns 8 proteins with a gap penalty of 5 after 31,693 of them, in 1 s. <code>parallel_astar</code> expands about 130,000 per second with 4 threads. See <a href="../../speed/">Speed</a> for the computer and the other puzzles.</p></div></div><p>With two sequences it only takes a small table. With more of them the table is too large, about 10^17 entries for 8 globins, but it is also a shortest path problem, where A* only visits a tiny part of it. It is different from the puzzles: the moves have many different costs, there are up to 255 of them in each state, and a huge number of paths leads to the same states.</p><p>This puzzle is in the <a href="../../puzzles/">puzzles package</a>, as <code>Alignment</code>. The complete code can be found in <a href="https://github.com/PaoloSarti/AStarSearch.jl/blob/main/lib/AStarSearchPuzzles/src/alignment.jl"><code>alignment.jl</code></a>.</p><h2 id="Costs"><a class="docs-heading-anchor" href="#Costs">Costs</a><a id="Costs-1"></a><a class="docs-heading-anchor-permalink" href="#Costs" title="Permalink"></a></h2><p>The usual score of an alignment, that is better when it&#39;s higher, is the sum over all the pairs of rows: each pair of residues has the score of a table, here BLOSUM62, and each residue next to a gap has a penalty. The search needs costs that are never negative and are lower when the alignment is better, so:</p><ul><li>A pair of residues costs 12 minus its score, that is at most 11</li><li>A residue next to a gap costs the penalty plus 6, half of 12</li><li>Two gaps cost nothing</li></ul><p>This adds 6 for each residue in each pair of rows, no matter how they are aligned. So the best alignment is the same, and its score can be computed from the cost.</p><p>Each gap costs the same, also when it is next to another one. Many biology programs use a lower penalty to make a gap longer: it would need to know the previous column too, so it isn&#39;t in this example.</p><h2 id="State-Representation"><a class="docs-heading-anchor" href="#State-Representation">State Representation</a><a id="State-Representation-1"></a><a class="docs-heading-anchor-permalink" href="#State-Representation" title="Permalink"></a></h2><p>The state is how many residues of each sequence are already aligned, 8 bits for each one in a single integer. So there can be up to 8 sequences, with up to 255 residues:</p><pre><code class="language-julia hljs">const Cell = UInt64
+
+aligned(cell::Cell, i) = (cell &gt;&gt; 8(i - 1)) % Int &amp; 0xff
+
+pack(counts) = foldr((count, cell) -&gt; cell &lt;&lt; 8 | Cell(count), counts; init = zero(Cell))</code></pre><h2 id="Moves"><a class="docs-heading-anchor" href="#Moves">Moves</a><a id="Moves-1"></a><a class="docs-heading-anchor-permalink" href="#Moves" title="Permalink"></a></h2><p>A move adds a column to the alignment. Each sequence puts there its next residue or a gap, so there are <span>$2^n - 1$</span> moves with <span>$n$</span> sequences. In an integer each move is just a sum. The cost looks at the residues of the new column:</p><pre><code class="language-julia hljs"># A 1 for each sequence that satisfies the condition
+flags(condition, problem::Alignment) =
+  sum(i -&gt; Cell(condition(i)) &lt;&lt; 8(i - 1), eachindex(problem.sequences))
+
+# All the ways to choose at least one of the sequences that have a 1 in `available`
+function choices(available::Cell)
+  chosen = Vector{Cell}(undef, 2^count_ones(available) - 1)
+  next = available
+  for n in eachindex(chosen)
+    chosen[n] = next
+    next = (next - 1) &amp; available
+  end
+  return chosen
+end
+
+# A move adds a column: each sequence puts there either its next residue or a gap, but at least one
+# has a residue
+function columns(problem::Alignment, cell::Cell)
+  unfinished = flags(i -&gt; aligned(cell, i) &lt; aligned(problem.goal, i), problem)
+  next = choices(unfinished)
+  next .+= cell
+  return next
+end
+
+# The opposite, that is only needed to search from the goal
+function previouscolumns(problem::Alignment, cell::Cell)
+  started = flags(i -&gt; aligned(cell, i) &gt; 0, problem)
+  return cell .- choices(started)
+end
+
+# The sum of the costs of all the pairs of sequences. Two gaps cost nothing
+function columncost(problem::Alignment, from::Cell, to::Cell)
+  sequences = problem.sequences
+  moved = to - from
+  residues = count_ones(moved)
+  cost = residues * (length(sequences) - residues) * problem.gapcost
+  while moved != 0
+    i = trailing_zeros(moved) &gt;&gt; 3 + 1
+    moved &amp;= moved - 1
+    residue = sequences[i][aligned(to, i)]
+    others = moved
+    while others != 0
+      j = trailing_zeros(others) &gt;&gt; 3 + 1
+      others &amp;= others - 1
+      cost += SUBSTITUTION[sequences[j][aligned(to, j)], residue]
+    end
+  end
+  return Int(cost)
+end</code></pre><h2 id="Heuristic-from-Pairs"><a class="docs-heading-anchor" href="#Heuristic-from-Pairs">Heuristic from Pairs</a><a id="Heuristic-from-Pairs-1"></a><a class="docs-heading-anchor-permalink" href="#Heuristic-from-Pairs" title="Permalink"></a></h2><p>The cost is a sum over all the pairs of sequences, and each pair costs at least as much as if it was aligned alone. A table has the cost to align what is left of two sequences, for all the positions. It takes less than a millisecond for each pair, and the sum of all the pairs is an optimistic and consistent heuristic.</p><h2 id="Heuristic-from-Triples"><a class="docs-heading-anchor" href="#Heuristic-from-Triples">Heuristic from Triples</a><a id="Heuristic-from-Triples-1"></a><a class="docs-heading-anchor-permalink" href="#Heuristic-from-Triples" title="Permalink"></a></h2><p>Three sequences aligned together cost at least as much as their three pairs alone, because a gap that is good for a pair can be bad for another one. So the tables of three sequences give better estimates, and they are still small: 3 million entries for globins. This is the same as for two sequences, with 7 moves:</p><pre><code class="language-julia hljs"># The same for three sequences
+function costtable(a, b, c, gapcost)
+  costs = fill(UNREACHABLE, length(a) + 2, length(b) + 2, length(c) + 2)
+  # these residues are never used, because the costs next to them are too high
+  a, b, c = [a; 1], [b; 1], [c; 1]
+  gaps = Int32(2gapcost)
+  @inbounds for k in reverse(eachindex(c)), j in reverse(eachindex(b))
+    bc = SUBSTITUTION[b[j], c[k]]
+    # all the moves, except the one that only takes a residue of `a`: the entries of the table
+    # don&#39;t depend on each other, so the processor can compute more of them together
+    @simd ivdep for i in eachindex(a)
+      ab, ac = SUBSTITUTION[a[i], b[j]], SUBSTITUTION[a[i], c[k]]
+      costs[i, j, k] = min(
+        costs[i + 1, j + 1, k + 1] + ab + ac + bc,
+        costs[i + 1, j + 1, k] + ab + gaps,
+        costs[i + 1, j, k + 1] + ac + gaps,
+        costs[i, j + 1, k + 1] + bc + gaps,
+        costs[i, j + 1, k] + gaps,
+        costs[i, j, k + 1] + gaps,
+      )
+    end
+    if j == length(b) &amp;&amp; k == length(c)
+      costs[end - 1, j, k] = 0
+    end
+    for i = (length(a) - 1):-1:1
+      costs[i, j, k] = min(costs[i, j, k], costs[i + 1, j, k] + gaps)
+    end
+  end
+  return costs
+end</code></pre><p>The order of the loops matters: the moves that don&#39;t depend on the entries of the same column are computed together with <code>@simd</code>. This makes it about 10 times faster than the simplest version, 0.01 seconds for each table.</p><p>The costs of more tables can be added only if no pair is counted twice. With 4 sequences it means a single triple and the three pairs that are left, but with 7 sequences it&#39;s possible to cover all the 21 pairs with 7 triples:</p><pre><code class="language-julia hljs">struct Group{N}
+  members::NTuple{N, Int}
+  costs::Array{Int32, N}
+end
+
+(group::Group)(cell::Cell) =
+  @inbounds Int(group.costs[map(i -&gt; aligned(cell, i) + 1, group.members)...])
+
+# The cost is a sum over all the pairs, so the costs of groups without a pair in common can be added
+struct AlignmentHeuristic
+  pairs::Vector{Group{2}}
+  triples::Vector{Group{3}}
+end
+
+# The goal is always the end of the sequences, that the tables are made for
+function (heuristic::AlignmentHeuristic)(cell::Cell, goal::Cell)
+  cost = 0
+  for group in heuristic.pairs
+    cost += group(cell)
+  end
+  for group in heuristic.triples
+    cost += group(cell)
+  end
+  return cost
+end</code></pre><p>There are many ways to choose the triples. The best ones are those that add the most to the estimate of their pairs, at the start of the search:</p><pre><code class="language-julia hljs"># Three sequences together cost at least as much as their three pairs: this difference is what a
+# triple adds to the estimate. Choose the triples that add the most at the start, without using a
+# pair twice
+function tripleheuristic(problem::Alignment)
+  n = length(problem.sequences)
+  pairs = allpairs(problem)
+  paircost = Dict(group.members =&gt; group(problem.start) for group in pairs)
+  triples = makegroups(problem, [(i, j, k) for i = 1:n for j = (i + 1):n for k = (j + 1):n])
+  gains = map(triples) do group
+    return group(problem.start) - sum(pair -&gt; paircost[pair], pairsof(group.members))
+  end
+
+  # try all the choices. The pairs already used are the bits of an integer
+  usedbits = map(triples) do group
+    return sum(1 &lt;&lt; (8(i - 1) + j - 1) for (i, j) in pairsof(group.members))
+  end
+  function choose(first, used)
+    best = (0, Int[])
+    for t = first:length(triples)
+      usedbits[t] &amp; used == 0 || continue
+      gain, others = choose(t + 1, used | usedbits[t])
+      if gain + gains[t] &gt; best[1]
+        best = (gain + gains[t], [t; others])
+      end
+    end
+    return best
+  end
+  _, chosen = choose(1, 0)
+  used = [pair for t in chosen for pair in pairsof(triples[t].members)]
+  return AlignmentHeuristic(
+    filter(group -&gt; !(group.members in used), pairs),
+    triples[chosen],
+  )
+end</code></pre><p>Another way is to use all the triples, and to divide the sum by the number of times that each pair is counted. It is better with 4 and 5 sequences, but with 6 or more choosing the triples usually explores fewer states, and it always has fewer tables to read. Taking the highest of the two saves only a few more states and takes more time.</p><p>These are the states explored by <code>astar</code> and the time, for the first proteins in the example. The tables of the triples take up to 0.3 seconds with 4 threads, and are included:</p><table><tr><th style="text-align: left">Proteins</th><th style="text-align: left">Gap penalty</th><th style="text-align: left">Pairs</th><th style="text-align: left">Triples</th></tr><tr><td style="text-align: left">4</td><td style="text-align: left">8</td><td style="text-align: left">920, 0.001 s</td><td style="text-align: left">296, 0.03 s</td></tr><tr><td style="text-align: left">6</td><td style="text-align: left">8</td><td style="text-align: left">7,467, 0.04 s</td><td style="text-align: left">860, 0.08 s</td></tr><tr><td style="text-align: left">8</td><td style="text-align: left">8</td><td style="text-align: left">60,791, 2.3 s</td><td style="text-align: left">2,103, 0.4 s</td></tr><tr><td style="text-align: left">8</td><td style="text-align: left">5</td><td style="text-align: left">not finished in 40 s</td><td style="text-align: left">31,693, 1.3 s</td></tr></table><h2 id="Solving-It"><a class="docs-heading-anchor" href="#Solving-It">Solving It</a><a id="Solving-It-1"></a><a class="docs-heading-anchor-permalink" href="#Solving-It" title="Permalink"></a></h2><pre><code class="language-julia hljs">using AStarSearch, AStarSearchPuzzles
+using AStarSearchPuzzles.AlignmentPuzzle: score, showalignment
+
+problem = Alignment([&quot;VLSPADKTNVKTAW&quot;, &quot;VHLSGGEKSAVTNL&quot;, &quot;VDWEKVNSVWSAV&quot;]; gap = 8)
+result = solve(problem)
+score(problem, result.cost)
+showalignment(problem, result.path; names = [&quot;HBA&quot;, &quot;HBB&quot;, &quot;MYG&quot;])</code></pre><p>A lower penalty for the gaps makes the problem harder, because there are more alignments with nearly the same cost.</p><h2 id="Choosing-the-Algorithm"><a class="docs-heading-anchor" href="#Choosing-the-Algorithm">Choosing the Algorithm</a><a id="Choosing-the-Algorithm-1"></a><a class="docs-heading-anchor-permalink" href="#Choosing-the-Algorithm" title="Permalink"></a></h2><p>Time to align the globins with the heuristic from triples, without the tables:</p><table><tr><th style="text-align: left">Search</th><th style="text-align: left">8 proteins, gap 5</th><th style="text-align: left">6 proteins, gap 3</th><th style="text-align: left">8 proteins, gap 4</th></tr><tr><td style="text-align: left"><code>astar</code></td><td style="text-align: left">1.0 s</td><td style="text-align: left">2.1 s</td><td style="text-align: left">6.8 s</td></tr><tr><td style="text-align: left"><code>anytime_astar</code>, <code>weight = 1.02</code></td><td style="text-align: left">0.7 s</td><td style="text-align: left">2.1 s</td><td style="text-align: left">5.9 s</td></tr><tr><td style="text-align: left"><code>parallel_astar</code>, 4 threads</td><td style="text-align: left">0.3 s</td><td style="text-align: left">0.6 s</td><td style="text-align: left">1.5 s</td></tr><tr><td style="text-align: left"><code>bidirectional_astar</code></td><td style="text-align: left">2.4 s</td><td style="text-align: left">4.6 s</td><td style="text-align: left">14 s</td></tr><tr><td style="text-align: left"><code>idastar</code></td><td style="text-align: left">more than 30 s</td><td style="text-align: left">more than 30 s</td><td style="text-align: left"></td></tr><tr><td style="text-align: left"><code>astar</code>, <code>weight = 1.01</code> (not the best one)</td><td style="text-align: left">0.008 s</td><td style="text-align: left">0.002 s</td><td style="text-align: left">0.008 s</td></tr></table><ul><li><a href="../../api/#AStarSearch.parallel_astar-Tuple{Any, Any, Any}"><code>parallel_astar</code></a> is about 4 times faster than <code>astar</code>, but it isn&#39;t worth it when the search only takes a few milliseconds</li><li>A <a href="../../api/#AStarSearch.astar-Tuple{Any, Any, Any}"><code>weight</code></a> just over 1 is enough. The heuristic is already more than 99% of the cost, and with 1.01 the cost is less than 0.05% more than the best one. Higher weights don&#39;t make it much faster, and the alignments are worse</li><li><a href="../../api/#AStarSearch.idastar-Tuple{Any, Any, Any}"><code>idastar</code></a> is a bad fit, because many paths lead to the same states and the costs are almost all different</li><li><a href="../../api/#AStarSearch.bidirectional_astar-Tuple{Any, Any, Any}"><code>bidirectional_astar</code></a> needs to know from which cells a cell can be reached: <code>solve</code> passes it <code>previouscolumns</code>. It&#39;s slower than <code>astar</code> because the heuristic is strong</li></ul><h3 id="Saving-Memory"><a class="docs-heading-anchor" href="#Saving-Memory">Saving Memory</a><a id="Saving-Memory-1"></a><a class="docs-heading-anchor-permalink" href="#Saving-Memory" title="Permalink"></a></h3><p>Each explored state has up to 255 neighbours, and most of them are too expensive to be in the best alignment, but <code>astar</code> can&#39;t know it and stores them all: with 8 proteins and a penalty of 5 it explores 31,693 states, and more than 900,000 are left in the open set.</p><p><a href="../../api/#AStarSearch.anytime_astar-Tuple{Any, Any, Any}"><code>anytime_astar</code></a> ignores the states that can&#39;t improve the best path found. If it starts from a low weight, that path is good from the beginning and nearly all the useless states are never stored. The default of 3 doesn&#39;t save any memory here, because the first path is too far from the best one:</p><pre><code class="language-julia hljs">solve(problem, anytime_astar; weight = 1.02)</code></pre><table><tr><th style="text-align: left">Proteins</th><th style="text-align: left">Gap penalty</th><th style="text-align: left">Memory of <code>astar</code></th><th style="text-align: left">Memory of <code>anytime_astar</code>, <code>weight = 1.02</code></th></tr><tr><td style="text-align: left">8</td><td style="text-align: left">5</td><td style="text-align: left">70 MB</td><td style="text-align: left">18 MB</td></tr><tr><td style="text-align: left">8</td><td style="text-align: left">4</td><td style="text-align: left">454 MB</td><td style="text-align: left">75 MB</td></tr><tr><td style="text-align: left">7</td><td style="text-align: left">3</td><td style="text-align: left">798 MB</td><td style="text-align: left">254 MB</td></tr></table><p><code>astar</code> can do the same if it already knows an alignment, whose cost is the <a href="../../problem/#Starting-from-a-Known-Path"><code>upperbound</code></a>. A search with a <code>weight</code> finds a good one in a few milliseconds:</p><pre><code class="language-julia hljs">heuristic = AStarSearchPuzzles.heuristic(problem) # to make the tables only once
+known = solve(problem; heuristic, weight = 1.02)
+better = solve(problem; heuristic, upperbound = known.cost)</code></pre><p>With 8 proteins and a penalty of 5, this leaves 116,000 states in the open set instead of 913,000.</p><p>With 8 proteins and a penalty of 3 the same bound also makes the search fit in memory. With 4 threads, <code>parallel_astar</code> finds the best alignment, that costs 43,075, in 73 seconds with 4.1 GB. A part of that memory is garbage that Julia hasn&#39;t collected yet: with <code>julia --threads=4 --heap-size-hint=2G</code> it takes 88 seconds and 2.8 GB.</p><pre><code class="language-julia hljs">known = solve(problem; heuristic, weight = 1.02)
+best = solve(problem, parallel_astar; heuristic, upperbound = known.cost)</code></pre><p>Harder problems, such as more proteins or a lower penalty, can need more memory than there is. <a href="../../api/#AStarSearch.disk_astar-Tuple{Any, Any, Any}"><code>disk_astar</code></a> keeps the states on the disk, so the limit becomes the time. It needs about 3 minutes for this one, with a <code>maxmemory</code> of 500 MB:</p><pre><code class="language-julia hljs">best = solve(
+  problem,
+  disk_astar;
+  heuristic,
+  upperbound = known.cost,
+  folder = &quot;/data&quot;,
+  maxmemory = 500 * 10^6,
+)</code></pre><h2 id="References"><a class="docs-heading-anchor" href="#References">References</a><a id="References-1"></a><a class="docs-heading-anchor-permalink" href="#References" title="Permalink"></a></h2><ul><li>Carrillo, H. and Lipman, D. (1988). <a href="https://doi.org/10.1137/0148063">The Multiple Sequence Alignment Problem in Biology</a>. SIAM Journal on Applied Mathematics 48(5), 1073-1082</li><li>Ikeda, T. and Imai, H. (1994). <a href="https://doi.org/10.11234/gi1990.5.90">Fast A* Algorithms for Multiple Sequence Alignment</a>. Genome Informatics 5, 90-99</li><li>Kobayashi, H. and Imai, H. (1998). <a href="https://doi.org/10.11234/gi1990.9.120">Improvement of the A* Algorithm for Multiple Sequence Alignment</a>. Genome Informatics 9, 120-130</li><li>Colbourn, C. J. and Kumar, S. (2007). <a href="https://doi.org/10.1186/1471-2105-8-140">Lower bounds on multiple sequence alignment using exact 3-way alignment</a>. BMC Bioinformatics 8, 140</li><li>Henikoff, S. and Henikoff, J. G. (1992). <a href="https://doi.org/10.1073/pnas.89.22.10915">Amino acid substitution matrices from protein blocks</a>. Proceedings of the National Academy of Sciences 89(22), 10915-10919</li></ul><p>Carrillo and Lipman show that the best alignment of each pair limits the cost of the complete one. Ikeda and Imai use the pairs as the heuristic of A*, and Kobayashi and Imai larger groups of sequences, for example with the average over all of them. Choosing triples without a pair in common is in Colbourn and Kumar, that compute the limit for the complete sequences: here their tables are the heuristic of the search. The paper finds a good choice with a local search, while with up to 8 sequences the example tries them all.</p><p>The proteins come from <a href="https://www.uniprot.org">UniProt</a>, under the CC BY 4.0 license. The initial methionine, that is removed from the real proteins, is left out.</p></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../sokoban/">« Sokoban</a><a class="docs-footer-nextpage" href="../smoothing/">Path Smoothing »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Saturday 2 January 2027 20:20">Saturday 2 January 2027</span>. Using Julia version 1.13.6.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
