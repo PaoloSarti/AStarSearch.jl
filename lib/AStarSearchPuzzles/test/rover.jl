@@ -50,6 +50,52 @@
     @test solve(Rover(wall)).status == :nopath
   end
 
+  @testset "Directions" begin
+    (; directions) = AStarSearchPuzzles.RoverPuzzle
+    @test length.(directions.(1:5)) == [8, 16, 32, 48, 80]
+    # more directions, shorter paths on the same grid
+    costs = [solve(Rover(; reach)).cost for reach = 1:3]
+    @test issorted(costs; rev = true) && allunique(costs)
+    path = [(0, 0), (1, 2), (0, 2), (3, 0)]
+    @test moves(Rover(; reach = 3), path) == ["NNE", "W", "SSEEE"]
+    @test_throws ArgumentError Rover(; reach = 0)
+  end
+
+  @testset "Launches" begin
+    (; corridor) = AStarSearchPuzzles.RoverPuzzle
+    # 2 m around a point, without its border
+    around = corridor([(5.0, 5.0)], 1, 2)
+    @test around == Set((x, y) for x = 4:6 for y = 4:6)
+    line = [(2.0, 2.0), (6.0, 2.0)]
+    @test corridor(line, 0.5, 0.6) == Set(
+      cell for
+      cell in Iterators.product(0:20, 0:20) if depth(Disk(0.5 .* cell, 0.6), line...) > 0
+    )
+
+    first = Rover()
+    coarse = solve(first)
+    puzzle, result = first, coarse
+    for reach in (3, 4, 5, 5)
+      last = result.cost
+      puzzle = Rover(puzzle, result.path; reach)
+      result = solve(puzzle)
+      @test result.cost < last
+    end
+    path = positions(puzzle, result.path)
+    @test (path[1], path[end]) == (START, GOAL)
+    @test all(i -> depth(FIELD, path[i], path[i + 1]) == 0, 1:(length(path) - 1))
+    # better than the whole grid with 8 directions, with fewer states
+    grid = solve(Rover(; step = 1 / 16))
+    @test result.cost < 0.96grid.cost
+    @test result.closedsetsize < grid.closedsetsize / 2
+
+    # a corridor as large as the field is the whole grid
+    @test solve(Rover(first, coarse.path; width = 30)).cost ==
+          solve(Rover(; step = 0.25)).cost
+    @test_throws ArgumentError Rover(first, coarse.path; step = 0)
+    @test_throws ArgumentError Rover(first, coarse.path; width = 0.1)
+  end
+
   @testset "Puzzle" begin
     @test_throws ArgumentError Rover(; step = 0)
     @test_throws ArgumentError Rover(empty, (-1, 0))

@@ -2,8 +2,9 @@
 #
 # A rover has to cross a field in the shortest time: it can't touch the rocks, and it is slower on
 # the sand. The positions are continuous, so A* searches on a grid. The path has corners and only a
-# few directions, but it goes through the right gaps: `examples/smoothing.jl` starts from it to find a better
-# one, that isn't tied to the grid.
+# few directions, but it goes through the right gaps. There are two ways to make it better: to search again
+# on a finer grid, only around the path that is already known, or to move its points freely with an
+# optimizer, like `examples/smoothing.jl` does.
 
 module RoverPuzzle
 
@@ -79,11 +80,23 @@ inside(field, (x, y)) = 0 <= x <= field.width && 0 <= y <= field.height
 # the same number for the same place
 const Cell = Tuple{Int, Int}
 
-const DIRECTIONS = [(x, y) for x = -1:1 for y = -1:1 if (x, y) != (0, 0)]
+# The moves of at most `reach` cells for each axis. A move in the same direction as a shorter one, such as
+# (2, 2), isn't needed
+directions(reach) = [(x, y) for x = (-reach):reach for y = (-reach):reach if gcd(x, y) == 1]
 
-function gridneighbours(field, step, cell::Cell)
-  free(next) = inside(field, step .* next) && depth(field, step .* cell, step .* next) == 0
-  return filter(free, [cell .+ direction for direction in DIRECTIONS])
+# The cells of the grid that are at most `width` meters away from a path
+function corridor(path, step, width)
+  cells = Set{Cell}()
+  # with only one position it is the area around it
+  for (a, b) in zip(path, [path[2:end]; path[end]])
+    (x1, x2), (y1, y2) = minmax.(a, b)
+    columns = ceil(Int, (x1 - width) / step):floor(Int, (x2 + width) / step)
+    rows = ceil(Int, (y1 - width) / step):floor(Int, (y2 + width) / step)
+    # a rock as large as the corridor touches the move
+    near(cell) = depth(Disk(step .* cell, width), a, b) > 0
+    union!(cells, Iterators.filter(near, Iterators.product(columns, rows)))
+  end
+  return cells
 end
 
 # ---- Smooth path ----
@@ -118,44 +131,97 @@ end
 # ---- Puzzle ----
 
 """
-    Rover(field = FIELD, start = START, goal = GOAL; step = 0.5)
+    Rover(field = FIELD, start = START, goal = GOAL; step = 0.5, reach = 1)
 
 A rover that crosses a field in the shortest time, going around the rocks and slowing down on the sand.
 It moves on a grid with a point every `step` meters: the finer it is, the shorter the path. `start` and
-`goal` are positions in meters, moved to the closest points of the grid, that can't be in a rock.
+`goal` are positions in meters, moved to the closest points of the grid, that can't be in a rock. A move
+goes up to `reach` points away on each axis: with 1 there are 8 directions, with 2 they are 16, with 3
+they are 32, and the path has fewer corners.
 
 The field is an `AStarSearchPuzzles.RoverPuzzle.Field(width, height, rocks, sand)`, with vectors of
 `AStarSearchPuzzles.RoverPuzzle.Disk(center, radius)`.
 
 A state is the pair of the column and the row of a point, from 0, and the cost is the time in seconds.
-`AStarSearchPuzzles.RoverPuzzle.positions(puzzle, path)` returns the path in meters. A move is one of the
-8 directions, such as `"N"` or `"SE"`. In the text `@` is the rover, `X` the goal, `#` the rocks and `~`
+`AStarSearchPuzzles.RoverPuzzle.positions(puzzle, path)` returns the path in meters. A move is its
+direction, such as `"N"` or `"SE"`, or `"NNE"` for two points to the north and one to the east. In the text `@` is the rover, `X` the goal, `#` the rocks and `~`
 the sand.
+
+    Rover(puzzle::Rover, path; step = puzzle.step / 2, reach = puzzle.reach, width = 4step)
+
+The same problem on a finer grid, but only with the points at most `width` meters away from `path`, that is
+the one in the result of `solve` for `puzzle`. It explores far fewer points than the whole finer grid, so
+it can be repeated until the path is precise enough. The result is the best path near the previous one:
+if the first grid is too coarse to see a narrow gap, no other launch will use it.
+
+```julia
+puzzle = Rover()
+result = solve(puzzle)
+for reach in (3, 4, 5, 5)
+  puzzle = Rover(puzzle, result.path; reach)
+  result = solve(puzzle)
+end
+```
 """
 struct Rover <: Puzzle
   field::Field
   step::Float64
+  reach::Int
+  directions::Vector{Cell}
   start::Cell
   goal::Cell
+  # the only cells where the rover can go, or nothing if it can go everywhere
+  cells::Union{Nothing, Set{Cell}}
 end
 
-function Rover(field::Field = FIELD, start = START, goal = GOAL; step = 0.5)
+function Rover(
+  field::Field = FIELD,
+  start = START,
+  goal = GOAL;
+  step = 0.5,
+  reach = 1,
+  cells = nothing,
+)
   step > 0 || throw(ArgumentError("the step has to be positive"))
-  cells = map((start, goal)) do position
+  reach >= 1 || throw(ArgumentError("the reach has to be at least 1"))
+  ends = map((start, goal)) do position
     cell = Cell(round.(Int, position ./ step))
     inside(field, step .* cell) || throw(ArgumentError("$position is out of the field"))
     depth(field, step .* cell, step .* cell) == 0 ||
       throw(ArgumentError("$position is in a rock"))
     return cell
   end
-  return Rover(field, step, cells...)
+  return Rover(field, step, reach, directions(reach), ends..., cells)
+end
+
+function Rover(
+  puzzle::Rover,
+  path;
+  step = puzzle.step / 2,
+  reach = puzzle.reach,
+  width = 4step,
+)
+  step > 0 || throw(ArgumentError("the step has to be positive"))
+  width >= step || throw(ArgumentError("the width has to be at least as long as the step"))
+  ends = (puzzle.step .* puzzle.start, puzzle.step .* puzzle.goal)
+  cells = corridor(positions(puzzle, path), step, width)
+  return Rover(puzzle.field, ends...; step, reach, cells)
 end
 
 positions(puzzle::Rover, path) = Position[puzzle.step .* cell for cell in path]
 
 start(puzzle::Rover) = puzzle.start
 goal(puzzle::Rover) = puzzle.goal
-neighbours(puzzle::Rover, cell) = gridneighbours(puzzle.field, puzzle.step, cell)
+
+function neighbours(puzzle::Rover, cell)
+  (; field, step, cells) = puzzle
+  # the check of the rocks is the slowest one
+  free(next) =
+    (isnothing(cells) || next in cells) &&
+    inside(field, step .* next) &&
+    depth(field, step .* cell, step .* next) == 0
+  return filter(free, [cell .+ direction for direction in puzzle.directions])
+end
 
 # a straight line without sand is always faster
 heuristic(puzzle::Rover) = (a, b) -> puzzle.step * distance(a, b)
@@ -165,7 +231,7 @@ function options(puzzle::Rover)
   return (; cost = (a, b) -> traveltime(field, step .* a, step .* b))
 end
 
-directionname((x, y)) = ("S", "", "N")[y + 2] * ("W", "", "E")[x + 2]
+directionname((x, y)) = (y < 0 ? "S" : "N")^abs(y) * (x < 0 ? "W" : "E")^abs(x)
 moves(::Rover, path) = [directionname(b .- a) for (a, b) in zip(path, path[2:end])]
 
 function showstate(io::IO, puzzle::Rover, state)

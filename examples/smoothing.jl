@@ -1,7 +1,8 @@
 # Smooth path of a rover, from the one on the grid
 #
-# The field and the search on the grid are in AStarSearchPuzzles, as `Rover`. Here the optimizers of
-# Metaheuristics.jl move the points of the path to reduce the travel time. They need a good start, that
+# The field and the search on the grid are in AStarSearchPuzzles, as `Rover`. There are two ways to reduce
+# the travel time of its path: more launches of A* on finer grids, each one only around the previous path,
+# and the optimizers of Metaheuristics.jl, that move the points of the path. They need a good start, that
 # is the path found by A*.
 
 using AStarSearch
@@ -23,6 +24,20 @@ function gridpath(field, start, goal; step = 0.5, visit = cell -> nothing)
     end
   end
   return positions(puzzle, solve(puzzle, search).path)
+end
+
+# ---- More launches ----
+
+# Each launch halves the step, and its moves reach more points, so they have more directions. Returns the
+# puzzle and the result of each launch
+function launches(puzzle = Rover(); reaches = (3, 4, 5, 5))
+  steps = [(puzzle, solve(puzzle))]
+  for reach in reaches
+    previous, result = steps[end]
+    puzzle = Rover(previous, result.path; reach)
+    push!(steps, (puzzle, solve(puzzle)))
+  end
+  return steps
 end
 
 # ---- Optimization ----
@@ -76,6 +91,7 @@ end
 const GRIDCOLOR = :black
 const SMOOTHCOLOR = :dodgerblue
 const RANDOMCOLOR = :crimson
+const CORRIDORCOLOR = (:seagreen, 0.35)
 
 seconds(time) = "$(round(time, digits = 1)) s"
 milliseconds(
@@ -89,10 +105,9 @@ function runtime(f; runs = 21)
   return sort([@elapsed(f()) for _ = 1:runs])[(runs + 1) ÷ 2]
 end
 
-function drawfield(field, title)
-  figure = Figure(; size = (900, 600))
+function drawfield(position, field, title)
   axis = Axis(
-    figure[1, 1];
+    position;
     title,
     titlesize = 20,
     aspect = DataAspect(),
@@ -110,7 +125,7 @@ function drawfield(field, title)
   for rock in field.rocks
     poly!(axis, Makie.Circle(Point2f(rock.center), rock.radius); color = :gray35)
   end
-  return figure, axis
+  return axis
 end
 
 function drawends(axis, start, goal)
@@ -142,7 +157,8 @@ function saveimage(filename; field = FIELD, start = START, goal = GOAL)
     [points for (points, isvalid) in attempts if isvalid],
   )
 
-  figure, axis = drawfield(field, "")
+  figure = Figure(; size = (900, 600))
+  axis = drawfield(figure[1, 1], field, "")
   for (points, color, name) in (
     (random, RANDOMCOLOR, "optimizer alone (best of 5)"),
     (path, GRIDCOLOR, "A* on the grid"),
@@ -153,6 +169,34 @@ function saveimage(filename; field = FIELD, start = START, goal = GOAL)
   end
   drawends(axis, start, goal)
   Legend(figure[2, 1], axis; orientation = :horizontal, framevisible = false)
+  return save(filename, figure)
+end
+
+# Some of the launches, with the points where each of them can go
+function savelaunches(filename; shown = (1, 2, 5))
+  steps = launches()
+  figure = Figure(; size = (900, 560 * length(shown)))
+  for (row, i) in enumerate(shown)
+    puzzle, result = steps[i]
+    distance = round(100puzzle.step; digits = 1)
+    count = length(puzzle.directions)
+    title = "Launch $i, a point every $distance cm, $count directions: $(seconds(result.cost))"
+    axis = drawfield(figure[row, 1], puzzle.field, title)
+    if !isnothing(puzzle.cells)
+      points = [Point2f(puzzle.step .* cell) for cell in puzzle.cells]
+      scatter!(
+        axis,
+        points;
+        color = CORRIDORCOLOR,
+        marker = Rect,
+        markersize = puzzle.step,
+        markerspace = :data,
+      )
+    end
+    path = Point2f.(positions(puzzle, result.path))
+    lines!(axis, path; color = SMOOTHCOLOR, linewidth = 4)
+    drawends(axis, path[1], path[end])
+  end
   return save(filename, figure)
 end
 
@@ -174,7 +218,8 @@ function saveanimation(filename; field = FIELD, start = START, goal = GOAL, step
   smooth(field, start, goal, path; logger)
 
   title = Observable("")
-  figure, axis = drawfield(field, title)
+  figure = Figure(; size = (900, 600))
+  axis = drawfield(figure[1, 1], field, title)
   cells = Observable(Point2f[])
   gridline = Observable(Point2f[])
   smoothline = Observable(Point2f[])
@@ -215,6 +260,13 @@ if abspath(PROGRAM_FILE) == @__FILE__
   path = gridpath(FIELD, START, GOAL)
   println("A* on the grid: ", seconds(traveltime(FIELD, path)))
   println("run time of A*: ", milliseconds(runtime(() -> gridpath(FIELD, START, GOAL))))
+  for (puzzle, result) in launches()
+    println(
+      "launch every $(100puzzle.step) cm: $(round(result.cost; digits = 2)) s, ",
+      "$(result.closedsetsize) cells explored",
+    )
+  end
+  println("run time of all the launches: ", milliseconds(runtime(launches)))
   smoothtime = runtime(() -> smooth(FIELD, START, GOAL, path); runs = 5)
   println("run time of the optimizer: ", seconds(smoothtime))
   for (name, origin) in (("from A*", path), ("from random points", nothing)), seed = 1:5
@@ -225,5 +277,6 @@ if abspath(PROGRAM_FILE) == @__FILE__
 
   images = joinpath(dirname(@__DIR__), "docs", "src", "examples")
   saveimage(joinpath(images, "smoothing.png"))
+  savelaunches(joinpath(images, "launches.png"))
   saveanimation(joinpath(images, "smoothing.gif"))
 end
