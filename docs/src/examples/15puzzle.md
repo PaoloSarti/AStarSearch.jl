@@ -2,6 +2,11 @@
 
 The 15-puzzle is a classic sliding puzzle that consists of a 4×4 grid with 15 numbered tiles and one empty space. The goal is to rearrange the tiles from a given starting configuration to reach a specific goal state by sliding tiles into the empty space.
 
+![The solution of a board, with the tiles in their final place in blue](./15puzzle.gif)
+
+!!! tip "Speed"
+    `astar` expands about 1.4 million boards per second: it solves one that needs 56 moves after 1,163,700 of them, in 0.8 s. `parallel_idastar` visits about 18 million boards per second with 4 threads. See [Speed](../speed.md) for the computer and the other puzzles.
+
 ## Problem Setup
 
 First, we define the state structure and some helper functions:

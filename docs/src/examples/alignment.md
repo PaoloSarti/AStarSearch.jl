@@ -9,6 +9,13 @@ HBB_ORNAN   VHLSGGEKSAVTNLWGKV--NINELGGEALGRLLVVYPWTQRFFEAFGDLSSAGAVMGNPKVKAHGAK
 MYG_MUSAN   V---DWEK--VNSVWSAVESDLTAIGQNILLRLFEQYPESQNHFPKFKNK-SLGELKDTADIKAQADTVLSALGNIVKKK
 ```
 
+The same alignment in colors, darker where more proteins have the same residue:
+
+![The first 60 columns of the alignment of four globins](./alignment.png)
+
+!!! tip "Speed"
+    `astar` expands about 33,000 states per second, each one with up to 255 neighbours: it aligns 8 proteins with a gap penalty of 5 after 31,693 of them, in 1 s. `parallel_astar` expands about 130,000 per second with 4 threads. See [Speed](../speed.md) for the computer and the other puzzles.
+
 With two sequences it only takes a small table. With more of them the table is too large, about 10^17 entries for 8 globins, but it is also a shortest path problem, where A\* only visits a tiny part of it. It is different from the puzzles: the moves have many different costs, there are up to 255 of them in each state, and a huge number of paths leads to the same states.
 
 This puzzle is in the [puzzles package](../puzzles.md), as `Alignment`. The complete code can be found in [`alignment.jl`](https://github.com/PaoloSarti/AStarSearch.jl/blob/main/lib/AStarSearchPuzzles/src/alignment.jl).

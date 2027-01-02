@@ -34,6 +34,10 @@ The arguments that don't make sense for an algorithm are ignored, such as `heuri
 
 All the searches repeat the same step: they take a state that they already found, and call `neighbours` to find the ones that can be reached from it. This is called **expanding** a state. The states that were found but not expanded yet are the **open set**, and the ones already expanded are the **closed set**, that is used to recognize them when another path leads there. What changes is the order in which the open states are expanded, and how much of this is kept in memory.
 
+This is how some of them look for the same path. Each one expands the same number of states in a frame, and the darker ones are expanded later:
+
+![Four searches from a place to another around some walls: breadthfirst explores nearly everything, astar much less](assets/searches.gif)
+
 Three numbers decide the order in A\* and its variants:
 
   - `g`: the cost of the best path found so far from the start to the state

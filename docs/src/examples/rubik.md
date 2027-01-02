@@ -2,6 +2,11 @@
 
 The [Rubik's Cube](https://en.wikipedia.org/wiki/Rubik%27s_Cube) has about 4.3·10¹⁹ positions. Turning a face by 90 degrees in either direction, or by 180, counts as one turn, so there are 18 of them from every position. [Every cube can be solved in at most 20 turns](https://www.cube20.org), and the goal of this example is to find the fewest.
 
+![The solution of an unfolded cube that needs 8 turns](./rubik.gif)
+
+!!! tip "Speed"
+    `astar` expands about 170,000 cubes per second: it solves one that needs 12 turns after 234,887 of them, in 1.4 s. `parallel_idastar` visits about 2 million cubes per second with 4 threads. See [Speed](../speed.md) for the computer and the other puzzles.
+
 This puzzle is in the [puzzles package](../puzzles.md), as `RubiksCube`. The complete code can be found in [`rubik.jl`](https://github.com/PaoloSarti/AStarSearch.jl/blob/main/lib/AStarSearchPuzzles/src/rubik.jl).
 
 ## Stickers and Turns

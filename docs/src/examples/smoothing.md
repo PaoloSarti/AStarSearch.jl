@@ -7,6 +7,9 @@ A\* needs separate states, but many problems have continuous positions: a robot 
 
 ![A* explores the grid and finds a path, then the optimizer makes it smooth](./smoothing.gif)
 
+!!! tip "Speed"
+    `astar` expands about 320,000 points per second: with a point every 2 cm it finds the path after 233,760 of them, in 0.7 s. See [Speed](../speed.md) for the computer and the other puzzles.
+
 A rover has to cross a field in the shortest time. It can't touch the rocks, in gray, and it is slower on the sand, that is darker where it is softer.
 
 The optimizer comes from [Metaheuristics.jl](https://github.com/jmejia8/Metaheuristics.jl). AStarSearch.jl doesn't depend on it, only the example does. The complete code is in two files: [`rover.jl`](https://github.com/PaoloSarti/AStarSearch.jl/blob/main/lib/AStarSearchPuzzles/src/rover.jl), in the [puzzles package](../puzzles.md), has the field and the search on the grid, as the puzzle `Rover`, and [`examples/smoothing.jl`](https://github.com/PaoloSarti/AStarSearch.jl/blob/main/examples/smoothing.jl) the optimization and the images.

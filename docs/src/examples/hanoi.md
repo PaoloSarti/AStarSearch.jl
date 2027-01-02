@@ -2,6 +2,11 @@
 
 A tower of discs has to be moved from the first peg to the last one. Only the disc on top of a peg can be moved, and never on top of a smaller one. With three pegs the best solution is well known. With four it is much shorter, and there is no simple rule to find the best moves.
 
+![The best solution with 8 discs, in 33 moves](./hanoi.gif)
+
+!!! tip "Speed"
+    `astar` expands about a million states per second: with 12 discs it finds the best solution after 3,442,729 of them, in 3.3 s. `parallel_astar` expands about 2.8 million per second with 4 threads. See [Speed](../speed.md) for the computer and the other puzzles.
+
 This puzzle is in the [puzzles package](../puzzles.md), as `Hanoi`. The complete code can be found in [`hanoi.jl`](https://github.com/PaoloSarti/AStarSearch.jl/blob/main/lib/AStarSearchPuzzles/src/hanoi.jl).
 
 ## State Representation
