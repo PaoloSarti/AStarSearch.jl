@@ -64,7 +64,7 @@ julia> bidirectional_astar(neighbours, (0, 0), (20, 13); heuristic).cost
 11
 ```
 
-[Defining a Problem](problem.md) explains each part, and the examples go from a [maze](examples/maze.md) to the [Rubik's Cube](examples/rubik.md).
+[Defining a Problem](problem.md) explains each part, and the examples go from the same [knight](examples/knight.md) to the [Rubik's Cube](examples/rubik.md).
 
 ## Which Algorithm to Use
 
