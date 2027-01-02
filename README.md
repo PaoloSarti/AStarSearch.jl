@@ -46,6 +46,8 @@ result.path   # the squares from (0, 0) to (20, 13)
 
 By default each move costs 1: use the `cost` argument to change it, and `isgoal` if the goal is a condition instead of a state. [Defining a Problem](https://paolosarti.github.io/AStarSearch.jl/dev/problem/) explains all the arguments and the result.
 
+This problem is also ready to use in the [puzzles package](#examples), as `Knight((0, 0), (20, 13))`.
+
 > [!IMPORTANT]
 > The search recognizes the states that it has already found with `==` and `hash`, like a `Dict`. Numbers, strings, tuples and arrays work as they are, but **if your state is a struct that contains an array, or a mutable one, define both `==` and `hash` for it**. Otherwise the same states are explored again and again, and the search might never end. See [Choosing the State](https://paolosarti.github.io/AStarSearch.jl/dev/problem/#Choosing-the-State).
 
@@ -101,7 +103,8 @@ Each example has a page in the documentation, that explains how to represent the
 
 | Example                                                                                          | What it shows                                                       |
 |:-------------------------------------------------------------------------------------------------|:--------------------------------------------------------------------|
-| [Maze](https://paolosarti.github.io/AStarSearch.jl/dev/examples/maze/)                           | The simplest one: a grid with the Manhattan distance                |
+| [Knight moves](https://paolosarti.github.io/AStarSearch.jl/dev/examples/knight/)                 | The quick start: an infinite space, searched only where needed      |
+| [Maze](https://paolosarti.github.io/AStarSearch.jl/dev/examples/maze/)                           | A grid with walls, and the Manhattan distance                       |
 | [15 puzzle](https://paolosarti.github.io/AStarSearch.jl/dev/examples/15puzzle/)                  | How to make a search faster, and how the variants of A* compare     |
 | [24 puzzle](https://paolosarti.github.io/AStarSearch.jl/dev/examples/24puzzle/)                  | Pattern databases that can be added                                 |
 | [Rubik's Cube](https://paolosarti.github.io/AStarSearch.jl/dev/examples/rubik/)                  | Pattern databases that can't be added, and work for any goal        |
