@@ -182,4 +182,5 @@ Each one should come with an example, tests and a documentation page, like the m
   - [x] Four-peg Tower of Hanoi: many paths lead to the same state, a hard case for IDA\* and a good one for bidirectional search
   - [x] A problem with different costs: the alignment of up to 8 proteins. With 8 globins and a gap penalty of 3, `parallel_astar` with an `upperbound` needs 4 GB. The harder test for `disk_astar` is the alignment of 10 proteins, that doesn't fit in 14 GB
   - [x] Path smoothing: the path of a rover on a grid is the start of an optimizer, that moves its points in a continuous space
+  - [x] Parking a car: continuous positions in bins, as in Hybrid A\*. Still missing from that algorithm: a heuristic that knows the obstacles, and a direct curve to the goal
   - [x] Planning: states described by facts and actions, with the LM-cut heuristic computed from the actions. The tests have blocks world, logistics and gripper

@@ -72,10 +72,11 @@ Hanoi
 Sokoban
 Alignment
 Rover
+Parking
 Planning
 ```
 
-Each one has a page that explains how it works: [knight moves](examples/knight.md), [maze](examples/maze.md), [15 puzzle](examples/15puzzle.md), [24 puzzle](examples/24puzzle.md), [Rubik's Cube](examples/rubik.md), [torus puzzle](examples/torus.md), [pancake sorting](examples/pancake.md), [Tower of Hanoi](examples/hanoi.md), [Sokoban](examples/sokoban.md), [sequence alignment](examples/alignment.md), [rover](examples/smoothing.md) and [planning](examples/planning.md).
+Each one has a page that explains how it works: [knight moves](examples/knight.md), [maze](examples/maze.md), [15 puzzle](examples/15puzzle.md), [24 puzzle](examples/24puzzle.md), [Rubik's Cube](examples/rubik.md), [torus puzzle](examples/torus.md), [pancake sorting](examples/pancake.md), [Tower of Hanoi](examples/hanoi.md), [Sokoban](examples/sokoban.md), [sequence alignment](examples/alignment.md), [rover](examples/smoothing.md), [parking](examples/parking.md) and [planning](examples/planning.md).
 
 ## Interface
 
