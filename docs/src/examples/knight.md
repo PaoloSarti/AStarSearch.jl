@@ -1,6 +1,6 @@
 # Knight Moves Example
 
-How many moves does a knight need to go from a square to another one, on an infinite chessboard? This is the problem of the [Quick Start](../index.md#Quick-Start). It is in the [puzzles package](../puzzles.md), as `Knight`. The complete code can be found in [`knight.jl`](https://github.com/PaoloSarti/AStarSearch.jl/blob/main/lib/AStarSearchPuzzles/src/knight.jl).
+How many moves does a knight need to go from a square to another one, on an infinite chessboard? This is the problem of the [Quick Start](../index.md#Quick-Start), where there is also its full code. It is in the [puzzles package](../puzzles.md), as `Knight`. The complete code can be found in [`knight.jl`](https://github.com/PaoloSarti/AStarSearch.jl/blob/main/lib/AStarSearchPuzzles/src/knight.jl).
 
 ![The knight goes from (0, 0) to (20, 13) in 11 moves](./knight.gif)
 
@@ -11,22 +11,9 @@ How many moves does a knight need to go from a square to another one, on an infi
 
 The state is the square of the knight, a pair of integers. There is no chessboard in memory: the squares are generated when the search reaches them, so it doesn't matter that they are infinite.
 
-```julia
-const MOVES = [(1, 2), (2, 1), (2, -1), (1, -2), (-1, -2), (-2, -1), (-2, 1), (-1, 2)]
-
-knightmoves((x, y)) = [(x + dx, y + dy) for (dx, dy) in MOVES]
-```
-
 ## Heuristic
 
-Each move covers at most 2 squares in a direction, and 3 in total. The remaining moves are at least the distance divided by these numbers, rounded up:
-
-```julia
-function knightheuristic((x, y), (goalx, goaly))
-  dx, dy = abs(goalx - x), abs(goaly - y)
-  return max(cld(dx, 2), cld(dy, 2), cld(dx + dy, 3))
-end
-```
+Each move covers at most 2 squares in a direction, and 3 in total. The remaining moves are at least the distance divided by these numbers, rounded up, and the heuristic is the highest of the three.
 
 ## Solving the Puzzle
 

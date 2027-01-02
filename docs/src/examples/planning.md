@@ -13,27 +13,22 @@ This puzzle is in the [puzzles package](../puzzles.md), as `Planning`. The compl
 
 ## Describing a Problem
 
-An action has the facts that it needs, the ones that it adds and the ones that it removes:
+An action has the facts that it needs, the ones that it adds and the ones that it removes, and a cost, that is 1 by default. `Planning` takes the list of the actions, the facts that are true at the start and the ones of the goal. For example, this is how to take block 3 from the top of block 2:
 
 ```julia
-struct Action
-  name::String
-  needs::Vector{String}
-  adds::Vector{String}
-  removes::Vector{String}
-  cost::Int
-end
-```
+using AStarSearch, AStarSearchPuzzles
+using AStarSearchPuzzles.PlanningPuzzle: Action
 
-For example, this is how to take block 3 from the top of block 2:
-
-```julia
-Action(
+take = Action(
   "take 3 from 2",
   ["3 on 2", "3 is clear", "hand is empty"], # needs
   ["holding 3", "2 is clear"],               # adds
-  ["3 on 2", "3 is clear", "hand is empty"], # removes
+  ["3 on 2", "3 is clear", "hand is empty"]; # removes
+  cost = 1,
 )
+
+problem = Planning([take], ["3 on 2", "3 is clear", "hand is empty"], ["holding 3"])
+moves(problem, solve(problem).path) # ["take 3 from 2"]
 ```
 
 The module `AStarSearchPuzzles.PlanningPuzzle` has functions that write all the actions of three classic problems:
@@ -44,78 +39,27 @@ The module `AStarSearchPuzzles.PlanningPuzzle` has functions that write all the 
 
 ## State Representation
 
-A state is the set of the facts that are true. With one bit for each fact it fits in an integer, so most of the operations on it are a single instruction:
+A state is the set of the facts that are true. With one bit for each fact it fits in an integer, so most of the operations on it are a single instruction.
 
-```julia
-const Facts = UInt128
+`Planning` gives a number to each fact, and turns the lists of facts of the actions into bits too. The goal only has the facts that matter, the others can be either true or false. So `isgoal` isn't `==`, but checks that the facts of the goal are all true.
 
-const MAXFACTS = 127
-
-factbit(fact) = one(Facts) << (fact - 1)
-
-hasfacts(facts::Facts, others::Facts) = facts & others == others
-```
-
-`Planning` gives a number to each fact, and turns the lists of facts of the actions into bits too. The goal only has the facts that matter, the others can be either true or false. So `isgoal` isn't `==`, but `hasfacts`.
-
-## Moves
-
-```julia
-applyaction(action, state::Facts) = (state & ~action.removes) | action.adds
-
-nextfacts(problem, state) = [
-  applyaction(action, state) for action in problem.actions if hasfacts(state, action.needs)
-]
-```
-
-The path is made of states, while a plan is made of actions. `findaction` finds the cheapest action between two states, and it is used for the `cost` too.
+An action can be used in the states that have all the facts that it needs. The path is made of states, while a plan is made of actions: `moves` finds the cheapest action between each state and the next one.
 
 ## Heuristic
 
 The idea is to ignore a rule, as usual: imagine that the actions never remove facts, so a block could be in more places at once. The best plan of this easier problem is optimistic, but it would still take too long to find for each state.
 
-The **landmark cut** heuristic, or LM-cut, finds groups of actions such that every plan has to use at least one action of the group. For example, if a package has to leave a city, one of the actions that load it on the plane is needed. The cheapest action of each group is added to the estimate, and its cost is subtracted from all the group, so that no cost is counted twice:
-
-```julia
-# The goal is always the one of the problem
-function (heuristic::LMCut)(state::Facts, goal = nothing)
-  actioncosts = copy(heuristic.costs)
-  total = 0.0
-  while true
-    costs, hardest = factcosts(heuristic, state, actioncosts)
-    # some facts can't become true even if nothing is ever removed
-    costs[GOALFACT] == UNREACHED && return Inf
-    costs[GOALFACT] == 0 && return total
-    group = landmark(heuristic, state, actioncosts, hardest)
-    cheapest = minimum(i -> actioncosts[i], group)
-    total += cheapest
-    # this part of the costs is already counted
-    for i in group
-      actioncosts[i] -= cheapest
-    end
-  end
-end
-```
+The **landmark cut** heuristic, or LM-cut, finds groups of actions such that every plan has to use at least one action of the group. For example, if a package has to leave a city, one of the actions that load it on the plane is needed. The cheapest action of each group is added to the estimate, and its cost is subtracted from all the group, so that no cost is counted twice.
 
 The groups come from the facts:
 
- 1. `factcosts` finds for each fact a cost to make it true that is never too high: an action has to wait for its most expensive fact, and the other ones are considered free
- 2. `landmark` starts from the goal and goes back through the actions that by now cost nothing, looking only at the most expensive fact of each one. All the plans have to enter this area, and the actions that do it are the group
+ 1. Each fact gets a cost to make it true that is never too high: an action has to wait for its most expensive fact, and the other ones are considered free
+ 2. Start from the goal and go back through the actions that by now cost nothing, looking only at the most expensive fact of each one. All the plans have to enter this area, and the actions that do it are the group
  3. It ends when the goal costs nothing. If the goal can't be reached the estimate is `Inf`, and the search [ignores the state](@ref "Dead Ends")
 
 ## Solving a Problem
 
-LM-cut is optimistic but [not consistent](@ref "When the Heuristic Isn't Consistent"), so `reopen_closedset` is needed to be sure to find the best plan:
-
-```julia
-heuristic(problem::Planning) = LMCut(problem)
-
-options(problem::Planning) = (;
-  cost = (from, to) -> findaction(problem, from, to).cost,
-  isgoal = hasfacts,
-  reopen_closedset = true,
-)
-```
+LM-cut is optimistic but [not consistent](@ref "When the Heuristic Isn't Consistent"), so `reopen_closedset` is needed to be sure to find the best plan. `Planning` already sets it.
 
 ```julia
 using AStarSearch, AStarSearchPuzzles
@@ -154,23 +98,11 @@ solve(problem; weight = 2, reopen_closedset = false)   # 0.04 s, the plan costs 
 
 In the gripper problem the heuristic barely helps. The balls are all the same, but for the search they are different: with 12 of them there are 924 ways to choose the first 6 to bring, and all of them are on a best path.
 
-Only the number of balls in each room and hand matters, and that can be the [`key`](@ref "Custom Keys") of the search:
+Only the number of balls in each room and hand matters, and that can be the [`key`](@ref "Custom Keys") of the search. `ballcounts` makes it:
 
 ```julia
-function ballcounts(problem::Planning)
-  select(suffix) = reduce(
-    |,
-    factbit(i) for (i, fact) in enumerate(problem.facts) if
-    startswith(fact, "ball") && endswith(fact, suffix);
-    init = zero(Facts),
-  )
-  places = map(select, ("in 1", "in 2", "left hand", "right hand"))
-  others = ~reduce(|, places)
-  return state -> (map(balls -> count_ones(state & balls), places), state & others)
-end
-```
+using AStarSearchPuzzles.PlanningPuzzle: ballcounts, gripper
 
-```julia
 problem = gripper(12)
 solve(problem; heuristic = defaultheuristic, key = ballcounts(problem))
 ```

@@ -18,69 +18,15 @@ There is also a way that only needs `astar`: [more launches](#More-Launches) on 
 
 ## Travel Time
 
-The field has a list of rocks and one of soft areas, both with a center and a radius. Without sand a meter takes a second, and up to 4 in the center of a soft area. Both the search and the optimizer minimize the same travel time:
+The field has a list of rocks and one of soft areas, both with a center and a radius. Without sand a meter takes a second, and up to 4 in the center of a soft area. Both the search and the optimizer minimize the same travel time.
 
-```julia
-# Seconds to travel a meter: 1 where there is no sand, up to 4 in the center of a soft area
-slowness(field, p) =
-  1 + sum(s -> 3exp(-(distance(p, s.center) / s.radius)^2), field.sand; init = 0.0)
-
-# Seconds to go straight from a point to another, measured in pieces of at most 10 cm
-function traveltime(field, a, b)
-  pieces = max(1, ceil(Int, 10distance(a, b)))
-  point(t) = a .+ t .* (b .- a)
-  middles = ((i - 0.5) / pieces for i = 1:pieces)
-  return distance(a, b) * sum(t -> slowness(field, point(t)), middles) / pieces
-end
-```
-
-A move is only valid if its distance from the center of each rock is at least the radius. How far it goes inside the rock tells the optimizer how to fix a path that isn't valid:
-
-```julia
-# How far a straight move goes inside a rock, 0 if it doesn't touch it
-function depth(rock::Disk, a, b)
-  ab = b .- a
-  # the closest point to the center of the rock
-  t = sum((rock.center .- a) .* ab) / max(sum(abs2, ab), eps())
-  closest = a .+ clamp(t, 0, 1) .* ab
-  return max(0.0, rock.radius - distance(closest, rock.center))
-end
-
-depth(field::Field, a, b) = sum(rock -> depth(rock, a, b), field.rocks; init = 0.0)
-```
+A move is only valid if its distance from the center of each rock is at least the radius. How far it goes inside the rock tells the optimizer how to fix a path that isn't valid.
 
 ## Path on the Grid
 
 The states are the cells of the grid, as integers. Positions in meters would be a bad choice: after a few sums of decimal numbers, the same place could have slightly different coordinates, and count as two states.
 
-```julia
-const Cell = Tuple{Int, Int}
-
-# The moves of at most `reach` cells for each axis. A move in the same direction as a shorter one, such as
-# (2, 2), isn't needed
-directions(reach) = [(x, y) for x = (-reach):reach for y = (-reach):reach if gcd(x, y) == 1]
-```
-
-With a `reach` of 1, the default, there are 8 directions. The heuristic is the time in a straight line without sand, that is never more than the real one:
-
-```julia
-function neighbours(puzzle::Rover, cell)
-  (; field, step, cells) = puzzle
-  # the check of the rocks is the slowest one
-  free(next) =
-    (isnothing(cells) || next in cells) &&
-    inside(field, step .* next) &&
-    depth(field, step .* cell, step .* next) == 0
-  return filter(free, [cell .+ direction for direction in puzzle.directions])
-end
-
-heuristic(puzzle::Rover) = (a, b) -> puzzle.step * distance(a, b)
-
-function options(puzzle::Rover)
-  (; field, step) = puzzle
-  return (; cost = (a, b) -> traveltime(field, step .* a, step .* b))
-end
-```
+A move goes at most `reach` cells away on each axis. With a `reach` of 1, the default, there are 8 directions. The heuristic is the time in a straight line without sand, that is never more than the real one.
 
 ```julia
 using AStarSearch, AStarSearchPuzzles
@@ -94,37 +40,22 @@ To draw the animation, the complete code also saves the cells in the order in wh
 
 ## More Launches
 
-The path on the grid is blocky for two reasons. The points are far from each other, and there are only 8 directions: this one doesn't change with a finer grid. So each launch of `astar` halves the distance between the points, and also allows longer moves, in more directions. To keep it fast, it only uses the points near the path of the previous launch, in a corridor:
-
-```julia
-# The cells of the grid that are at most `width` meters away from a path
-function corridor(path, step, width)
-  cells = Set{Cell}()
-  # with only one position it is the area around it
-  for (a, b) in zip(path, [path[2:end]; path[end]])
-    (x1, x2), (y1, y2) = minmax.(a, b)
-    columns = ceil(Int, (x1 - width) / step):floor(Int, (x2 + width) / step)
-    rows = ceil(Int, (y1 - width) / step):floor(Int, (y2 + width) / step)
-    # a rock as large as the corridor touches the move
-    near(cell) = depth(Disk(step .* cell, width), a, b) > 0
-    union!(cells, Iterators.filter(near, Iterators.product(columns, rows)))
-  end
-  return cells
-end
-```
+The path on the grid is blocky for two reasons. The points are far from each other, and there are only 8 directions: this one doesn't change with a finer grid. So each launch of `astar` halves the distance between the points, and also allows longer moves, in more directions. To keep it fast, it only uses the points near the path of the previous launch, in a corridor.
 
 `Rover(puzzle, path; reach)` makes the puzzle for the next launch. By default the corridor is 4 points wide on each side:
 
 ```julia
 function launches(puzzle = Rover(); reaches = (3, 4, 5, 5))
-  steps = [(puzzle, solve(puzzle))]
+  result = solve(puzzle)
   for reach in reaches
-    previous, result = steps[end]
-    puzzle = Rover(previous, result.path; reach)
-    push!(steps, (puzzle, solve(puzzle)))
+    puzzle = Rover(puzzle, result.path; reach)
+    result = solve(puzzle)
   end
-  return steps
+  return puzzle, result
 end
+
+puzzle, result = launches()
+result.cost # 35.02
 ```
 
 ![The first, the second and the fifth launch, with the corridor where each one searches](./launches.png)
@@ -141,70 +72,9 @@ The result is the best path near the previous one, not always the best of the wh
 
 ## Smooth Path
 
-The path is reduced to 12 points at the same distance from each other. The rover follows a curve that goes through all of them, a [Catmull-Rom spline](https://en.wikipedia.org/wiki/Centripetal_Catmull%E2%80%93Rom_spline):
+The path is reduced to 12 points at the same distance from each other. The rover follows a curve that goes through all of them, a [Catmull-Rom spline](https://en.wikipedia.org/wiki/Centripetal_Catmull%E2%80%93Rom_spline).
 
-```julia
-# A smooth curve through all the points (Catmull-Rom spline), as a list of short straight moves
-function curve(points; pieces = 10)
-  # the curve between two points also depends on the previous and on the next one
-  extended = [points[1], points..., points[end]]
-  res = Position[points[1]]
-  for i = 1:(length(points) - 1), k = 1:pieces
-    a, b, c, d = extended[i:(i + 3)]
-    t = k / pieces
-    push!(
-      res,
-      @. (2b + (c - a) * t + (2a - 5b + 4c - d) * t^2 + (3b - a - 3c + d) * t^3) / 2
-    )
-  end
-  return res
-end
-```
-
-The optimizer works on the 24 coordinates of these points. For each attempt it needs the travel time, and how much the curve goes inside the rocks, that has to be 0. `set_user_solutions!` gives it the path of `astar` and some random variations of it as the first attempts:
-
-```julia
-# The optimizer works on a vector of numbers: x and y of each waypoint
-tovector(points) = collect(Iterators.flatten(points))
-topoints(v) = [(v[i], v[i + 1]) for i = 1:2:length(v)]
-
-# `waypoints(path, n)` returns the n points at the same distance along the path
-function smooth(
-  field,
-  start,
-  goal,
-  path;
-  n = 12,
-  seed = 1,
-  evaluations = 40_000,
-  logger = _ -> nothing,
-)
-  smoothpath(v) = curve([start; topoints(v); goal])
-  # the time to minimize, and how much the path goes inside the rocks, that has to be 0
-  function objective(v)
-    points = smoothpath(v)
-    inrocks = sum(i -> depth(field, points[i], points[i + 1]), 1:(length(points) - 1))
-    return traveltime(field, points), [inrocks], [0.0]
-  end
-
-  options = Options(; seed, f_calls_limit = evaluations, iterations = evaluations)
-  optimizer = ECA(; N = 100, options)
-  limits = repeat([field.width, field.height], n)
-  if !isnothing(path)
-    # the path and some variations of it: the optimizer needs different solutions to combine
-    rng = Xoshiro(seed)
-    original = tovector(waypoints(path, n))
-    for i = 1:100
-      candidate = clamp.(original .+ (i > 1) * 0.3 .* randn(rng, 2n), 0, limits)
-      set_user_solutions!(optimizer, candidate, objective(candidate))
-    end
-  end
-  result =
-    optimize(objective, boxconstraints(lb = zeros(2n), ub = limits), optimizer; logger)
-  isvalid = objective(minimizer(result))[2][1] == 0
-  return smoothpath(minimizer(result)), isvalid
-end
-```
+The optimizer works on the 24 coordinates of these points. For each attempt it needs the travel time, and how much the curve goes inside the rocks, that has to be 0. Its first attempts are the path of `astar` and some random variations of it, given with `set_user_solutions!`. The function `smooth` of [`examples/smoothing.jl`](https://github.com/PaoloSarti/AStarSearch.jl/blob/main/examples/smoothing.jl) does it.
 
 ## Results
 
