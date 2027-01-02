@@ -9,102 +9,17 @@ A tower of discs has to be moved from the first peg to the last one. Only the di
 
 This puzzle is in the [puzzles package](../puzzles.md), as `Hanoi`. The complete code can be found in [`hanoi.jl`](https://github.com/PaoloSarti/AStarSearch.jl/blob/main/lib/AStarSearchPuzzles/src/hanoi.jl).
 
-## State Representation
+## State and Moves
 
-The peg of each disc, from 0 to 3, takes 2 bits of an integer. Discs are numbered from 1, the smallest:
-
-```julia
-const Discs = UInt64
-
-peg(state::Discs, disc) = (state >> 2(disc - 1)) % Int & 3
-
-firstpeg(discs) = zero(Discs)
-lastpeg(discs) = one(Discs) << 2discs - one(Discs)
-```
-
-## Moves
-
-A disc can be moved if there isn't a smaller one on its peg, and it can only go to pegs without smaller discs:
-
-```julia
-function hanoimoves(state::Discs, discs)
-  states = Discs[]
-  # pegs that have a smaller disc on top, one bit each
-  covered = 0
-  for disc = 1:discs
-    from = peg(state, disc)
-    if (covered >> from) & 1 == 0
-      for to = 0:3
-        if to != from && (covered >> to) & 1 == 0
-          push!(states, state ⊻ Discs(from ⊻ to) << 2(disc - 1))
-        end
-      end
-      covered |= 1 << from
-    end
-  end
-  return states
-end
-```
+The peg of each disc, from 0 to 3, takes 2 bits of an integer. A disc can be moved if there isn't a smaller one on its peg, and it can only go to pegs without smaller discs.
 
 ## Heuristic
 
-This is a small example of a **pattern database**: a table with the exact number of moves of a simpler problem, computed once before the search. With few discs, a breadth first search from the goal finds the moves needed from every state:
+This is a small example of a **pattern database**: a table with the exact number of moves of a simpler problem, computed once before the search. With few discs, a breadth first search from the goal finds the moves needed from every state.
 
-```julia
-function distances(discs)
-  table = fill(typemax(UInt8), 4^discs)
-  table[lastpeg(discs) + 1] = 0
-  queue = [lastpeg(discs)]
-  for state in queue # it grows during the loop
-    for next in hanoimoves(state, discs)
-      if table[next + 1] == typemax(UInt8)
-        table[next + 1] = table[state + 1] + 1
-        push!(queue, next)
-      end
-    end
-  end
-  return table
-end
-```
-
-The table has an entry for each of the 4^n states of n discs, so the discs are split in groups, that are two up to 20 discs: the 8 smallest ones, then up to 12 in each of the others. The moves of a group are at least the ones needed if the others didn't exist, and each move belongs to only one group, so the numbers can be summed and the result is still optimistic:
-
-```julia
-function groupsizes(discs, small, largest)
-  sizes = [small]
-  while sum(sizes) < discs
-    push!(sizes, min(discs - sum(sizes), largest))
-  end
-  return sizes
-end
-
-function hanoiheuristic(discs, small = min(discs - 1, 8); largest = 12)
-  sizes = groupsizes(discs, small, largest)
-  tables = Dict(size => distances(size) for size in unique(sizes))
-  # each group with the number of its first bit in the state
-  groups = [
-    (; table = tables[size], mask = lastpeg(size), shift) for
-    (size, shift) in zip(sizes, 2 .* (cumsum(sizes) .- sizes))
-  ]
-  return (state, goal) ->
-    sum(group -> Int(group.table[((state >> group.shift) & group.mask) + 1]), groups)
-end
-```
+The table has an entry for each of the 4^n states of n discs, so the discs are split in groups, that are two up to 20 discs: the 8 smallest ones, then up to 12 in each of the others. The moves of a group are at least the ones needed if the others didn't exist, and each move belongs to only one group, so the numbers can be summed and the result is still optimistic.
 
 ## Solving the Puzzle
-
-The type of the puzzle only has the number of discs, and tells the search which functions to use:
-
-```julia
-struct Hanoi <: Puzzle
-  discs::Int
-end
-
-start(puzzle::Hanoi) = firstpeg(puzzle.discs)
-goal(puzzle::Hanoi) = lastpeg(puzzle.discs)
-neighbours(puzzle::Hanoi, state) = hanoimoves(state, puzzle.discs)
-heuristic(puzzle::Hanoi) = hanoiheuristic(puzzle.discs)
-```
 
 Any search function of the package can be used, just by passing it as an argument:
 

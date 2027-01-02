@@ -13,49 +13,13 @@ It is in the [puzzles package](../puzzles.md), as `Parking`. The complete code c
 
 ## State and Moves
 
-The state is the position of the middle of the rear axle, where the front points to, and the direction of the last move:
+The state is the position of the middle of the rear axle, where the front points to, and the direction of the last move.
 
-```julia
-struct Pose
-  x::Float64
-  y::Float64
-  heading::Float64 # in radians
-  gear::Int        # 1 forwards, -1 backwards, 0 at the start
-end
-```
+A move is 60 cm long, forwards or backwards. The steering has 5 positions, and the car follows a circle with a radius of at least 5 m, or a straight line.
 
-A move is 60 cm long, forwards or backwards. The steering has 5 positions, and the car follows a circle with a radius of at least 5 m, or a straight line:
+A move is valid if there are no collisions between rectangles, checked every 20 cm of it, and it keeps the car 10 cm away from the obstacles.
 
-```julia
-function drive(pose, steering, distance)
-  (; x, y, heading) = pose
-  gear = Int(sign(distance))
-  if steering == 0
-    return Pose(x + distance * cos(heading), y + distance * sin(heading), heading, gear)
-  end
-  radius = RADIUS / steering
-  next = heading + distance / radius
-  return Pose(
-    x + radius * (sin(next) - sin(heading)),
-    y - radius * (cos(next) - cos(heading)),
-    mod2pi(next),
-    gear,
-  )
-end
-
-carmoves(lot, pose) = [
-  drive(pose, steering, distance) for distance in (STEP, -STEP) for
-  steering in STEERING if canmove(lot, pose, steering, distance)
-]
-```
-
-`canmove` looks for collisions between rectangles every 20 cm of the move, and keeps the car 10 cm away from the obstacles.
-
-A meter backwards costs as 2 forwards, and each change of direction 2 more. The cost function only receives the two states, so this is why the gear is a part of them:
-
-```julia
-movecost(a, b) = STEP * (b.gear < 0 ? 2 : 1) + (a.gear * b.gear < 0 ? 2 : 0)
-```
+A meter backwards costs as 2 forwards, and each change of direction 2 more. The cost function only receives the two states, so this is why the direction of the last move is a part of them.
 
 The goal is a small area, because the moves hardly ever arrive in an exact point. The car is parked when it is at most 25 cm and 5 degrees away from it, and `isgoal` checks it.
 
@@ -63,21 +27,7 @@ The goal is a small area, because the moves hardly ever arrive in an exact point
 
 With the states as their own keys, two positions that are a millimeter apart are different. The search explores both of them, then all the ones after them: on the street it doesn't end in 10 seconds, after about 700,000 states.
 
-So the `key` is the bin of the state: a square of 25 cm, 5 degrees of heading, and the gear.
-
-```julia
-function bin(pose, size)
-  angles = ceil(Int32, 18 / size)
-  return (
-    floor(Int32, pose.x / size),
-    floor(Int32, pose.y / size),
-    mod(round(Int32, pose.heading / 2pi * angles), angles),
-    Int32(pose.gear),
-  )
-end
-```
-
-The search only keeps the cheapest state that it finds in each bin. The states are still the exact positions, so the path is one that the car can really follow: it doesn't jump between the centers of the bins, as it would on a grid.
+So the `key` is the bin of the state: a square of 25 cm, 5 degrees of heading, and the direction of the last move. The search only keeps the cheapest state that it finds in each bin. The states are still the exact positions, so the path is one that the car can really follow: it doesn't jump between the centers of the bins, as it would on a grid.
 
 This is the idea of the Hybrid A\* algorithm, made for a self-driving car by [Dolgov et al. (2008)](https://cdn.aaai.org/Workshops/2008/WS-08-10/WS08-10-006.pdf). Their algorithm also has a heuristic that knows the obstacles, tries to go directly to the goal with a curve, and makes the path smooth at the end.
 
@@ -87,15 +37,7 @@ This is the idea of the Hybrid A\* algorithm, made for a self-driving car by [Do
 
 ## Heuristic
 
-The car needs at least the distance in a straight line, and at least the curve to turn towards the final heading. The heuristic is the longest of the two:
-
-```julia
-function parkingheuristic(pose, goal)
-  straight = hypot(pose.x - goal.x, pose.y - goal.y) - NEAR
-  curve = RADIUS * (turn(pose, goal) - ALIGNED)
-  return max(straight, curve, 0.0)
-end
-```
+The car needs at least the distance in a straight line, and at least the curve to turn towards the final heading. The heuristic is the longest of the two.
 
 It is optimistic and consistent, but weak: it doesn't know the obstacles, nor that the car has to go in reverse. On the street it only saves 22% of the states, so a `weight` helps more.
 
