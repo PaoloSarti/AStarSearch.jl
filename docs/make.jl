@@ -22,6 +22,7 @@ makedocs(
     ],
     "Examples" => [
       "Puzzles Package" => "puzzles.md",
+      "Knight Moves" => "examples/knight.md",
       "Maze Pathfinding" => "examples/maze.md",
       "15-Puzzle" => "examples/15puzzle.md",
       "24-Puzzle" => "examples/24puzzle.md",

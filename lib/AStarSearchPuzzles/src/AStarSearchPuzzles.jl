@@ -16,7 +16,7 @@ using CommonSolve: CommonSolve, solve
 using PrecompileTools: @compile_workload
 
 export Puzzle, solve, moves, showstate
-export Alignment, Hanoi, Maze, Pancakes, Planning, Puzzle15, Puzzle24
+export Alignment, Hanoi, Knight, Maze, Pancakes, Planning, Puzzle15, Puzzle24
 export Rover, RubiksCube, Sokoban, Torus
 
 include("puzzle.jl")
@@ -24,6 +24,7 @@ include("puzzle.jl")
 # Each puzzle has its own module, so that they can use the same names for different things
 include("alignment.jl")
 include("hanoi.jl")
+include("knight.jl")
 include("maze.jl")
 include("packedboard.jl")
 include("pancake.jl")
@@ -37,6 +38,7 @@ include("torus.jl")
 
 using .AlignmentPuzzle: Alignment
 using .HanoiPuzzle: Hanoi
+using .KnightPuzzle: Knight
 using .MazePuzzle: Maze
 using .PancakePuzzle: Pancakes
 using .PlanningPuzzle: Planning
@@ -54,6 +56,7 @@ function solvesmall()
   puzzles = (
     Alignment(["AR", "A", "R"]),
     Hanoi(2),
+    Knight((0, 0), (1, 2)),
     Maze(2, 2),
     Pancakes([2, 1, 3]),
     Pancakes([2, 1, 3]; effort = true),
