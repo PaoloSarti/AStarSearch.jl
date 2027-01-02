@@ -7,7 +7,7 @@ using Pkg
 Pkg.add(["AStarSearch", "AStarSearchPuzzles"])
 ```
 
-If Julia doesn't find it, because it isn't in the registry yet, install it from the repository:
+If Julia doesn't find it, because it isn't in the registry yet, install it from the repository. Do the same for `Knight`, `Parking` and the finer paths of `Rover`, that aren't in version 0.1.0:
 
 ```julia
 Pkg.add("AStarSearch")
