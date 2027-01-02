@@ -11,6 +11,7 @@ using AStarSearchPuzzles: AlignmentPuzzle, PlanningPuzzle, SokobanPuzzle
 using Random
 
 const PUZZLES = [
+  "Knight" => Knight((0, 0), (1000, 650)),
   "Maze" => Maze(1000, 1000; rng = Xoshiro(1)),
   "15 puzzle" => Puzzle15([6 12 5 9; 1 0 15 10; 3 4 8 14; 11 13 7 2]),
   "24 puzzle" =>
@@ -42,7 +43,8 @@ end
 function main(searches, names)
   for (name, puzzle) in PUZZLES
     isempty(names) || name in names || continue
-    heuristic = AStarSearchPuzzles.heuristic(puzzle)
+    # with its heuristic the knight goes straight to the goal, and there is nothing to measure
+    heuristic = puzzle isa Knight ? defaultheuristic : AStarSearchPuzzles.heuristic(puzzle)
     for search in searches
       solve(puzzle, search; heuristic, timeout = 0.5) # to compile it
       (; time, expanded, status) = measure(puzzle, search, heuristic)

@@ -55,7 +55,7 @@ This problem is also ready to use in the [puzzles package](#examples), as `Knigh
 
 These are the states that `astar` expands in a second in the [examples](#examples), and the ones of `parallel_idastar` with 4 threads, on a virtual machine with a 2.3 GHz Intel Xeon:
 
-<img src="docs/src/assets/speed.png" alt="States expanded in a second: from 1 to 3 million with astar in the maze, the 15 puzzle and the Tower of Hanoi, and up to 18 million with parallel_idastar" width="700">
+<img src="docs/src/assets/speed.png" alt="States expanded in a second: from 1 to 3 million with astar for the knight, the maze, the 15 puzzle and the Tower of Hanoi, and up to 18 million with parallel_idastar" width="700">
 
 They are orders of magnitude: [the documentation](https://paolosarti.github.io/AStarSearch.jl/dev/speed/) has the numbers, and how many states each puzzle needs.
 

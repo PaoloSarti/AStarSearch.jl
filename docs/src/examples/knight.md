@@ -2,6 +2,11 @@
 
 How many moves does a knight need to go from a square to another one, on an infinite chessboard? This is the problem of the [Quick Start](../index.md#Quick-Start). It is in the [puzzles package](../puzzles.md), as `Knight`. The complete code can be found in [`knight.jl`](https://github.com/PaoloSarti/AStarSearch.jl/blob/main/lib/AStarSearchPuzzles/src/knight.jl).
 
+![The knight goes from (0, 0) to (20, 13) in 11 moves](./knight.gif)
+
+!!! tip "Speed"
+    `astar` expands about 1.6 million squares per second: without a heuristic it gets to `(1000, 650)` after 4,226,296 of them, in 2.6 s. With the heuristic of this page 550 are enough. See [Speed](../speed.md) for the computer and the other puzzles.
+
 ## State and Moves
 
 The state is the square of the knight, a pair of integers. There is no chessboard in memory: the squares are generated when the search reaches them, so it doesn't matter that they are infinite.

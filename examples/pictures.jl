@@ -89,6 +89,31 @@ function drawtiles(axis, table; goal)
   end
 end
 
+function knight()
+  puzzle = Knight((0, 0), (20, 13))
+  columns, rows = 22, 16
+  path = solve(puzzle).path
+  # the path until each move, on a part of the chessboard with a margin around it
+  steps = [[Point2f(square .+ 1.5) for square in path[1:i]] for i in eachindex(path)]
+  final = Point2f(puzzle.goal .+ 1.5)
+  return animate("knight.gif", steps, columns, rows; pixels = 560) do axis, squares
+    for x = 0:(columns - 1), y = 0:(rows - 1)
+      rectangle!(axis, x, y, 1, 1; color = iseven(x + y) ? "#dbe6f2" : "#f7f7f7")
+    end
+    scatter!(
+      axis,
+      [final];
+      color = :white,
+      strokecolor = ORANGE,
+      strokewidth = 3,
+      markersize = 16,
+    )
+    lines!(axis, squares; color = BLUE, linewidth = 2)
+    scatter!(axis, squares; color = BLUE, markersize = 8)
+    return label!(axis, squares[end]..., "♞"; color = INK, fontsize = 30)
+  end
+end
+
 function puzzle15()
   puzzle = Puzzle15([5 1 3 4; 2 10 6 8; 9 7 0 12; 13 14 11 15])
   table(board) =
@@ -397,6 +422,7 @@ end
 # benchmark/speed.jl. These are the same numbers as the table in docs/src/speed.md
 const SPEEDS = [
   ("Maze", 2.8e6, 2.0e6),
+  ("Knight", 1.6e6, 7.0e6),
   ("15 puzzle", 1.4e6, 18e6),
   ("Hanoi", 1.0e6, 8.1e6),
   ("24 puzzle", 590e3, 3.0e6),
@@ -509,6 +535,7 @@ end
 # ---- Main ----
 
 const PICTURES = Dict(
+  "knight" => knight,
   "15puzzle" => puzzle15,
   "24puzzle" => puzzle24,
   "torus" => torus,

@@ -14,6 +14,7 @@ With `astar`, on a single core:
 | Puzzle                                      | Problem                         | States expanded |   Time | States per second |
 |:------------------------------------------- |:------------------------------- | ---------------:| ------:| -----------------:|
 | [Maze](examples/maze.md)                    | 1000x1000                       |       1,001,828 | 0.36 s |       2.8 million |
+| [Knight](examples/knight.md)                | To (1000, 650), no heuristic    |       4,226,296 |  2.6 s |       1.6 million |
 | [15 puzzle](examples/15puzzle.md)           | 56 moves                        |       1,163,700 | 0.81 s |       1.4 million |
 | [Tower of Hanoi](examples/hanoi.md)         | 12 discs, 81 moves              |       3,442,729 |  3.3 s |       1.0 million |
 | [24 puzzle](examples/24puzzle.md)           | 52 moves                        |          38,883 | 0.07 s |           590,000 |
@@ -30,6 +31,7 @@ With the other algorithms, in states per second on the same problems. The parall
 | Puzzle             |   `idastar` | `parallel_astar` | `parallel_idastar` |
 |:------------------ | -----------:| ----------------:| ------------------:|
 | Maze               | 1.4 million |      1.2 million |        2.0 million |
+| Knight             | 1.9 million |      3.0 million |        7.0 million |
 | 15 puzzle          | 5.8 million |      3.4 million |         18 million |
 | Tower of Hanoi     | 2.5 million |      2.8 million |        8.1 million |
 | 24 puzzle          |     800,000 |      2.3 million |        3.0 million |
@@ -41,7 +43,7 @@ With the other algorithms, in states per second on the same problems. The parall
 | Sequence alignment |      76,000 |          130,000 |            190,000 |
 | Planning           |       1,200 |            8,800 |              4,000 |
 
-Measured with Julia 1.13 on a virtual machine with 4 cores of a 2.3 GHz Intel Xeon. Read them as orders of magnitude: they change with the computer, with the problem and between runs. The tables of the heuristics are made before the search, and their time is not included, like the one of the compilation.
+Measured with Julia 1.13 on a virtual machine with 4 cores of a 2.3 GHz Intel Xeon. Read them as orders of magnitude: they change with the computer, with the problem and between runs. The tables of the heuristics are made before the search, and their time is not included, like the one of the compilation. The knight has no heuristic here because with the one of its example `astar` only expands 550 states, in less than a millisecond.
 
 ## How to Read the Numbers
 
@@ -49,7 +51,7 @@ More states in a second don't always mean a shorter search:
 
   - **The work for each state** is different. Expanding a state means generating all its neighbours and estimating the cost of each one: a place in the maze has at most 4 of them, a cube has 18 and a cell of the alignment up to 255. In the planning example nearly all the time is spent in the heuristic, that also makes the states to expand very few
   - **A stronger heuristic** is often slower, but it can avoid most of the states. In the measurements of the [Sokoban page](examples/sokoban.md), `astar` solves the third level in 16 s, after 3,406,566 states, when it only knows the dead squares, and in 0.4 s, after 74,222 states, with the best heuristic, even if it expands fewer of them in a second
-  - **`idastar` and `parallel_idastar`** don't store the states, so they are often the fastest ones to expand them, but they count the same state each time that they visit it again. In the 15 puzzle of the table `idastar` expands 5 times the states of `astar`, and takes slightly longer. In the maze, Hanoi, the rover, the alignment and the planning problem neither of them ended in 5 seconds, that is when they were stopped
+  - **`idastar` and `parallel_idastar`** don't store the states, so they are often the fastest ones to expand them, but they count the same state each time that they visit it again. In the 15 puzzle of the table `idastar` expands 5 times the states of `astar`, and takes slightly longer. For the knight, the maze, Hanoi, the rover, the alignment and the planning problem neither of them ended in 5 seconds, that is when they were stopped
   - **The parallel searches** don't expand exactly the same states each time, and can expand more or less of them than `astar`
 
 See [Choosing an Algorithm](algorithms.md) for which one fits a problem, and the [Comparison with Node and Python](comparison.md) for how the same searches do in other languages.
