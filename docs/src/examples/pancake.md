@@ -2,6 +2,11 @@
 
 A stack of pancakes, all with a different size, has to be sorted with the smallest one on top. The only move is to put a spatula somewhere in the stack and to flip all the pancakes above it.
 
+![A stack of 9 pancakes, sorted with the fewest flips](./pancake.gif)
+
+!!! tip "Speed"
+    `astar` expands about 390,000 stacks per second: with 12 pancakes and the [least effort](@ref "Least Effort") it solved one after 1,024,064 of them, in 2.6 s. `parallel_idastar` visits about 8.6 million stacks per second with 4 threads. See [Speed](../speed.md) for the computer and the other puzzles.
+
 It is a good problem to try [`weight`](@ref astar) and [`anytime_astar`](@ref), because it is easy to make it harder. This puzzle is in the [puzzles package](../puzzles.md), as `Pancakes`. The complete code can be found in [`pancake.jl`](https://github.com/PaoloSarti/AStarSearch.jl/blob/main/lib/AStarSearchPuzzles/src/pancake.jl).
 
 ## State Representation

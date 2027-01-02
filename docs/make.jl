@@ -34,9 +34,10 @@ makedocs(
       "Path Smoothing" => "examples/smoothing.md",
       "Planning" => "examples/planning.md",
     ],
+    "Speed" => "speed.md",
+    "Comparison with Node and Python" => "comparison.md",
     "API Reference" => "api.md",
     "References" => "references.md",
-    "Comparison with Node and Python" => "comparison.md",
     "Related Packages" => "related.md",
   ],
 )

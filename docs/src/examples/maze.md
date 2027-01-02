@@ -2,6 +2,9 @@
 
 This example shows how to use AStarSearch.jl to solve a simple maze pathfinding problem. This puzzle is in the [puzzles package](../puzzles.md), as `Maze`. The complete code can be found in [`maze.jl`](https://github.com/PaoloSarti/AStarSearch.jl/blob/main/lib/AStarSearchPuzzles/src/maze.jl).
 
+!!! tip "Speed"
+    `astar` expands about 2.8 million places per second: in a maze of 1000x1000 cells it finds the path after 1,001,828 of them, in 0.36 s. See [Speed](../speed.md) for the computer and the other puzzles.
+
 We'll represent the maze as a 2D grid where `true` represents walls and `false` represents open paths.
 
 ## Problem Setup
@@ -113,6 +116,6 @@ AStarSearchPuzzles.MazePuzzle.showpath(puzzle, solve(puzzle).path)
 
 ![Solved Maze](./solved_maze.png)
 
-This image shows a 100×100 maze with the solution path highlighted. The gray areas represent the walls, while the green line shows the shortest path found by the A* algorithm.
+This image shows a 100×100 maze with the solution path highlighted. The darker lines are the passages and the lighter ones the walls, while the green line shows the shortest path found by the A* algorithm.
 
 This example demonstrates how AStarSearch.jl can be used for grid-based pathfinding problems. The same approach can be extended to more complex grids, different movement patterns, or custom cost functions.

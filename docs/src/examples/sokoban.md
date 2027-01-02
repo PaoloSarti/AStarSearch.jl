@@ -2,6 +2,11 @@
 
 The player pushes boxes in a warehouse until each one is on a goal. A box can only be pushed, one at a time, and never pulled, so a wrong push can't be undone: a box in a corner stays there forever, and the level becomes impossible. In the other puzzles of these examples every state can still reach the goal. Here most of the work is to find out early which ones can't.
 
+![The solution of the first level of this page: the boxes become green on a goal](./sokoban.gif)
+
+!!! tip "Speed"
+    `astar` expands about 130,000 states per second: it solves the third level of this page after 74,222 of them, in 0.6 s. `parallel_astar` expands about 240,000 per second with 4 threads. See [Speed](../speed.md) for the computer and the other puzzles.
+
 The example looks for the solution with the fewest pushes, no matter how many steps the player walks. This puzzle is in the [puzzles package](../puzzles.md), as `Sokoban`. The complete code can be found in [`sokoban.jl`](https://github.com/PaoloSarti/AStarSearch.jl/blob/main/lib/AStarSearchPuzzles/src/sokoban.jl). It reads the usual text format, so you can try it on other levels:
 
 ```

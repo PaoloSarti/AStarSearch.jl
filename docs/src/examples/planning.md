@@ -2,6 +2,11 @@
 
 A planner solves any problem that is described by facts, such as "block 1 is on the table", and by actions, such as "pick up block 1", that need some facts and change others. The plan is the cheapest sequence of actions that makes all the facts of the goal true.
 
+![The best plan to move the blocks from two towers to two others](./planning.gif)
+
+!!! tip "Speed"
+    `astar` expands about 2,700 states per second, because the heuristic does most of the work, but it needs very few of them: 2,651 for a problem with 3 cities and 6 packages, in 1 s. `parallel_astar` expands about 8,800 per second with 4 threads. See [Speed](../speed.md) for the computer and the other puzzles.
+
 There is nothing about a specific problem in the search. Even the heuristic, the hardest part to write in the other examples, is computed from the actions.
 
 This puzzle is in the [puzzles package](../puzzles.md), as `Planning`. The complete code can be found in [`planning.jl`](https://github.com/PaoloSarti/AStarSearch.jl/blob/main/lib/AStarSearchPuzzles/src/planning.jl). It is a small example: for a complete planner, that reads problems written in the PDDL language, see [SymbolicPlanners.jl](https://github.com/JuliaPlanners/SymbolicPlanners.jl).

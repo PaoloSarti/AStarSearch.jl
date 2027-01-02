@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   - `AStarSearchPuzzles`: a puzzle with moves that can't be undone can define `predecessors(puzzle, state)`, that `solve` passes to `bidirectional_astar`
   - `AStarSearchPuzzles`: `Rover` can move in more directions (`reach`), and search again on a finer grid only around a path that is already known, with `Rover(puzzle, path)`. After 5 launches its path is as fast as the one of an optimizer, in a tenth of the time
+  - The documentation has more pictures, such as the solution of each puzzle and how the algorithms explore a grid, and a page with the [speed](https://paolosarti.github.io/AStarSearch.jl/dev/speed/) of each puzzle: how many states it needs, and how many are expanded in a second
 
 ### Changed
 

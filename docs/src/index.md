@@ -5,7 +5,7 @@ A collection of [state space search](https://en.wikipedia.org/wiki/State_space_s
 You describe the problem with a function that returns the neighbours of a state, and optionally a heuristic and a cost. The states can be of any type and are generated during the search, so the state space can be far too large to fit in memory, or even infinite.
 
   - **One interface**: all the algorithms take the same arguments, so you can change algorithm without rewriting the problem
-  - **Fast**: your functions are compiled together with the search, that can explore millions of states in a few seconds
+  - **Fast**: your functions are compiled together with the search, that can [expand more than a million states per second](speed.md)
   - **More than one core**: `parallel_astar`, `parallel_idastar` and `disk_astar` use all the threads of Julia
   - **Limits** on the time, the cost and the memory of the search
   - **Tools for strong heuristics**: [`PatternDatabase`](@ref) computes one from a simplified version of the problem
@@ -66,6 +66,20 @@ julia> bidirectional_astar(neighbours, (0, 0), (20, 13); heuristic).cost
 
 [Defining a Problem](problem.md) explains each part, and the examples go from a [maze](examples/maze.md) to the [Rubik's Cube](examples/rubik.md).
 
+## Performance
+
+`astar` expands from 130,000 to 2.8 million states per second in most of the [examples](puzzles.md), on a virtual machine with a 2.3 GHz Intel Xeon, and `parallel_idastar` up to 18 million with 4 threads:
+
+![States expanded in a second in each puzzle, by astar and by parallel_idastar with 4 threads](assets/speed.png)
+
+[Speed](speed.md) has the numbers, with how many states each puzzle needs. A 15 puzzle that needs 46 moves takes 0.06 s, against 1.2 s for the fastest of the Node and Python libraries we tried: see the [comparison](comparison.md) for all the results and their limits.
+
+What makes the biggest difference, usually in this order, is:
+
+ 1. A stronger [heuristic](heuristics.md)
+ 2. A [compact state](@ref "Choosing the State"), such as a single integer
+ 3. The [algorithm](algorithms.md)
+
 ## Which Algorithm to Use
 
 Start with [`astar`](@ref). It finds the best path, with or without a heuristic, and with any cost. Try another algorithm if it isn't enough:
@@ -86,17 +100,11 @@ Start with [`astar`](@ref). It finds the best path, with or without a heuristic,
 
 "The best one" needs an optimistic heuristic, that is never more than the real cost, and for some algorithms also a consistent one: see [Heuristics](heuristics.md).
 
+These are four of them, looking for the same path around some walls:
+
+![Four searches from a place to another: breadthfirst explores nearly everything, astar much less](assets/searches.gif)
+
 [Choosing an Algorithm](algorithms.md) has more details on each one: how it works, when it is a good or a bad fit, how fast it is and how its arguments are different. The papers behind them are in the [References](references.md).
-
-## Performance
-
-A 15 puzzle that needs 46 moves takes 0.06 s, against 1.2 s for the fastest of the Node and Python libraries we tried. See the [comparison with Node and Python](comparison.md) for all the results and their limits.
-
-What makes the biggest difference, usually in this order, is:
-
- 1. A stronger [heuristic](heuristics.md)
- 2. A [compact state](@ref "Choosing the State"), such as a single integer
- 3. The [algorithm](algorithms.md)
 
 ## Other Packages
 
