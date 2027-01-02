@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.12.1](https://github.com/PaoloSarti/AStarSearch.jl/compare/v0.12.0...v0.12.1) - 2027-01-02
 
-Mostly documentation, new puzzles and small fixes. The puzzles are in the first version of `AStarSearchPuzzles`, 0.1.0.
+Mostly documentation, new puzzles and small fixes. The changes to `AStarSearchPuzzles` listed here aren't in its version 0.1.0, they will be in the next one: until then, install it from the repository.
 
 ### Added
 
