@@ -7,7 +7,7 @@
 
 using AStarSearch
 using AStarSearchPuzzles
-using AStarSearchPuzzles: AlignmentPuzzle, PlanningPuzzle, SokobanPuzzle
+using AStarSearchPuzzles: AlignmentPuzzle, ParkingPuzzle, PlanningPuzzle, SokobanPuzzle
 using Random
 
 const PUZZLES = [
@@ -23,6 +23,7 @@ const PUZZLES = [
   "Sokoban" => Sokoban(SokobanPuzzle.LEVELS[3]),
   "Sequence alignment" => Alignment(last.(AlignmentPuzzle.GLOBINS); gap = 5),
   "Rover" => Rover(; step = 0.02),
+  "Parking" => ParkingPuzzle.street(; bin = 0.125),
   "Planning" =>
     PlanningPuzzle.logistics(3, PlanningPuzzle.random_packages(3, 6; rng = Xoshiro(13))),
 ]

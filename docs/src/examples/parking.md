@@ -7,9 +7,9 @@ A car can't move sideways. To park between two others it has to find a sequence 
 The path is blue forwards and orange in reverse, and the green area is what the search explored.
 
 !!! tip "Speed"
-    `astar` expands about 100,000 states per second: with the default bins it parks along the street after 14,649 of them, in 0.14 s. Most of the time is spent looking for collisions. Measured with Julia 1.13 on a virtual machine with a 2.1 GHz Intel Xeon.
+    `astar` expands about 110,000 states per second: with bins of 12.5 cm it parks along the street after 67,033 of them, in 0.6 s. Most of the time is spent making the moves and looking for collisions. `parallel_astar` expands about 380,000 per second with 4 threads. See [Speed](../speed.md) for the computer and the other puzzles.
 
-It is in the [puzzles package](../puzzles.md), as `Parking`. The complete code is in two files: [`parking.jl`](https://github.com/PaoloSarti/AStarSearch.jl/blob/main/lib/AStarSearchPuzzles/src/parking.jl) has the puzzle, and [`examples/parking.jl`](https://github.com/PaoloSarti/AStarSearch.jl/blob/main/examples/parking.jl) makes the animations.
+It is in the [puzzles package](../puzzles.md), as `Parking`. The complete code can be found in [`parking.jl`](https://github.com/PaoloSarti/AStarSearch.jl/blob/main/lib/AStarSearchPuzzles/src/parking.jl).
 
 ## State and Moves
 
@@ -153,7 +153,7 @@ Smaller bins throw away fewer good paths, but there are more of them. These are 
 
 In the garage, with bins of 50 cm no path is found at all. A `weight` usually makes the path more expensive, but here it is sometimes cheaper: it changes which state is kept in each bin, and this matters more than the order of the search.
 
-To choose the size of the bins with `street(; bin = 0.125)`, or with the same argument of `Parking`:
+The size is the argument `bin`, in meters, of `Parking`, `street` and `garage`:
 
 ```julia
 using AStarSearchPuzzles.ParkingPuzzle: street
