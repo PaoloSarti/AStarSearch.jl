@@ -2,6 +2,8 @@
 
 The same problems solved by AStarSearch.jl and by A* libraries for Node ([a-star](https://www.npmjs.com/package/a-star) and [ngraph.path](https://www.npmjs.com/package/ngraph.path)) and Python ([astar](https://pypi.org/project/astar/) and [networkx](https://networkx.org)). Every solution that was found has the same cost in all the libraries.
 
+![Time to solve the 15 puzzles of the table, on a logarithmic scale](examples/comparison.png)
+
 | Problem                        | AStarSearch.jl | ngraph.path (Node) | a-star (Node) | astar (Python) | networkx (Python) |
 |:------------------------------ | --------------:| ------------------:| -------------:| --------------:| -----------------:|
 | Collatz from 523               |         213 µs |             694 µs |       1.97 ms |        4.81 ms |                   |

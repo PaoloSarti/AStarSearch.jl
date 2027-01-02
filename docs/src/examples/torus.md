@@ -4,6 +4,11 @@ The **Torus Puzzle** is a sliding-tile puzzle played on an N×M grid containing 
 Unlike the classic 15-puzzle there is **no empty cell** — every cell is occupied.
 Rows and columns wrap around (cyclic shifts), so the grid behaves like the surface of a torus.
 
+![The solution of a grid, with the tiles in their final place in blue](./torus.gif)
+
+!!! tip "Speed"
+    `astar` expands about 260,000 grids per second: it solves one shuffled with 100 moves after 58,556 of them, in 0.23 s. `parallel_idastar` visits about 2.2 million grids per second with 4 threads. See [Speed](../speed.md) for the computer and the other puzzles.
+
 This puzzle is in the [puzzles package](../puzzles.md), as `Torus`. The complete code can be found in [`torus.jl`](https://github.com/PaoloSarti/AStarSearch.jl/blob/main/lib/AStarSearchPuzzles/src/torus.jl).
 
 ## Problem Setup

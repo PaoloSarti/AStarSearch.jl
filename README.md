@@ -51,6 +51,22 @@ This problem is also ready to use in the [puzzles package](#examples), as `Knigh
 > [!IMPORTANT]
 > The search recognizes the states that it has already found with `==` and `hash`, like a `Dict`. Numbers, strings, tuples and arrays work as they are, but **if your state is a struct that contains an array, or a mutable one, define both `==` and `hash` for it**. Otherwise the same states are explored again and again, and the search might never end. See [Choosing the State](https://paolosarti.github.io/AStarSearch.jl/dev/problem/#Choosing-the-State).
 
+## Speed
+
+These are the states that `astar` expands in a second in the [examples](#examples), and the ones of `parallel_idastar` with 4 threads, on a virtual machine with a 2.3 GHz Intel Xeon:
+
+<img src="docs/src/assets/speed.png" alt="States expanded in a second: from 1 to 3 million with astar for the knight, the maze, the 15 puzzle and the Tower of Hanoi, and up to 18 million with parallel_idastar" width="700">
+
+They are orders of magnitude: [the documentation](https://paolosarti.github.io/AStarSearch.jl/dev/speed/) has the numbers, and how many states each puzzle needs.
+
+You write the problem as plain Julia functions on your own types, and they are compiled together with the search, so there is no need to move the hot parts to another language. For example, this is the time to find the best solution of a 15 puzzle that needs 46 moves:
+
+| AStarSearch.jl | ngraph.path (Node) | a-star (Node) | astar (Python) |
+|:-------------- |:------------------ |:------------- |:-------------- |
+| 0.06 s         | 1.2 s              | > 30 s        | 6.4 s          |
+
+See the [full comparison](https://paolosarti.github.io/AStarSearch.jl/dev/comparison/), that includes how it was measured and where the others are faster, and [how to represent the states compactly](https://paolosarti.github.io/AStarSearch.jl/dev/examples/15puzzle/).
+
 ## Which Algorithm to Use
 
 Start with `astar`. It finds the best path, with or without a heuristic, and with any cost. Try another algorithm if it isn't enough:
@@ -70,6 +86,10 @@ Start with `astar`. It finds the best path, with or without a heuristic, and wit
 | Any path is fine, no matter how long                            | `depthfirst`                                               | The first one found                                                  |
 
 "The best one" needs an optimistic heuristic, that is never more than the real cost, and for some algorithms also a [consistent one](https://paolosarti.github.io/AStarSearch.jl/dev/heuristics/).
+
+This is how four of them look for the same path around some walls. The darker states are explored later:
+
+<img src="docs/src/assets/searches.gif" alt="Four searches on a grid: breadthfirst explores nearly everything, astar much less, and with a weight even less" width="700">
 
 All of them take the same arguments, so you can change algorithm without rewriting the problem. [Choosing an Algorithm](https://paolosarti.github.io/AStarSearch.jl/dev/algorithms/) explains how each one works, when it is a good or a bad fit, how fast it is and the few differences in the arguments. The [to-do list](TODO.md) has the algorithms that could come next.
 
@@ -99,16 +119,6 @@ Each example has a page in the documentation, that explains how to represent the
 They are all in a package of their own, [AStarSearchPuzzles](https://paolosarti.github.io/AStarSearch.jl/dev/puzzles/), where `solve(Hanoi(8), idastar)` is enough to try them.
 
 For grids, maps, graphs in memory or planning languages, see the [related packages](https://paolosarti.github.io/AStarSearch.jl/dev/related/).
-
-## Why Julia?
-
-You write the problem as plain Julia functions on your own types, and they are compiled together with the search, so there is no need to move the hot parts to another language. For example, this is the time to find the best solution of a 15 puzzle that needs 46 moves:
-
-| AStarSearch.jl | ngraph.path (Node) | a-star (Node) | astar (Python) |
-|:-------------- |:------------------ |:------------- |:-------------- |
-| 0.06 s         | 1.2 s              | > 30 s        | 6.4 s          |
-
-See the [full comparison](https://paolosarti.github.io/AStarSearch.jl/dev/comparison/), that includes how it was measured and where the others are faster, and [how to represent the states compactly](https://paolosarti.github.io/AStarSearch.jl/dev/examples/15puzzle/).
 
 ## References
 

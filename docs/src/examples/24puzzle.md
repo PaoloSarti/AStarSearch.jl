@@ -2,6 +2,11 @@
 
 The 24 puzzle is the 5×5 version of the [15 puzzle](15puzzle.md): 24 tiles and an empty cell, and the only move is to slide a tile into the empty cell. It is much harder, because there are about 8·10²⁴ boards that can be solved, against 10¹³ of the 15 puzzle, and the best solution of a random one has about 100 moves. This example shows how to make a strong heuristic with a [`PatternDatabase`](@ref).
 
+![The solution of a board that needs 48 moves, with the tiles in their final place in blue](./24puzzle.gif)
+
+!!! tip "Speed"
+    `astar` expands about 590,000 boards per second: it solves one that needs 52 moves after 38,883 of them, in 0.07 s. `parallel_idastar` visits about 3 million boards per second with 4 threads. See [Speed](../speed.md) for the computer and the other puzzles.
+
 This puzzle is in the [puzzles package](../puzzles.md), as `Puzzle24`. The complete code can be found in [`puzzle24.jl`](https://github.com/PaoloSarti/AStarSearch.jl/blob/main/lib/AStarSearchPuzzles/src/puzzle24.jl).
 
 ## State Representation
